@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { Empty, PageHead, fmtDate, localISO, useMe } from '../ui'
-import { gatewayUrl } from './shared'
+import { GrowText, gatewayUrl } from './shared'
 
 // The date of the coming Sunday (today, if it's Sunday).
 export const comingSunday = () => {
@@ -50,7 +50,7 @@ export function NoteBox({ date, sermon }) {
   return (
     <div className="m-notes">
       <label htmlFor={`notes-${date}`}>My notes <small>Only you can see these.</small></label>
-      <textarea id={`notes-${date}`} rows={5} maxLength={20000} value={body} onChange={change} placeholder="What stood out? A verse, a question, something to put into practice." />
+      <GrowText id={`notes-${date}`} minRows={8} maxLength={20000} value={body} onChange={change} placeholder="What stood out? A verse, a question, something to put into practice." />
       <div className="p-small m-notes-status" aria-live="polite">{status}</div>
     </div>
   )
