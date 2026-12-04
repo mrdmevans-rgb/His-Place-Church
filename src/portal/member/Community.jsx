@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Cake, Heart, Users as UsersIcon } from 'lucide-react'
 import { supabase, friendlyError, notify } from '../supabase'
-import { Badge, Empty, Form, Notice, PageHead, fmtDate, fmtDateTime, localISO, today, useMe, usePeople, useRows } from '../ui'
-import { HideButton, PassageLinks, ReportButton, Thread, gatewayUrl } from './shared'
+import { Badge, Empty, Form, Notice, PageHead, fmtDate, fmtDateTime, localISO, today, useMe, usePeople, usePortal, useRows } from '../ui'
+import { HideButton, PassageLinks, ReportButton, Thread, gatewayUrl, nameList } from './shared'
 import { CalendarLinks } from './calendar'
 import { squareJpeg } from '../pages/Account'
 
@@ -407,7 +407,9 @@ const linesToDays = (text) => (text || '').split('\n').map((l) => l.trim()).filt
   return m ? { day: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), passage: m[2].trim() } : { day: WEEKDAYS[i] || `Day ${i + 1}`, passage: l }
 })
 
-function DayList({ w, isCurrent, doneDays, onToggle }) {
+function DayList({ w, isCurrent, doneDays, onToggle, readersByDay = {}, sharing, onShare }) {
+  const me = useMe()
+  const { name } = usePeople()
   if (!w.days?.length) return null
   const dow = new Date().getDay() // 0 Sunday ... 6 Saturday
   const todayName = isCurrent && dow >= 1 && dow <= 5 ? WEEKDAYS[dow - 1] : null
@@ -422,11 +424,17 @@ function DayList({ w, isCurrent, doneDays, onToggle }) {
               {checks && <input type="checkbox" checked={done} onChange={() => onToggle(d.day, !done)} aria-label={`I read ${d.day}'s reading, ${d.passage}`} />}
               <span className="m-day">{d.day === todayName ? 'Today' : d.day}</span>
               <a href={gatewayUrl(d.passage)} target="_blank" rel="noopener noreferrer">{d.passage}</a>
+              {(readersByDay[d.day] || []).length > 0 && (
+                <span className="m-day-readers">Read by {nameList((readersByDay[d.day] || []).map((id) => (id === me.profile.id ? 'you' : (name(id) || 'a member').split(' ')[0])))}</span>
+              )}
             </li>
           )
         })}
       </ol>
-      {checks && <p className="p-small m-days-count" aria-live="polite">{doneDays.length === 0 ? 'Check off each day as you read it. Only you see these check marks.' : doneDays.length >= w.days.length ? `All ${w.days.length} days read this week. Well done!` : `${doneDays.length} of ${w.days.length} days read this week.`}</p>}
+      {checks && <p className="p-small m-days-count" aria-live="polite">{doneDays.length === 0 ? 'Check off each day as you read it.' : doneDays.length >= w.days.length ? `All ${w.days.length} days read this week. Well done!` : `${doneDays.length} of ${w.days.length} days read this week.`}</p>}
+      {checks && onShare && (sharing
+        ? <p className="p-small m-share-reading">Your church family can see the days you've read. <button type="button" className="p-link" onClick={() => onShare(false)}>Keep my check marks private</button></p>
+        : <p className="p-small m-share-reading">Only you see your check marks right now. Sharing them lets others know you're reading along, even if you don't post. <button type="button" className="p-link" onClick={() => onShare(true)}>Let others see when I've read</button></p>)}
       {isCurrent && (dow === 0 || dow === 6) && <p className="p-small">It's the weekend. Catch up on anything you missed, and share what stood out below.</p>}
     </>
   )
@@ -438,6 +446,10 @@ export function Reading() {
   const { rows, reload } = useRows('reading_weeks', { order: 'week_of' })
   const { rows: done, reload: rd } = useRows('reading_done', { order: null })
   const { rows: myDays, reload: rdd } = useRows('reading_day_done', { order: null })
+  const { reloadProfile } = usePortal()
+  const [sharing, setSharing] = useState(!!me.profile.share_reading)
+  const [shared, setShared] = useState([]) // who has read each day, for people who share
+
   const [dayOverride, setDayOverride] = useState({}) // shows a check mark right away while it saves
   const [editing, setEditing] = useState(null)
   const [msg, setMsg] = useState('')
@@ -447,6 +459,14 @@ export function Reading() {
   const upcoming = rows.filter((w) => w.week_of > now).reverse()
   const next = !current ? upcoming[0] : null
   const past = rows.filter((w) => current && w.week_of < current.week_of)
+  const loadShared = () => { if (current) supabase.rpc('reading_day_readers', { p_week: current.id }).then(({ data }) => setShared(data || [])) }
+  useEffect(loadShared, [current?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const share = async (on) => {
+    const { error } = await supabase.from('profiles').update({ share_reading: on }).eq('id', me.profile.id)
+    if (error) return setMsg(friendlyError(error))
+    setSharing(on); reloadProfile(); loadShared()
+  }
+  const readersByDay = shared.reduce((m, r) => ({ ...m, [r.day]: [...(m[r.day] || []), r.user_id] }), {})
   const fields = [
     { name: 'week_of', label: 'Week starting (Monday)', type: 'date', required: true, default: mondayOf(), half: true },
     { name: 'passage', label: 'Passage for the week', required: true, half: true, placeholder: 'John 1-5', max: 120 },
@@ -491,13 +511,14 @@ export function Reading() {
       // Checking off the last day marks the whole week as read.
       else if (on && !iDid && new Set([...doneDays, day]).size >= w.days.length) { await supabase.from('reading_done').insert({ week_id: w.id }); rd() }
       await rdd()
+      if (sharing) loadShared()
       setDayOverride((o) => { const n = { ...o }; delete n[key]; return n })
     }
     return (
       <div className="p-card">
         <div className="p-item-head"><h3>{label || `Week of ${fmtDate(w.week_of)}: `}{w.passage}</h3>{!label?.startsWith('Starting') && <Badge tone="info">{readers.length} read it</Badge>}</div>
         {w.note && <p className="p-pre">{w.note}</p>}
-        <DayList w={w} isCurrent={big} doneDays={doneDays} onToggle={big ? toggleDay : null} />
+        <DayList w={w} isCurrent={big} doneDays={doneDays} onToggle={big ? toggleDay : null} readersByDay={big ? readersByDay : {}} sharing={sharing} onShare={big ? share : null} />
         {w.question && <Notice tone="info"><strong>Think about: </strong>{w.question}</Notice>}
         {!label?.startsWith('Starting') && (
           <div className="m-lesson-bar">

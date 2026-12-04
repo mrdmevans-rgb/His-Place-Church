@@ -1,8 +1,10 @@
 // Morning email to members who chose updates. Runs once a day from Vercel Cron (see vercel.json).
 //   - Mondays: this week's Read together plan (for those who chose it)
+//   - Saturdays: a few highlights from the week's Read together conversation
 //   - Every day: titles and links for anything new in the areas each member picked, since the last run
 //   - Every day: personal care reminders and prayer updates (see _reminders.js)
-// Only titles go in the email. Details stay inside the portal.
+// Only titles go in the email. Details stay inside the portal. The one exception is the
+// Saturday highlights: short excerpts of Read together reflections (never prayer requests).
 // Vercel Cron sends "Authorization: Bearer CRON_SECRET". Anyone else is turned away.
 import { personalEmails } from './_reminders.js'
 import { hopeDue } from './_hope.js'
@@ -16,6 +18,7 @@ const when = (iso) => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 
 export async function buildDigest(db, { now = new Date(), since } = {}) {
   const sinceIso = since.toISOString(), nowIso = now.toISOString()
   const isMonday = weekday(now) === 'Monday'
+  const isSaturday = weekday(now) === 'Saturday'
   const range = (q) => q.gt('created_at', sinceIso).lte('created_at', nowIso)
 
   const [week, lessonC, readingC, help, prayers, gatherings, care, praise] = await Promise.all([
@@ -28,6 +31,7 @@ export async function buildDigest(db, { now = new Date(), since } = {}) {
     range(db.from('care_pages').select('created_by, title').eq('status', 'open')).then((r) => r.data || []),
     range(db.from('praise_reports').select('author, title').eq('hidden', false)).then((r) => r.data || []),
   ])
+  const highlights = isSaturday ? await weekHighlights(db, now) : []
 
   const [{ data: people }, { data: prefs }] = await Promise.all([
     db.from('profiles').select('id, full_name, email').eq('active', true).in('role', MEMBER_ROLES),
@@ -65,6 +69,17 @@ export async function buildDigest(db, { now = new Date(), since } = {}) {
       if (readingN) items.push({ text: `${readingN} new comment${readingN > 1 ? 's' : ''} on this week's reading`, link: url('/portal/read') })
       if (items.length) sections.push(list('New in the discussions', items))
     }
+    if (pr.weekly_highlights !== false && highlights.length) {
+      const picks = highlights.filter((h) => !mine(h.author)).slice(0, 3)
+      if (picks.length) {
+        const nameOf = (id) => (people.find((x) => x.id === id)?.full_name || 'A member').split(' ')[0]
+        sections.push({
+          title: 'This week in Read together',
+          html: `<p>Here's some of what your church family shared about ${esc(picks[0].passage)} this week.</p>${picks.map((h) => `<blockquote style="margin:10px 0;padding:8px 12px;border-left:3px solid #7A2E2E;background:#F7F2EA;color:#2B2420"><strong>${esc(nameOf(h.author))}:</strong> ${esc(h.excerpt)}</blockquote>`).join('')}${button(url('/portal/read'), 'Read the whole conversation')}`,
+          text: `This week in Read together\n${picks.map((h) => `${nameOf(h.author)}: "${h.excerpt}"`).join('\n\n')}\n${url('/portal/read')}`,
+        })
+      }
+    }
     if (pr.help_board) {
       const items = help.filter((h) => !mine(h.author)).map((h) => ({ text: `${h.kind === 'need' ? 'Need' : 'Offer'}: ${h.title}`, link: url('/portal/help') }))
       if (items.length) sections.push(list('New on the Help board', items))
@@ -97,6 +112,28 @@ export async function buildDigest(db, { now = new Date(), since } = {}) {
     })
   }
   return messages
+}
+
+// The week's most appreciated Read together reflections: top-level posts from the last
+// seven days, ranked by reactions and replies, one per person.
+export async function weekHighlights(db, now = new Date()) {
+  const since = new Date(now - 7 * 86400000).toISOString()
+  const { data: posts } = await db.from('reading_comments').select('id, author, body, created_at, parent_id, reading_weeks(passage)')
+    .eq('hidden', false).gt('created_at', since).lte('created_at', now.toISOString())
+  const top = (posts || []).filter((p) => !p.parent_id)
+  if (!top.length) return []
+  const { data: reacts } = await db.from('comment_reactions').select('item_id').eq('item_table', 'reading_comments').in('item_id', top.map((p) => p.id))
+  const score = (p) => (reacts || []).filter((r) => r.item_id === p.id).length + 2 * (posts || []).filter((r) => r.parent_id === p.id).length
+  const ranked = top.map((p) => ({ ...p, score: score(p) })).sort((a, b) => b.score - a.score || (b.body.length - a.body.length))
+  const seen = new Set(), out = []
+  for (const p of ranked) {
+    if (seen.has(p.author)) continue
+    seen.add(p.author)
+    const text = p.body.replace(/\s+/g, ' ').trim()
+    const cut = text.length > 240 ? `${text.slice(0, 240).replace(/\s+\S*$/, '')}...` : text
+    out.push({ author: p.author, excerpt: cut, passage: p.reading_weeks?.passage || "this week's reading" })
+  }
+  return out
 }
 
 function list(title, items) {

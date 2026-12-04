@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from
 import {
   LayoutDashboard, Megaphone, ClipboardList, Heart, FolderOpen, CalendarDays, ListOrdered, Users, Music,
   Wrench, Baby, FileWarning, ShieldCheck, UserCog, LogOut, Menu, X, KeyRound,
-  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send,
+  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown,
 } from 'lucide-react'
 import { supabase, portalConfigured, friendlyError, roleLabel, toAccountEmail, pendingJoinCount } from './supabase'
 import { PortalContext, Notice, useMe } from './ui'
@@ -35,19 +35,20 @@ import { MyDiscipleship, DiscipleshipLeaders, CoursePreview } from './member/Dis
 const NAV = [
   { group: 'Members', show: (m) => m.isMember },
   { to: '/portal/home', label: 'Member home', icon: Home, show: (m) => m.isMember },
-  { to: '/portal/study', label: 'Bible study library', icon: BookOpen, show: (m) => m.isMember },
   { to: '/portal/read', label: 'Read together', icon: BookMarked, show: (m) => m.isMember },
-  { to: '/portal/notes', label: 'Sermon notes', icon: NotebookPen, show: (m) => m.isMember },
-  { to: '/portal/discipleship', label: 'Discipleship', icon: Sprout, show: (m) => m.isMember && m.hasDiscipleship },
-  { to: '/portal/walk-with-me', label: 'Walk With Me', icon: Footprints, show: (m) => m.isMember },
-  { to: '/portal/pray', label: 'Prayer wall', icon: HeartHandshake, show: (m) => m.isMember },
-  { to: '/portal/praise', label: 'Praise reports', icon: Sparkles, show: (m) => m.isMember },
-  { to: '/portal/ask', label: 'Ask the Pastor', icon: MessageCircleQuestion, show: (m) => m.isMember },
-  { to: '/portal/gatherings', label: 'Gatherings', icon: CalendarHeart, show: (m) => m.isMember },
-  { to: '/portal/care', label: 'Care calendar', icon: Soup, show: (m) => m.isMember },
-  { to: '/portal/help', label: 'Help board', icon: HandHelping, show: (m) => m.isMember },
-  { to: '/portal/directory', label: 'Directory', icon: Contact, show: (m) => m.isMember },
-  { to: '/portal/invite', label: 'Invite someone', icon: Send, show: (m) => m.isMember },
+  // Everything else for members sits under three short headings that open and close.
+  { to: '/portal/pray', label: 'Prayer wall', icon: HeartHandshake, show: (m) => m.isMember, under: 'Pray' },
+  { to: '/portal/praise', label: 'Praise reports', icon: Sparkles, show: (m) => m.isMember, under: 'Pray' },
+  { to: '/portal/study', label: 'Bible study library', icon: BookOpen, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/notes', label: 'Sermon notes', icon: NotebookPen, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/discipleship', label: 'Discipleship', icon: Sprout, show: (m) => m.isMember && m.hasDiscipleship, under: 'Grow' },
+  { to: '/portal/walk-with-me', label: 'Walk With Me', icon: Footprints, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/ask', label: 'Ask the Pastor', icon: MessageCircleQuestion, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/gatherings', label: 'Gatherings', icon: CalendarHeart, show: (m) => m.isMember, under: 'Connect' },
+  { to: '/portal/care', label: 'Care calendar', icon: Soup, show: (m) => m.isMember, under: 'Connect' },
+  { to: '/portal/help', label: 'Help board', icon: HandHelping, show: (m) => m.isMember, under: 'Connect' },
+  { to: '/portal/directory', label: 'Directory', icon: Contact, show: (m) => m.isMember, under: 'Connect' },
+  { to: '/portal/invite', label: 'Invite someone', icon: Send, show: (m) => m.isMember, under: 'Connect' },
   { group: 'Leaders', show: (m) => m.isStaff },
   { to: '/portal', label: 'Leader dashboard', icon: LayoutDashboard, show: (m) => m.isStaff, end: true },
   { to: '/portal/visitors', label: 'Visitors', icon: UserPlus, show: (m) => m.isStaff },
@@ -109,6 +110,10 @@ export default function PortalApp() {
     // Does this person have a discipleship path? (Shows the Discipleship menu item.)
     const { data: paths } = await supabase.from('disciple_assignments').select('course').eq('member_id', session.user.id)
     setProfile({ ...data, hasDiscipleship: (paths || []).length > 0 })
+    // Note when someone opens the portal (at most once an hour), so leaders can see who's been away.
+    if (!data.last_seen_at || Date.now() - new Date(data.last_seen_at) > 3600000) {
+      supabase.from('profiles').update({ last_seen_at: new Date().toISOString() }).eq('id', session.user.id).then(() => {})
+    }
     const { data: all } = await supabase.from('profiles').select('id, full_name, email, phone, role, teams, active')
     const map = Object.fromEntries((all || []).map((p) => [p.id, p]))
     if (data.active && ['admin', 'pastor', 'leader', 'member'].includes(data.role)) {
@@ -267,6 +272,36 @@ function Layout() {
   const [joinWaiting, setJoinWaiting] = useState(0)
   useEffect(() => { if (me.isAdmin) pendingJoinCount().then(setJoinWaiting) }, [me.isAdmin, location.pathname, location.search])
   const items = NAV.filter((n) => n.show(me))
+  // Pray, Grow, and Connect open and close. The one holding the page you're on starts open.
+  const UNDER_ICONS = { Pray: HeartHandshake, Grow: Sprout, Connect: UsersRound }
+  const hereUnder = items.find((n) => n.under && location.pathname.startsWith(n.to))?.under
+  const [openUnder, setOpenUnder] = useState({})
+  const isOpen = (u) => openUnder[u] ?? u === hereUnder
+  const navLink = ({ to, label, icon: Icon, end, under }) => (
+    <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)} className={({ isActive }) => `p-nav${under ? ' p-nav-sub' : ''}${isActive ? ' active' : ''}`}>
+      <Icon size={17} aria-hidden="true" /> {label}
+      {to === '/portal/admin' && joinWaiting > 0 && <span className="p-nav-count" aria-label={`${joinWaiting} waiting to join`}>{joinWaiting}</span>}
+    </NavLink>
+  )
+  const navTree = []
+  for (const n of items) {
+    if (n.group) { navTree.push(<div key={n.group} className="p-nav-group">{n.group}</div>); continue }
+    if (!n.under) { navTree.push(navLink(n)); continue }
+    const last = navTree[navTree.length - 1]
+    if (last?.props?.['data-under'] === n.under) continue
+    const kids = items.filter((x) => x.under === n.under)
+    const UIcon = UNDER_ICONS[n.under] || Sprout
+    const opened = isOpen(n.under)
+    navTree.push(
+      <div key={`under-${n.under}`} data-under={n.under} className={`p-nav-fold${opened ? ' open' : ''}`}>
+        <button type="button" className={`p-nav p-nav-head${!opened && n.under === hereUnder ? ' here' : ''}`} aria-expanded={opened} onClick={() => setOpenUnder({ ...openUnder, [n.under]: !opened })}>
+          <UIcon size={17} aria-hidden="true" /> {n.under}
+          <ChevronDown size={15} aria-hidden="true" className="p-nav-chev" />
+        </button>
+        {opened && <div className="p-nav-kids">{kids.map(navLink)}</div>}
+      </div>,
+    )
+  }
   const portalName = me.isStaff ? 'Leader Portal' : me.isMember ? 'Member Portal' : 'Portal'
   const home = me.isStaff ? '/portal' : me.isMember ? '/portal/home' : '/portal/safety'
 
@@ -278,14 +313,7 @@ function Layout() {
           <button className="p-side-close" onClick={() => setOpen(false)} aria-label="Close menu"><X size={20} /></button>
         </div>
         <nav>
-          {items.map(({ to, label, icon: Icon, end, group }) => group ? (
-            <div key={group} className="p-nav-group">{group}</div>
-          ) : (
-            <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)} className={({ isActive }) => `p-nav${isActive ? ' active' : ''}`}>
-              <Icon size={17} aria-hidden="true" /> {label}
-              {to === '/portal/admin' && joinWaiting > 0 && <span className="p-nav-count" aria-label={`${joinWaiting} waiting to join`}>{joinWaiting}</span>}
-            </NavLink>
-          ))}
+          {navTree}
         </nav>
         <div className="p-side-foot">
           <div className="p-who">{me.profile.full_name || me.profile.email}<small>{roleLabel(me.role)}</small></div>
