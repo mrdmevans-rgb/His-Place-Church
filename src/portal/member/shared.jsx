@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
-import { Flag, EyeOff, Eye, Heart, HandHeart, Reply, Smile, ThumbsUp } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Flag, EyeOff, Eye, Heart, HandHeart, Reply, Smile, ThumbsUp, ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
 import { supabase, friendlyError, notify } from '../supabase'
-import { fmtDateTime, useMe, usePeople, useRows } from '../ui'
+import { fmtDateTime, useMe, usePeople, usePortal, useRows } from '../ui'
 
 // Open a passage in the NASB 1995 on Bible Gateway, or study it on Blue Letter Bible.
 export const gatewayUrl = (passage) => `https://www.biblegateway.com/passage/?search=${encodeURIComponent(passage)}&version=NASB1995`
@@ -89,6 +89,46 @@ export function Reactions({ table, c, mine, list, onChange }) {
   )
 }
 
+// A writing box that grows as you type, so you can see what you've written.
+// Ctrl+Enter (or Cmd+Enter on a Mac) posts it.
+export function GrowText({ minRows = 3, onSubmitKey, ...props }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight + 2, Math.round(window.innerHeight * 0.6))}px`
+  }, [props.value])
+  return (
+    <textarea ref={ref} rows={minRows} {...props}
+      onKeyDown={(e) => { if (onSubmitKey && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onSubmitKey() } }} />
+  )
+}
+
+// Which threads this person has condensed, saved on their profile. A thread stays
+// condensed until someone adds to it after it was condensed.
+// One shared copy for the whole page, so two discussions on screen don't overwrite each other.
+let condensedStore = null
+function useCondensed(table) {
+  const me = useMe()
+  const { reloadProfile } = usePortal()
+  if (!condensedStore || condensedStore.owner !== me.profile.id) {
+    condensedStore = { owner: me.profile.id, map: Object.fromEntries((me.profile.collapsed_threads || []).map((k) => { const at = k.lastIndexOf('@'); return [k.slice(0, at), k.slice(at + 1)] })) }
+  }
+  const [map, setMap] = useState(condensedStore.map)
+  const save = (change) => {
+    const next = change({ ...condensedStore.map })
+    condensedStore.map = next
+    setMap(next)
+    const keys = Object.entries(next).map(([k, at]) => `${k}@${at}`).slice(-500)
+    supabase.from('profiles').update({ collapsed_threads: keys }).eq('id', me.profile.id).then(() => reloadProfile())
+  }
+  const isCondensed = (id, latest) => { const at = map[`${table}:${id}`]; return !!at && new Date(at) >= new Date(latest) }
+  const condense = (ids) => { const now = new Date().toISOString(); save((m) => ({ ...m, ...Object.fromEntries(ids.map((id) => [`${table}:${id}`, now])) })) }
+  const expand = (ids) => save((m) => { for (const id of ids) delete m[`${table}:${id}`]; return m })
+  return { isCondensed, condense, expand }
+}
+
 // A discussion under any item: comments, replies, and reactions.
 export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max = 3000 }) {
   const me = useMe()
@@ -99,6 +139,7 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
   const [replyTo, setReplyTo] = useState(null)
   const [reply, setReply] = useState('')
   const [err, setErr] = useState('')
+  const { isCondensed, condense, expand } = useCondensed(table)
   const ids = rows.map((c) => c.id).join(',')
   const loadReactions = async () => {
     if (!ids) return setReactions([])
@@ -112,11 +153,11 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
     setErr(''); reload(); return true
   }
   const post = async (e) => {
-    e.preventDefault()
+    e?.preventDefault()
     if (body.trim() && await send(body)) setBody('')
   }
   const postReply = async (e, parent) => {
-    e.preventDefault()
+    e?.preventDefault()
     if (reply.trim() && await send(reply, parent)) { setReply(''); setReplyTo(null) }
   }
   const remove = async (c) => {
@@ -126,6 +167,9 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
   }
   const top = rows.filter((c) => !c.parent_id || !rows.some((r) => r.id === c.parent_id))
   const repliesTo = (id) => rows.filter((r) => r.parent_id === id)
+  const latest = (c) => repliesTo(c.id).reduce((m, r) => (r.created_at > m ? r.created_at : m), c.created_at)
+  const shut = (c) => isCondensed(c.id, latest(c))
+  const openOnes = top.filter((c) => !shut(c)), shutOnes = top.filter(shut)
   const Comment = ({ c, isReply, threadId }) => (
     <div className={`p-comment${isReply ? ' m-reply' : ''}${c.hidden ? ' m-hidden' : ''}`} id={`c-${c.id}`}>
       <strong>{c.author === me.profile.id ? 'You' : name(c.author) || 'A member'}</strong> <span className="p-meta">{fmtDateTime(c.created_at)}</span>
@@ -137,29 +181,45 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
         {c.author !== me.profile.id && <ReportButton table={table} id={c.id} />}
         <HideButton table={table} row={c} onChange={reload} />
         {(c.author === me.profile.id || me.isPastoral) && <button className="p-link subtle" onClick={() => remove(c)}>Delete</button>}
+        {!isReply && <button type="button" className="p-link subtle" onClick={() => condense([c.id])} title="Fold this conversation into one line. It opens again if someone replies."><ChevronsDownUp size={13} aria-hidden="true" /> Condense</button>}
       </div>
     </div>
   )
   return (
     <div className="p-comments">
-      {top.map((c) => (
+      {top.length > 1 && (
+        <div className="m-condense-bar">
+          {openOnes.length > 0 && <button type="button" className="p-link subtle" onClick={() => condense(openOnes.map((c) => c.id))}><ChevronsDownUp size={13} aria-hidden="true" /> Condense all</button>}
+          {shutOnes.length > 0 && <button type="button" className="p-link subtle" onClick={() => expand(shutOnes.map((c) => c.id))}><ChevronsUpDown size={13} aria-hidden="true" /> Show all</button>}
+        </div>
+      )}
+      {top.map((c) => shut(c) ? (
+        <button key={c.id} type="button" className="m-thread-shut" onClick={() => expand([c.id])} aria-label={`Show the conversation from ${c.author === me.profile.id ? 'you' : name(c.author) || 'a member'}`}>
+          <strong>{c.author === me.profile.id ? 'You' : name(c.author) || 'A member'}</strong>
+          <span className="m-thread-shut-text">{c.body}</span>
+          {repliesTo(c.id).length > 0 && <span className="p-meta">{repliesTo(c.id).length} {repliesTo(c.id).length === 1 ? 'reply' : 'replies'}</span>}
+          <span className="m-thread-shut-show"><ChevronsUpDown size={13} aria-hidden="true" /> Show</span>
+        </button>
+      ) : (
         <div key={c.id} className="m-thread">
           <Comment c={c} threadId={c.id} />
           {repliesTo(c.id).map((r) => <Comment key={r.id} c={r} isReply threadId={c.id} />)}
           {replyTo === c.id && (
             <form className="p-comment-form m-reply-form" onSubmit={(e) => postReply(e, c.id)}>
               <label className="sr-only" htmlFor={`r-${c.id}`}>Reply to {name(c.author) || 'this comment'}</label>
-              <input id={`r-${c.id}`} autoFocus value={reply} maxLength={max} placeholder={`Reply to ${c.author === me.profile.id ? 'this' : (name(c.author) || 'them').split(' ')[0]}`} onChange={(e) => setReply(e.target.value)} />
-              <button className="button button-secondary">Reply</button>
-              <button type="button" className="p-link subtle" onClick={() => setReplyTo(null)}>Cancel</button>
+              <GrowText id={`r-${c.id}`} autoFocus minRows={2} value={reply} maxLength={max} placeholder={`Reply to ${c.author === me.profile.id ? 'this' : (name(c.author) || 'them').split(' ')[0]}`} onChange={(e) => setReply(e.target.value)} onSubmitKey={() => postReply(null, c.id)} />
+              <div className="m-form-actions">
+                <button type="button" className="p-link subtle" onClick={() => setReplyTo(null)}>Cancel</button>
+                <button className="button button-secondary">Reply</button>
+              </div>
             </form>
           )}
         </div>
       ))}
       <form className="p-comment-form" onSubmit={post}>
         <label className="sr-only" htmlFor={`t-${table}-${parentId}`}>{placeholder}</label>
-        <input id={`t-${table}-${parentId}`} value={body} maxLength={max} placeholder={placeholder} onChange={(e) => setBody(e.target.value)} />
-        <button className="button button-secondary">Post</button>
+        <GrowText id={`t-${table}-${parentId}`} minRows={4} value={body} maxLength={max} placeholder={placeholder} onChange={(e) => setBody(e.target.value)} onSubmitKey={() => post()} />
+        <div className="m-form-actions"><button className="button button-secondary">Post</button></div>
       </form>
       {err && <span className="p-error-inline">{err}</span>}
     </div>
