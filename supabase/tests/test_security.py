@@ -621,13 +621,20 @@ check('applicants cannot see who read', lambda: sql("select count(*) from public
 check("a member can't share someone else's check marks", lambda: sql("update public.profiles set share_reading=true where id=%s", (MEM_B,), as_user=MEM), 'denied')
 check('a member can answer the prayer list question', lambda: sql("update public.profiles set pray_asked_at=now() where id=%s", (MEM_B,), as_user=MEM_B), lambda r: r == 1)
 
-sql("update public.profiles set last_seen_at = now() - interval '30 days' where id=%s", (MEM2,))
+sql("update public.profiles set last_seen_at = now() - interval '30 days', created_at = now() - interval '60 days' where id=%s", (MEM2,))
 sql("update public.profiles set last_seen_at = now() where id=%s", (MEM,))
 check('leaders see members who have been quiet two weeks', lambda: sql("select id from public.quiet_members()", as_user=WORSHIP), lambda r: MEM2 in [x[0] for x in r])
 check('someone active this week is not on the list', lambda: sql("select id from public.quiet_members()", as_user=WORSHIP), lambda r: MEM not in [x[0] for x in r])
 check('members cannot see the quiet list', lambda: sql("select count(*) from public.quiet_members()", as_user=MEM), lambda r: r[0][0] == 0)
 check('visitors cannot see the quiet list', lambda: sql("select count(*) from public.quiet_members()", anon=True), 'denied')
 check('the Saturday highlights email is on by default', lambda: sql("select weekly_highlights from public.email_prefs where profile_id=%s", (MEM,), as_user=MEM), lambda r: r == [(True,)])
+
+# ---------------- personal check-in notes ----------------
+check('someone who just joined is not counted as quiet', lambda: sql("select id from public.quiet_members()", as_user=WORSHIP), lambda r: NEWBIE not in [x[0] for x in r])
+check('members cannot pull the full quiet list', lambda: sql("select count(*) from public.quiet_people(14)", as_user=MEM), 'denied')
+check('leaders cannot pull it directly either', lambda: sql("select count(*) from public.quiet_people(14)", as_user=WORSHIP), 'denied')
+check('the Check on list shows when a note went out', lambda: (sql("update public.profiles set checkin_sent_at = now() where id=%s", (MEM2,)), sql("select checkin_sent_at is not null from public.quiet_members() where id=%s", (MEM2,), as_user=WORSHIP))[1], lambda r: r == [(True,)])
+check('check-in notes are on by default', lambda: sql("select checkin_notes from public.email_prefs where profile_id=%s", (MEM,), as_user=MEM), lambda r: r == [(True,)])
 
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:

@@ -8,6 +8,7 @@
 // Vercel Cron sends "Authorization: Bearer CRON_SECRET". Anyone else is turned away.
 import { personalEmails } from './_reminders.js'
 import { hopeDue } from './_hope.js'
+import { checkinEmails } from './_checkin.js'
 import { MEMBER_ROLES, alertAdmins, button, db as getDb, esc, json, layout, realEmail, sendEmails, site, unsubscribeLinks } from './_email.js'
 
 const TZ = 'America/New_York'
@@ -162,6 +163,12 @@ export default async function handler(req, res) {
   } catch (e) {
     personal = { error: e.message }
     await alertAdmins(db, 'personal', "This morning's reminders didn't go out", `The care reminders or prayer updates failed with this message: ${e.message}. They will try again tomorrow morning.`)
+  }
+  // Pastor Dave's check-in notes to members who've been away two weeks. On their own too.
+  try {
+    personal = { ...(personal || {}), checkin: await checkinEmails(db, now) }
+  } catch (e) {
+    await alertAdmins(db, 'checkin', "This morning's check-in notes didn't go out", `The personal check-in notes failed with this message: ${e.message}. They will try again tomorrow morning.`)
   }
   // Seven Days of Hope runs on its own too.
   try {
