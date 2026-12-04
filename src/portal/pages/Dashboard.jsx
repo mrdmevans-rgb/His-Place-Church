@@ -20,7 +20,7 @@ function CheckOn() {
   return (
     <div className="p-card m-checkon">
       <h2 className="p-card-title">Check on</h2>
-      <p className="p-small">Members we haven't seen in the portal for two weeks. A quick text or call can mean a lot. Only leaders see this list.</p>
+      <p className="p-small">Members we haven't seen in the portal for two weeks. A quick text or call can mean a lot. Members also get a short personal email from Pastor Dave (two at most, a month apart). Only leaders see this list.</p>
       <ul className="m-checkon-list">
         {shown.map((p) => {
           const first = (p.full_name || '').split(' ')[0] || 'friend'
@@ -28,7 +28,7 @@ function CheckOn() {
           const phone = (p.phone || '').replace(/[^\d+]/g, '')
           return (
             <li key={p.id}>
-              <div><strong>{p.full_name}</strong><span className="p-meta"> · {ago(p.last_active)}</span></div>
+              <div><strong>{p.full_name}</strong><span className="p-meta"> · {ago(p.last_active)}{p.checkin_sent_at ? ` · Pastor Dave's note sent ${fmtDate(p.checkin_sent_at)}` : ''}</span></div>
               <div className="m-checkon-actions">
                 {phone && <a href={`sms:${phone}?&body=${encodeURIComponent(note)}`}>Text</a>}
                 {phone && <a href={`tel:${phone}`}>Call</a>}
