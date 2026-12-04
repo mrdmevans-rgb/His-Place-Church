@@ -604,6 +604,31 @@ check("others can't see who prayed for whom", lambda: sql("select count(*) from 
 check('you can take back a tap made by mistake', lambda: sql("delete from public.member_prayed_name where for_id=%s", (NEWBIE,), as_user=MEM), lambda r: r == 1)
 check('leaving the list takes you out of the rotation', lambda: (sql("update public.profiles set pray_listed=false where id=%s", (NEWBIE,), as_user=NEWBIE), sql("select count(*) from public.prayer_pick()", as_user=MEM))[1], lambda r: r[0][0] == 0)
 
+# ---------------- shared reading, prayer question, quiet members ----------------
+WK = sql("select id from public.reading_weeks order by week_of limit 1")
+if not WK:
+    sql("insert into public.reading_weeks (week_of, passage, days) values (current_date, 'John 1', '[{\"day\": \"Monday\", \"passage\": \"John 1\"}]')", as_user=PASTOR)
+    WK = sql("select id from public.reading_weeks order by week_of limit 1")
+WKID = WK[0][0]
+sql("insert into public.reading_day_done (week_id, day) values (%s, 'Monday')", (WKID,), as_user=MEM)
+sql("insert into public.reading_day_done (week_id, day) values (%s, 'Monday')", (WKID,), as_user=MEM_B)
+check('daily check marks stay private until you choose to share', lambda: sql("select user_id from public.reading_day_readers(%s)", (WKID,), as_user=MEM_B), lambda r: MEM not in [x[0] for x in r])
+check('a member can choose to share their check marks', lambda: sql("update public.profiles set share_reading=true where id=%s", (MEM,), as_user=MEM), lambda r: r == 1)
+check('then others see they read that day', lambda: sql("select day, user_id from public.reading_day_readers(%s)", (WKID,), as_user=MEM_B), lambda r: ('Monday', MEM) in r)
+check('people who did not share still stay hidden', lambda: sql("select user_id from public.reading_day_readers(%s)", (WKID,), as_user=MEM), lambda r: MEM_B not in [x[0] for x in r])
+check('visitors cannot see who read', lambda: sql("select count(*) from public.reading_day_readers(%s)", (WKID,), anon=True), 'denied')
+check('applicants cannot see who read', lambda: sql("select count(*) from public.reading_day_readers(%s)", (WKID,), as_user=APPL), lambda r: r[0][0] == 0)
+check("a member can't share someone else's check marks", lambda: sql("update public.profiles set share_reading=true where id=%s", (MEM_B,), as_user=MEM), 'denied')
+check('a member can answer the prayer list question', lambda: sql("update public.profiles set pray_asked_at=now() where id=%s", (MEM_B,), as_user=MEM_B), lambda r: r == 1)
+
+sql("update public.profiles set last_seen_at = now() - interval '30 days' where id=%s", (MEM2,))
+sql("update public.profiles set last_seen_at = now() where id=%s", (MEM,))
+check('leaders see members who have been quiet two weeks', lambda: sql("select id from public.quiet_members()", as_user=WORSHIP), lambda r: MEM2 in [x[0] for x in r])
+check('someone active this week is not on the list', lambda: sql("select id from public.quiet_members()", as_user=WORSHIP), lambda r: MEM not in [x[0] for x in r])
+check('members cannot see the quiet list', lambda: sql("select count(*) from public.quiet_members()", as_user=MEM), lambda r: r[0][0] == 0)
+check('visitors cannot see the quiet list', lambda: sql("select count(*) from public.quiet_members()", anon=True), 'denied')
+check('the Saturday highlights email is on by default', lambda: sql("select weekly_highlights from public.email_prefs where profile_id=%s", (MEM,), as_user=MEM), lambda r: r == [(True,)])
+
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail else ''))

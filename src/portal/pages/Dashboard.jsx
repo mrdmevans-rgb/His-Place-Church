@@ -1,7 +1,48 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase, teamLabel, pendingJoinCount } from '../supabase'
+import { supabase, teamLabel, pendingJoinCount, isLoginId } from '../supabase'
 import { Badge, PageHead, daysUntil, fmtDate, fmtDateTime, today, useMe, usePeople } from '../ui'
+
+// Members we haven't seen in two weeks, so a leader can reach out personally.
+function CheckOn() {
+  const me = useMe()
+  const [list, setList] = useState(null)
+  const [showAll, setShowAll] = useState(false)
+  useEffect(() => { supabase.rpc('quiet_members').then(({ data }) => setList(data || [])) }, [])
+  if (!list || !list.length) return null
+  const mine = (me.profile.full_name || '').split(' ')[0]
+  const shown = showAll ? list : list.slice(0, 5)
+  const ago = (d) => {
+    if (!d) return "Hasn't opened the portal yet"
+    const n = Math.floor((Date.now() - new Date(d)) / 86400000)
+    return `Last seen ${n} days ago`
+  }
+  return (
+    <div className="p-card m-checkon">
+      <h2 className="p-card-title">Check on</h2>
+      <p className="p-small">Members we haven't seen in the portal for two weeks. A quick text or call can mean a lot. Only leaders see this list.</p>
+      <ul className="m-checkon-list">
+        {shown.map((p) => {
+          const first = (p.full_name || '').split(' ')[0] || 'friend'
+          const note = `Hi ${first}, it's ${mine || 'a friend'} from His Place. Just thinking of you this week. How are you doing?`
+          const phone = (p.phone || '').replace(/[^\d+]/g, '')
+          return (
+            <li key={p.id}>
+              <div><strong>{p.full_name}</strong><span className="p-meta"> · {ago(p.last_active)}</span></div>
+              <div className="m-checkon-actions">
+                {phone && <a href={`sms:${phone}?&body=${encodeURIComponent(note)}`}>Text</a>}
+                {phone && <a href={`tel:${phone}`}>Call</a>}
+                {p.email && !isLoginId(p.email) && <a href={`mailto:${p.email}?subject=${encodeURIComponent('Thinking of you')}&body=${encodeURIComponent(note)}`}>Email</a>}
+                {!phone && (!p.email || isLoginId(p.email)) && <span className="p-meta">No phone or email on file</span>}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {list.length > 5 && <button type="button" className="p-link" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show all ${list.length}`}</button>}
+    </div>
+  )
+}
 
 function useDashboard(me) {
   const [d, setD] = useState(null)
@@ -95,6 +136,7 @@ export default function Dashboard() {
           </ul>
         </div>
       </div>
+      <CheckOn />
       <div className="p-card">
         <div className="p-item-head"><h2 className="p-card-title">Announcements</h2><Link to="/portal/announcements">All announcements</Link></div>
         {d.ann.length ? d.ann.map((a) => (

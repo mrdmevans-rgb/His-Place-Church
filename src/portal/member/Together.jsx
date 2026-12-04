@@ -51,13 +51,47 @@ export function NewMembers() {
   )
 }
 
+// Asks each member once whether they'd like to be on the prayer list. Gone once answered.
+export function PrayerListAsk() {
+  const me = useMe()
+  const { reloadProfile } = usePortal()
+  const [done, setDone] = useState('')
+  const [err, setErr] = useState('')
+  if (!done && (me.profile.pray_listed || me.profile.pray_asked_at)) return null
+  const answer = async (yes) => {
+    const { error } = await supabase.from('profiles').update({ pray_asked_at: new Date().toISOString(), ...(yes ? { pray_listed: true } : {}) }).eq('id', me.profile.id)
+    if (error) return setErr(friendlyError(error))
+    setDone(yes ? 'yes' : 'no'); reloadProfile()
+  }
+  if (done) {
+    return (
+      <div className="p-card m-pray-ask" role="status">
+        {done === 'yes' ? <p>Thank you! You're on the list. When someone prays for you by name, you'll see it here.</p>
+          : <p>No problem. If you change your mind, it's on the "Pray for one person today" card below.</p>}
+      </div>
+    )
+  }
+  return (
+    <div className="p-card m-pray-ask">
+      <h2 className="p-card-title"><HandHeart size={18} aria-hidden="true" /> Would you like your church family to pray for you by name?</h2>
+      <p>Each day, one person on the list is shown to the rest of the church to pray for. When someone prays for you, you'll see their name. You can come off the list anytime.</p>
+      <div className="p-row-actions">
+        <button type="button" className="button button-primary" onClick={() => answer(true)}>Yes, add me</button>
+        <button type="button" className="button button-secondary" onClick={() => answer(false)}>No thanks</button>
+      </div>
+      <Notice tone="error">{err}</Notice>
+    </div>
+  )
+}
+
 // "Pray for one person today": one member who said yes, a different one each day.
 export function PrayForOne() {
   const me = useMe()
   const { reloadProfile } = usePortal()
   const [pick, setPick] = useState(undefined)
   const [prayed, setPrayed] = useState(false)
-  const [listed, setListed] = useState(!!me.profile.pray_listed)
+  const [override, setOverride] = useState(null)
+  const listed = override ?? !!me.profile.pray_listed
   const [err, setErr] = useState('')
   useEffect(() => {
     supabase.rpc('prayer_pick').then(({ data }) => { const p = (data || [])[0] || null; setPick(p); setPrayed(!!p?.prayed) })
@@ -76,7 +110,7 @@ export function PrayForOne() {
     setErr('')
     const { error } = await supabase.from('profiles').update({ pray_listed: on }).eq('id', me.profile.id)
     if (error) return setErr(friendlyError(error))
-    setListed(on); reloadProfile()
+    setOverride(on); reloadProfile()
   }
   const optIn = listed
     ? <p className="p-small m-pray-opt">You're on the list, so others can pray for you by name. <button type="button" className="p-link" onClick={() => setList(false)}>Take me off</button></p>

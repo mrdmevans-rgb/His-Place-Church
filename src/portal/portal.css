@@ -458,3 +458,22 @@
   .inv-card img { width: 1.3in; height: 1.3in; }
   @page { size: letter; margin: 0.4in; }
 }
+
+/* Shared reading check marks */
+.m-day-readers { flex-basis: 100%; margin-left: 32px; font-size: 12.5px; font-weight: 400; color: var(--ink-soft); }
+.m-days:not(.m-days-check) .m-day-readers { margin-left: 0; }
+.m-share-reading { margin-top: 4px; }
+.m-pray-ask { border-left: 4px solid var(--oxblood); }
+.m-pray-ask .p-card-title { display: flex; align-items: center; gap: 8px; }
+
+/* Member menu: Pray, Grow, and Connect open and close */
+.p-nav-head .p-nav-chev { margin-left: auto; transition: transform 0.15s; opacity: 0.7; }
+.p-nav-fold.open .p-nav-chev { transform: rotate(180deg); }
+.p-nav-head.here { color: #fff; box-shadow: inset 3px 0 0 var(--oxblood); }
+.p-nav-kids { display: grid; }
+.p-nav.p-nav-sub { padding-left: 26px; font-size: 13.5px; }
+
+/* Leader dashboard: Check on */
+.m-checkon-list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
+.m-checkon-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; border-radius: 8px; padding: 10px 12px; }
+.m-checkon-actions { display: flex; gap: 14px; font-weight: 600; }
