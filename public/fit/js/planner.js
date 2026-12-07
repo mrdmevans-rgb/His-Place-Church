@@ -1,0 +1,143 @@
+/* Builds a personal plan from the profile. Pure functions, no DOM. */
+const Planner = (() => {
+  const LADDERS = {
+    squat: ["sit_to_stand", "box_squat", "leg_press", "goblet_squat", "back_squat"],
+    squatAlt: ["wall_squat", "sit_to_stand", "leg_press", "step_up", "goblet_squat", "reverse_lunge"],
+    hinge: ["hip_hinge", "glute_bridge", "kb_deadlift", "db_rdl"],
+    push: ["wall_pushup", "band_chest_press", "incline_pushup", "knee_pushup", "chest_press_machine", "db_floor_press", "db_bench"],
+    pushAlt: ["wall_pushup", "band_chest_press", "incline_pushup", "chest_press_machine", "db_bench", "db_shoulder_press", "incline_db_press"],
+    pull: ["band_row", "lat_pulldown", "cable_row", "db_row"],
+    pullAlt: ["band_row", "cable_row", "lat_pulldown", "db_row"],
+    core: ["seated_march", "standing_march", "incline_plank", "bird_dog", "dead_bug", "plank"],
+    coreAlt: ["standing_march", "incline_plank", "clamshell", "dead_bug", "bird_dog", "side_plank_knees"],
+    extra: ["calf_raise", "farmer_carry", "band_pull_apart", "db_curl", "lateral_raise"],
+    cardio: ["walking", "bike", "elliptical", "rower", "battle_waves"],
+    pullup: ["dead_hang", "scap_pull", "negative_pullup"]
+  };
+
+  function bmi(p) {
+    const h = Number(p.heightIn), w = Number(p.weightLb);
+    if (!h || !w) return null;
+    return Math.round((703 * w / (h * h)) * 10) / 10;
+  }
+
+  function has(p, opt) { return opt.every(k => k === "chair" ? true : (p.equipment || []).includes(k)); }
+
+  function available(p, ex) {
+    if (!ex) return false;
+    if (!ex.eq.some(opt => has(p, opt))) return false;
+    if (ex.floor && p.limits && p.limits.includes("floor")) return false;
+    if ((p.limits || []).some(l => ex.stress.includes(l))) return false;
+    return true;
+  }
+
+  function startTier(p) {
+    const b = bmi(p) || 0;
+    if (p.experience === "new" || b >= 40 || Number(p.age) >= 65 || (p.screening || []).length) return 1;
+    if (p.experience === "some") return 1.5;
+    return 2;
+  }
+
+  function weekNumber(plan, date = new Date()) {
+    const start = new Date(plan.startDate);
+    const diff = Math.floor((date - start) / (7 * 864e5));
+    return Math.max(1, diff + 1);
+  }
+
+  function phaseFor(week) { return week <= 4 ? 1 : week <= 8 ? 2 : 3; }
+
+  function maxLevel(p, phase) {
+    const t = startTier(p);
+    return Math.min(3, Math.floor(t + (phase - 1) * (t < 2 ? 0.75 : 1)));
+  }
+
+  function pick(p, ladder, lvl, avoid = []) {
+    const opts = LADDERS[ladder].map(id => EX[id]).filter(e => available(p, e) && e.lvl <= lvl && !avoid.includes(e.id));
+    if (!opts.length) return null;
+    const top = Math.max(...opts.map(e => e.lvl));
+    const best = opts.filter(e => e.lvl === top);
+    return best[best.length - 1];
+  }
+
+  function dose(p, ex, phase, minutes) {
+    const sets = minutes <= 15 ? 2 : (phase === 1 && startTier(p) === 1 ? 2 : 3);
+    const d = ex.dose.time ? { sets, time: ex.dose.time } : { sets, reps: ex.dose.reps };
+    d.rest = phase === 1 ? "60 to 90 seconds" : "60 seconds";
+    return d;
+  }
+
+  function slotsFor(minutes) {
+    if (minutes <= 10) return { strength: 2, cardio: 0, warm: 2 };
+    if (minutes <= 15) return { strength: 3, cardio: 0, warm: 3 };
+    if (minutes <= 20) return { strength: 4, cardio: 0, warm: 4 };
+    if (minutes <= 30) return { strength: 4, cardio: 5, warm: 5 };
+    if (minutes <= 45) return { strength: 5, cardio: 10, warm: 5 };
+    return { strength: 6, cardio: 15, warm: 5 };
+  }
+
+  function buildDay(p, label, phase, minutes, prefer = []) {
+    const lvl = maxLevel(p, phase);
+    const s = slotsFor(minutes);
+    const order = label === "A" ? ["squat", "push", "pull", "core", "extra", "hinge"] : ["hinge", "pushAlt", "pullAlt", "coreAlt", "squatAlt", "extra"];
+    const used = [];
+    const items = [];
+    for (const slot of order) {
+      if (items.length >= s.strength) break;
+      const ex = pick(p, slot, lvl, used.concat(prefer)) || pick(p, slot, lvl, used);
+      if (!ex) continue;
+      used.push(ex.id);
+      items.push({ id: ex.id, ...dose(p, ex, phase, minutes) });
+    }
+    let pullup = null;
+    if ((p.goals || []).includes("pullup") && available(p, EX.dead_hang) && minutes >= 20) {
+      const pid = LADDERS.pullup[Math.min(phase, 3) - 1];
+      const ex = EX[pid];
+      if (available(p, ex)) pullup = { id: pid, sets: 3, ...(ex.dose.time ? { time: ex.dose.time } : { reps: ex.dose.reps }), rest: "90 seconds" };
+    }
+    let cardio = null;
+    if (s.cardio) {
+      const opts = LADDERS.cardio.map(id => EX[id]).filter(e => available(p, e) && e.lvl <= lvl);
+      const ex = label === "B" && opts.length > 1 ? opts[opts.length - 1] : opts[0];
+      if (ex) cardio = { id: ex.id, minutes: s.cardio, note: ex.id === "battle_waves" ? ex.dose.time : `${s.cardio} minutes at a talk test pace` };
+    }
+    return { label, warmupMinutes: s.warm, items, pullup, cardio };
+  }
+
+  function walkMinutes(p, week) {
+    const base = startTier(p) === 1 ? 10 : 15;
+    return Math.min(45, base + (week - 1) * 3);
+  }
+
+  function build(p, startDate) {
+    const days = Math.max(2, Math.min(6, Number(p.days) || 3));
+    const strengthDays = Math.min(days, 3);
+    return {
+      version: 1,
+      startDate: startDate || new Date().toISOString().slice(0, 10),
+      strengthDays,
+      moveDays: days - strengthDays,
+      minutes: Number(p.minutes) || 30,
+      bmi: bmi(p),
+      tier: startTier(p)
+    };
+  }
+
+  // Workout for a given phase. Generated on demand so it progresses automatically.
+  function workout(p, plan, label, week) {
+    const phase = phaseFor(week);
+    if (label === "A") return buildDay(p, "A", phase, plan.minutes);
+    const a = buildDay(p, "A", phase, plan.minutes);
+    return buildDay(p, "B", phase, plan.minutes, a.items.map(i => i.id));
+  }
+
+  const WARMUP = [
+    "March in place or walk around the house for 1 to 2 minutes.",
+    "Arm circles, 10 forward and 10 back.",
+    "5 to 10 sit to stands or bodyweight squats to a chair.",
+    "10 slow hip hinges with your hands on your hips.",
+    "One very light practice set of your first exercise."
+  ];
+  const COOLDOWN = ["Walk slowly for 2 minutes and let your breathing settle.", "Seated hamstring stretch, 20 seconds each leg.", "A few deep breaths. You showed up today. That's the win."];
+
+  return { build, workout, weekNumber, phaseFor, bmi, available, walkMinutes, WARMUP, COOLDOWN, startTier };
+})();
