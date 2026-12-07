@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/fit",
+      "destination": "/fit/index.html"
+    },
+    {
+      "source": "/fit/",
+      "destination": "/fit/index.html"
+    },
+    {
       "source": "/hope",
       "destination": "/hope/index.html"
     },
@@ -50,6 +58,28 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/fit(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/fit/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/fit/"
         }
       ]
     }
