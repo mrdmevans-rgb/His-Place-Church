@@ -205,7 +205,7 @@ export default async function handler(req, res) {
           return { id: m.user_id, display: m.fit_users.display, username: m.fit_users.username, weekly_goal: m.weekly_goal,
             last_seen: unix(m.fit_users.last_seen), done: mine.filter(c => c.created_at >= ws).length, last_checkin: mine[0] ? unix(mine[0].created_at) : null }
         }).sort((x, y) => x.display.localeCompare(y.display))
-        let q = db.from('fit_posts').select('id, user_id, kind, body, meta, created_at, fit_users(display), fit_cheers(user_id), fit_comments(id, user_id, body, created_at, fit_users(display))')
+        let q = db.from('fit_posts').select('id, user_id, kind, body, meta, created_at, fit_users!fit_posts_user_id_fkey(display), fit_cheers(user_id), fit_comments(id, user_id, body, created_at, fit_users!fit_comments_user_id_fkey(display))')
           .eq('group_id', gid).order('id', { ascending: false }).limit(30)
         if (b.before) q = q.lt('id', parseInt(b.before, 10))
         const posts = (await run(q)).map(p => ({
