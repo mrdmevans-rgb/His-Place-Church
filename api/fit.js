@@ -150,6 +150,13 @@ export default async function handler(req, res) {
       case 'delete_me': {
         const u = await auth()
         if (!(await checkPassword(b.password || '', u.pass))) throw new Fail('Password does not match.', 401)
+        // Hand each group this person owns to its longest-standing other member, or remove it if they were alone.
+        const owned = await run(db.from('fit_groups').select('id').eq('owner_id', u.id))
+        for (const g of owned) {
+          const next = await run(db.from('fit_members').select('user_id').eq('group_id', g.id).neq('user_id', u.id).order('joined_at', { ascending: true }).limit(1))
+          if (next.length) await run(db.from('fit_groups').update({ owner_id: next[0].user_id }).eq('id', g.id))
+          else await run(db.from('fit_groups').delete().eq('id', g.id))
+        }
         await run(db.from('fit_users').delete().eq('id', u.id))
         return json(res, 200, { ok: true })
       }
