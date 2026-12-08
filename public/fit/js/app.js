@@ -1384,7 +1384,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 6</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -1531,11 +1531,24 @@
     if (!title && !body) return;
     modal(`<div class="bigcheck" style="background:var(--blue)">${I.bell}</div><h2 style="text-align:center">${esc(title)}</h2><p style="text-align:center">${esc(body)}</p><button class="btn primary block" data-close>Got it</button>`);
   }
+  // The service worker saves the tapped notification. Check for it on open, on return, and when told to.
+  async function checkNotice() {
+    try {
+      if (!("caches" in window)) return;
+      const c = await caches.open("renewed-notice"); const r = await c.match("/fit/__notice"); if (!r) return;
+      await c.delete("/fit/__notice");
+      const m = await r.json(); if (!m || Date.now() - (m.at || 0) > 36e5) return;
+      if (m.hash && location.hash !== m.hash && S.profile && S.community.token) location.hash = m.hash;
+      setTimeout(() => showNotice(m.title, m.body), 400);
+    } catch (e) { }
+  }
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => {
-    const m = e.data || {}; if (m.type !== "notification") return;
-    if (m.hash && location.hash !== m.hash) location.hash = m.hash;
-    setTimeout(() => showNotice(m.title, m.body), 300);
+    const m = e.data || {};
+    if (m.type === "notice-check") checkNotice();
+    else if (m.type === "notification") { if (m.hash && location.hash !== m.hash) location.hash = m.hash; setTimeout(() => showNotice(m.title, m.body), 300); }
   });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(checkNotice, 300); });
+  setTimeout(checkNotice, 700);
   const launch = new URLSearchParams(location.search);
   if (launch.has("nt") || launch.has("nb")) {
     const nt = launch.get("nt") || "", nb = launch.get("nb") || "";
