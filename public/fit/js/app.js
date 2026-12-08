@@ -89,6 +89,21 @@
     return close;
   }
 
+  // A short devotional for every day of the year, from js/devotions.js.
+  function dailyDevo(d = new Date()) {
+    if (typeof DAILY === "undefined") return null;
+    const i = Math.round((Date.UTC(2024, d.getMonth(), d.getDate()) - Date.UTC(2024, 0, 1)) / 864e5);
+    const r = DAILY[i]; return r ? { title: r[0], ref: r[1], text: r[2], body: r[3], step: r[4] } : null;
+  }
+  function dailyCard(x, label = "Today's devotional", link = true) {
+    if (!x || !S.settings.faith) return "";
+    return `<div class="card verse daily"><div class="vlabel">${esc(label)}</div><h3>${esc(x.title)}</h3>
+      <p class="vtext">${esc(x.text)}</p><p class="vref">${esc(x.ref)} (KJV)</p>
+      <p class="small vnote">${esc(x.body)}</p>
+      <div class="dstep"><b>Today's step</b><span>${esc(x.step)}</span></div>
+      ${link ? `<a class="dmore small" href="#/devotions">More devotionals</a>` : ""}</div>`;
+  }
+
   function verseCard(v, label = "Today's encouragement") {
     if (!v || !S.settings.faith) return "";
     return `<div class="card verse"><div class="vlabel">${esc(label)}</div>
@@ -618,7 +633,7 @@
       ${whyCard()}
       <div class="cols">
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${st.workouts} of ${st.tW} workouts</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a day to log a workout you already did.</p></div>
-      ${verseCard(v)}</div>
+      ${dailyCard(dailyDevo()) || verseCard(v)}</div>
       ${!standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : ""}
       ${!S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
@@ -1609,22 +1624,36 @@
       <label class="field"><span>Message</span><textarea id="dvb" maxlength="6000" rows="9">${esc(d.body || "")}</textarea></label>
       <label class="field"><span>YouTube video link (optional)</span><input type="url" id="dvv" maxlength="300" value="${esc(d.video || "")}" placeholder="https://youtu.be/..."></label>
       <button class="btn primary block" id="dvs">${d.id ? "Save changes" : "Post it"}</button>`, (bg, close) => {
-      $("#dvs", bg).onclick = async () => { try { await api("admin_devotion_save", { id: d.id, title: $("#dvt", bg).value, body: $("#dvb", bg).value, video: $("#dvv", bg).value.trim() }); devoCache = null; close(); toast(d.id ? "Saved." : "Posted. It's on everyone's Today screen."); routes.devotions(); } catch (e) { toast(e.message); } };
+      $("#dvs", bg).onclick = async () => { try { await api("admin_devotion_save", { id: d.id, title: $("#dvt", bg).value, body: $("#dvb", bg).value, video: $("#dvv", bg).value.trim() }); devoCache = null; close(); toast(d.id ? "Saved." : "Posted. It's on everyone's Today screen."); routes.devotions(location.hash.split("/")[2]); } catch (e) { toast(e.message); } };
     });
   }
-  routes.devotions = async () => {
-    app.innerHTML = `${header("Devotionals", "Faith for the journey", { back: "#/today" })}<div class="card muted">Loading...</div>`;
-    let r; try { r = await api("devotions"); } catch (e) { app.innerHTML = `${header("Devotionals", "", { back: "#/today" })}<div class="card">${esc(navigator.onLine ? e.message : "You're offline. Devotionals need an internet connection.")}</div>`; return; }
+  routes.devotions = async arg => {
+    const now = new Date(), m = /^(\d{2})-(\d{2})$/.exec(arg || "");
+    const day = m ? new Date(now.getFullYear(), +m[1] - 1, +m[2]) : now;
+    const key = x => String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+    const shift = n => { const x = new Date(day); x.setDate(x.getDate() + n); return "#/devotions/" + key(x); };
+    const isToday = key(day) === key(now);
+    const dd = dailyDevo(day);
+    const daily = dd ? `<div class="card verse daily"><div class="vlabel">${isToday ? "Today, " : ""}${day.toLocaleDateString(undefined, { month: "long", day: "numeric" })}</div><h3>${esc(dd.title)}</h3>
+        <p class="vtext">${esc(dd.text)}</p><p class="vref">${esc(dd.ref)} (KJV)</p><p class="small vnote">${esc(dd.body)}</p>
+        <div class="dstep"><b>${isToday ? "Today's step" : "The step"}</b><span>${esc(dd.step)}</span></div></div>
+      <div class="row" style="gap:8px;margin:-4px 0 18px"><a class="btn small ghost grow" href="${shift(-1)}" aria-label="Previous day">${I.back} Previous day</a>${isToday ? "" : `<a class="btn small ghost grow" href="#/devotions">Today</a>`}<a class="btn small ghost grow" href="${shift(1)}" aria-label="Next day">Next day</a></div>` : "";
+    const top = `${header("Devotionals", "Faith for the journey", { back: "#/today" })}${daily}`;
+    if (!S.settings.faith) app.innerHTML = `${header("Devotionals", "Faith for the journey", { back: "#/today" })}<div class="banner info small">Daily scripture is turned off. <a href="#/settings">Turn it on in Settings</a> to see a devotional here and on your Today screen.</div>`;
+    else app.innerHTML = top + (S.community.token ? `<p class="lbl">From the church</p><div class="card muted small">Loading...</div>` : "");
+    if (!S.community.token) return;
+    let r; try { r = await api("devotions"); } catch (e) { if (location.hash.startsWith("#/devotions")) app.innerHTML = (S.settings.faith ? top : header("Devotionals", "", { back: "#/today" })) + `<p class="lbl">From the church</p><div class="card small muted">${esc(navigator.onLine ? e.message : "You're offline. Posts from the church show up here when you're back online.")}</div>`; return; }
+    if (!location.hash.startsWith("#/devotions")) return;
     if (r.devotions[0]) { S.settings.devoSeen = r.devotions[0].id; save(false); }
-    app.innerHTML = `${header("Devotionals", "Faith for the journey", { back: "#/today" })}
+    app.innerHTML = (S.settings.faith ? top : `${header("Devotionals", "Faith for the journey", { back: "#/today" })}`) + `
+      ${r.admin || r.devotions.length ? `<p class="lbl">From the church</p>` : ""}
       ${r.admin ? `<button class="btn primary block" id="dvnew" style="margin-bottom:14px">${I.plus} Write a devotional</button>` : ""}
-      ${r.devotions.length ? r.devotions.map((d, i) => `<div class="card devo"><div class="vlabel">${new Date(d.created * 1000).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${d.by ? ", " + esc(d.by) : ""}</div><h2>${esc(d.title)}</h2>
+      ${r.devotions.map((d, i) => `<div class="card devo"><div class="vlabel">${new Date(d.created * 1000).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${d.by ? ", " + esc(d.by) : ""}</div><h2>${esc(d.title)}</h2>
         ${ytId(d.video) ? `<div class="video-frame" style="margin:10px 0"><iframe src="https://www.youtube-nocookie.com/embed/${ytId(d.video)}?rel=0&playsinline=1" title="${esc(d.title)}" ${i ? 'loading="lazy"' : ""} allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ""}
-        <div class="postbody">${devoBody(d)}</div>${r.admin ? `<div class="row tools"><button class="btn small ghost" data-dved="${d.id}">Edit</button><button class="btn small ghost danger" data-dvdel="${d.id}">Delete</button></div>` : ""}</div>`).join("")
-        : `<div class="card"><h3>Nothing posted yet</h3><p class="small muted" style="margin:0">Devotionals from the church will show up here and on your Today screen.</p></div>`}`;
+        <div class="postbody">${devoBody(d)}</div>${r.admin ? `<div class="row tools"><button class="btn small ghost" data-dved="${d.id}">Edit</button><button class="btn small ghost danger" data-dvdel="${d.id}">Delete</button></div>` : ""}</div>`).join("")}`;
     if ($("#dvnew")) $("#dvnew").onclick = () => devoForm();
     $$("[data-dved]").forEach(b => b.onclick = () => devoForm(r.devotions.find(d => String(d.id) === b.dataset.dved)));
-    $$("[data-dvdel]").forEach(b => b.onclick = async () => { if (!confirm("Delete this devotional?")) return; try { await api("admin_devotion_delete", { id: b.dataset.dvdel }); devoCache = null; routes.devotions(); } catch (e) { toast(e.message); } });
+    $$("[data-dvdel]").forEach(b => b.onclick = async () => { if (!confirm("Delete this devotional?")) return; try { await api("admin_devotion_delete", { id: b.dataset.dvdel }); devoCache = null; routes.devotions(arg); } catch (e) { toast(e.message); } });
   };
 
   // ---------- Church challenges ----------
@@ -1921,7 +1950,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 12</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 13</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
