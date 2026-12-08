@@ -1,19 +1,31 @@
-/* Builds a personal plan from the profile. Pure functions, no DOM. */
+/* Builds a personal plan from the profile. Pure functions, no DOM.
+   profile.tune = { routine: "AB" | "ABC", boost: -1..2, mix: 0.., avoid: [exercise ids], swap: { planned id: chosen id } } */
 const Planner = (() => {
+  // Easiest and most joint friendly first. Within a level, later entries win.
   const LADDERS = {
-    squat: ["sit_to_stand", "box_squat", "leg_press", "goblet_squat", "back_squat"],
-    squatAlt: ["wall_squat", "sit_to_stand", "leg_press", "step_up", "goblet_squat", "reverse_lunge"],
-    hinge: ["hip_hinge", "glute_bridge", "kb_deadlift", "db_rdl"],
-    push: ["wall_pushup", "band_chest_press", "incline_pushup", "knee_pushup", "chest_press_machine", "db_floor_press", "db_bench"],
-    pushAlt: ["wall_pushup", "band_chest_press", "incline_pushup", "chest_press_machine", "db_bench", "db_shoulder_press", "incline_db_press"],
-    pull: ["band_row", "lat_pulldown", "cable_row", "db_row"],
-    pullAlt: ["band_row", "cable_row", "lat_pulldown", "db_row"],
-    core: ["seated_march", "standing_march", "incline_plank", "bird_dog", "dead_bug", "plank"],
-    coreAlt: ["standing_march", "incline_plank", "clamshell", "dead_bug", "bird_dog", "side_plank_knees"],
-    extra: ["calf_raise", "farmer_carry", "band_pull_apart", "db_curl", "lateral_raise"],
-    cardio: ["walking", "bike", "elliptical", "rower", "battle_waves"],
+    squat: ["seated_knee_ext", "mini_squat", "sit_to_stand", "box_squat", "leg_press", "goblet_squat", "back_squat"],
+    squatAlt: ["seated_knee_ext", "wall_squat", "mini_squat", "sit_to_stand", "leg_press", "step_up", "goblet_squat", "reverse_lunge"],
+    hinge: ["seated_leg_raise", "hip_hinge", "glute_bridge", "kb_deadlift", "db_rdl"],
+    push: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "knee_pushup", "chest_press_machine", "db_floor_press", "db_bench"],
+    pushAlt: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "chest_press_machine", "db_bench", "db_shoulder_press", "incline_db_press"],
+    pull: ["seated_band_row", "band_row", "lat_pulldown", "cable_row", "db_row"],
+    pullAlt: ["seated_band_row", "band_row", "cable_row", "lat_pulldown", "db_row"],
+    core: ["seated_march", "seated_twist", "standing_march", "incline_plank", "bird_dog", "dead_bug", "plank"],
+    coreAlt: ["seated_twist", "seated_hip_abd", "standing_march", "standing_hip_abd", "incline_plank", "clamshell", "dead_bug", "bird_dog", "side_plank_knees"],
+    extra: ["seated_calf_raise", "calf_raise", "farmer_carry", "band_pull_apart", "db_curl", "lateral_raise"],
+    cardio: ["chair_cardio", "walking", "bike", "elliptical", "rower", "battle_waves"],
     pullup: ["dead_hang", "scap_pull", "negative_pullup"]
   };
+  const ORDER = {
+    A: ["squat", "push", "pull", "core", "extra", "hinge"],
+    B: ["hinge", "pushAlt", "pullAlt", "coreAlt", "squatAlt", "extra"],
+    C: ["squatAlt", "push", "pullAlt", "core", "hinge", "extra"]
+  };
+  const GROUPS = { squat: ["squat", "lunge"], lunge: ["squat", "lunge"], hinge: ["hinge"], push: ["push", "shoulders"], shoulders: ["push", "shoulders"], pull: ["pull"],
+    core: ["core"], carry: ["carry", "calves", "arms"], calves: ["carry", "calves", "arms"], arms: ["arms", "shoulders"], cardio: ["cardio"], pullup: ["pullup", "pull"], mobility: ["mobility"], skill: ["skill"] };
+
+  const tune = p => Object.assign({ routine: "AB", boost: 0, mix: 0, avoid: [], swap: {} }, p.tune || {});
+  const labels = p => tune(p).routine === "ABC" ? ["A", "B", "C"] : ["A", "B"];
 
   function bmi(p) {
     const h = Number(p.heightIn), w = Number(p.weightLb);
@@ -25,9 +37,13 @@ const Planner = (() => {
 
   function available(p, ex) {
     if (!ex) return false;
+    const lim = p.limits || [];
     if (!ex.eq.some(opt => has(p, opt))) return false;
-    if (ex.floor && p.limits && p.limits.includes("floor")) return false;
-    if ((p.limits || []).some(l => ex.stress.includes(l))) return false;
+    if (ex.floor && (lim.includes("floor") || lim.includes("seated"))) return false;
+    if (lim.includes("seated") && !ex.seat) return false;
+    if (ex.seatOnly && !lim.includes("seated") && !lim.includes("balance")) return false;
+    if (lim.some(l => ex.stress.includes(l))) return false;
+    if (tune(p).avoid.includes(ex.id)) return false;
     return true;
   }
 
@@ -39,28 +55,31 @@ const Planner = (() => {
   }
 
   function weekNumber(plan, date = new Date()) {
-    const start = new Date(plan.startDate);
-    const diff = Math.floor((date - start) / (7 * 864e5));
-    return Math.max(1, diff + 1);
+    const start = new Date(plan.startDate + "T00:00:00");
+    return Math.max(1, Math.floor((date - start) / (7 * 864e5)) + 1);
   }
 
   function phaseFor(week) { return week <= 4 ? 1 : week <= 8 ? 2 : 3; }
 
   function maxLevel(p, phase) {
     const t = startTier(p);
-    return Math.min(3, Math.floor(t + (phase - 1) * (t < 2 ? 0.75 : 1)));
+    const base = Math.floor(t + (phase - 1) * (t < 2 ? 0.75 : 1));
+    return Math.max(1, Math.min(3, base + tune(p).boost));
   }
 
-  function pick(p, ladder, lvl, avoid = []) {
+  // Highest level allowed wins. "mix" rotates through other good options at or near that level.
+  function pick(p, ladder, lvl, avoid, salt) {
     const opts = LADDERS[ladder].map(id => EX[id]).filter(e => available(p, e) && e.lvl <= lvl && !avoid.includes(e.id));
     if (!opts.length) return null;
     const top = Math.max(...opts.map(e => e.lvl));
-    const best = opts.filter(e => e.lvl === top);
-    return best[best.length - 1];
+    const mix = tune(p).mix;
+    if (!mix) { const best = opts.filter(e => e.lvl === top); return best[best.length - 1]; }
+    const pool = opts.filter(e => e.lvl >= top - 1).sort((a, b) => b.lvl - a.lvl);
+    return pool[(mix + salt) % pool.length];
   }
 
   function dose(p, ex, phase, minutes) {
-    const sets = minutes <= 15 ? 2 : (phase === 1 && startTier(p) === 1 ? 2 : 3);
+    const sets = minutes <= 15 ? 2 : (tune(p).boost < 0 || (phase === 1 && startTier(p) === 1 && tune(p).boost <= 0) ? 2 : 3);
     const d = ex.dose.time ? { sets, time: ex.dose.time } : { sets, reps: ex.dose.reps };
     d.rest = phase === 1 ? "60 to 90 seconds" : "60 seconds";
     return d;
@@ -78,26 +97,27 @@ const Planner = (() => {
   function buildDay(p, label, phase, minutes, prefer = []) {
     const lvl = maxLevel(p, phase);
     const s = slotsFor(minutes);
-    const order = label === "A" ? ["squat", "push", "pull", "core", "extra", "hinge"] : ["hinge", "pushAlt", "pullAlt", "coreAlt", "squatAlt", "extra"];
-    const used = [];
-    const items = [];
-    for (const slot of order) {
-      if (items.length >= s.strength) break;
-      const ex = pick(p, slot, lvl, used.concat(prefer)) || pick(p, slot, lvl, used);
-      if (!ex) continue;
+    const used = [], items = [];
+    ORDER[label].forEach((slot, i) => {
+      if (items.length >= s.strength) return;
+      const salt = i + label.charCodeAt(0);
+      let ex = pick(p, slot, lvl, used.concat(prefer), salt) || pick(p, slot, lvl, used, salt);
+      if (!ex) return;
+      const chosen = EX[tune(p).swap[ex.id]];
+      if (chosen && (available(p, chosen) || (chosen.seatOnly && available(Object.assign({}, p, { limits: [...(p.limits || []), "balance"] }), chosen))) && !used.includes(chosen.id)) ex = chosen;
       used.push(ex.id);
       items.push({ id: ex.id, ...dose(p, ex, phase, minutes) });
-    }
+    });
     let pullup = null;
-    if ((p.goals || []).includes("pullup") && available(p, EX.dead_hang) && minutes >= 20) {
-      const pid = LADDERS.pullup[Math.min(phase, 3) - 1];
+    if ((p.goals || []).includes("pullup") && minutes >= 20) {
+      const pid = LADDERS.pullup[Math.max(1, Math.min(3, phase + tune(p).boost)) - 1];
       const ex = EX[pid];
       if (available(p, ex)) pullup = { id: pid, sets: 3, ...(ex.dose.time ? { time: ex.dose.time } : { reps: ex.dose.reps }), rest: "90 seconds" };
     }
     let cardio = null;
     if (s.cardio) {
       const opts = LADDERS.cardio.map(id => EX[id]).filter(e => available(p, e) && e.lvl <= lvl);
-      const ex = label === "B" && opts.length > 1 ? opts[opts.length - 1] : opts[0];
+      const ex = opts.length ? opts[(label.charCodeAt(0) - 65 + tune(p).mix) % opts.length] : null;
       if (ex) cardio = { id: ex.id, minutes: s.cardio, note: ex.id === "battle_waves" ? ex.dose.time : `${s.cardio} minutes at a talk test pace` };
     }
     return { label, warmupMinutes: s.warm, items, pullup, cardio };
@@ -111,24 +131,33 @@ const Planner = (() => {
   function build(p, startDate) {
     const days = Math.max(2, Math.min(6, Number(p.days) || 3));
     const strengthDays = Math.min(days, 3);
-    return {
-      version: 1,
-      startDate: startDate || new Date().toISOString().slice(0, 10),
-      strengthDays,
-      moveDays: days - strengthDays,
-      minutes: Number(p.minutes) || 30,
-      bmi: bmi(p),
-      tier: startTier(p)
-    };
+    return { version: 2, startDate: startDate || new Date().toISOString().slice(0, 10), strengthDays, moveDays: days - strengthDays,
+      minutes: Number(p.minutes) || 30, bmi: bmi(p), tier: startTier(p) };
   }
 
-  // Workout for a given phase. Generated on demand so it progresses automatically.
+  // Each day avoids the exercises already used on the days before it, so routines stay different.
   function workout(p, plan, label, week) {
     const phase = phaseFor(week);
-    if (label === "A") return buildDay(p, "A", phase, plan.minutes);
-    const a = buildDay(p, "A", phase, plan.minutes);
-    return buildDay(p, "B", phase, plan.minutes, a.items.map(i => i.id));
+    const before = [];
+    for (const l of labels(p)) {
+      const w = buildDay(p, l, phase, plan.minutes, before);
+      if (l === label) return w;
+      before.push(...w.items.map(i => i.id));
+    }
+    return buildDay(p, "A", phase, plan.minutes);
   }
+
+  // Other exercises for the same muscles that fit this person, easiest first.
+  // With a body part, only moves that go easy on it. Seated versions count as options there even for people who usually stand.
+  function alternatives(p, id, part) {
+    const ex = EX[id]; const g = GROUPS[ex.pattern] || [ex.pattern];
+    const q = part ? Object.assign({}, p, { limits: [...new Set([...(p.limits || []), part])] }) : p;
+    const ok = e => available(q, e) || (!!part && e.seatOnly && available(Object.assign({}, q, { limits: [...q.limits, "balance"] }), e));
+    return EXERCISES.filter(e => e.id !== id && g.includes(e.pattern) && ok(e)).sort((a, b) => a.lvl - b.lvl);
+  }
+
+  // Would this exercise be allowed if we ignored one body part limit? Used to explain swaps.
+  function avoidsPart(ex, part) { return !ex.stress.includes(part) && !(part === "floor" && ex.floor); }
 
   const WARMUP = [
     "March in place or walk around the house for 1 to 2 minutes.",
@@ -137,7 +166,14 @@ const Planner = (() => {
     "10 slow hip hinges with your hands on your hips.",
     "One very light practice set of your first exercise."
   ];
-  const COOLDOWN = ["Walk slowly for 2 minutes and let your breathing settle.", "Seated hamstring stretch, 20 seconds each leg.", "A few deep breaths. You showed up today. That's the win."];
+  const WARMUP_SEATED = [
+    "Seated march for 1 to 2 minutes.",
+    "Arm circles, 10 forward and 10 back.",
+    "Shoulder rolls, 10 each way.",
+    "Gentle seated twists, 5 each side.",
+    "One very light practice set of your first exercise."
+  ];
+  const COOLDOWN = ["Move slowly for 2 minutes and let your breathing settle.", "Seated hamstring stretch, 20 seconds each leg.", "A few deep breaths. You showed up today. That's the win."];
 
-  return { build, workout, weekNumber, phaseFor, bmi, available, walkMinutes, WARMUP, COOLDOWN, startTier };
+  return { build, workout, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier };
 })();

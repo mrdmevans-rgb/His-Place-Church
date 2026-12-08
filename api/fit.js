@@ -81,7 +81,7 @@ export default async function handler(req, res) {
   async function auth() {
     const t = String(req.headers['x-token'] || '')
     if (!/^[a-f0-9]{64}$/.test(t)) throw new Fail('Please sign in.', 401)
-    const row = await run(db.from('fit_tokens').select('user_id, fit_users(*)').eq('token', sha(t)).maybeSingle())
+    const row = await run(db.from('fit_tokens').select('user_id, fit_users(id, username, pass, display, share_workouts, share_progress)').eq('token', sha(t)).maybeSingle())
     if (!row || !row.fit_users) throw new Fail('Your session expired. Please sign in again.', 401)
     await db.from('fit_users').update({ last_seen: new Date().toISOString() }).eq('id', row.user_id)
     return row.fit_users
@@ -127,12 +127,12 @@ export default async function handler(req, res) {
         if (!display) display = username
         const taken = await run(db.from('fit_users').select('id').eq('username', username).maybeSingle())
         if (taken) throw new Fail('That username is taken.')
-        const u = await run(db.from('fit_users').insert({ username, pass: await hashPassword(pass), display }).select().single())
+        const u = await run(db.from('fit_users').insert({ username, pass: await hashPassword(pass), display }).select('id, username, pass, display, share_workouts, share_progress').single())
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u) })
       }
       case 'login': {
         await throttle('login', 10, 900)
-        const u = await run(db.from('fit_users').select('*').eq('username', clean(b.username, 24).toLowerCase()).maybeSingle())
+        const u = await run(db.from('fit_users').select('id, username, pass, display, share_workouts, share_progress').eq('username', clean(b.username, 24).toLowerCase()).maybeSingle())
         if (!u || !(await checkPassword(b.password || '', u.pass))) throw new Fail('That username and password do not match.', 401)
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u) })
       }
@@ -144,7 +144,7 @@ export default async function handler(req, res) {
       case 'update_me': {
         const u = await auth()
         const display = clean(b.display ?? u.display, 40) || u.username
-        const nu = await run(db.from('fit_users').update({ display, share_workouts: !!b.share_workouts, share_progress: !!b.share_progress }).eq('id', u.id).select().single())
+        const nu = await run(db.from('fit_users').update({ display, share_workouts: !!b.share_workouts, share_progress: !!b.share_progress }).eq('id', u.id).select('id, username, pass, display, share_workouts, share_progress').single())
         return json(res, 200, { user: publicUser(nu) })
       }
       case 'delete_me': {
@@ -159,6 +159,25 @@ export default async function handler(req, res) {
         }
         await run(db.from('fit_users').delete().eq('id', u.id))
         return json(res, 200, { ok: true })
+      }
+      case 'sync_get': {
+        // The person's own plan, history, and settings, so the website and the phone app match.
+        const u = await auth()
+        const row = await run(db.from('fit_users').select('app_data, app_data_at').eq('id', u.id).single())
+        return json(res, 200, { data: row.app_data || null, at: row.app_data_at ? new Date(row.app_data_at).getTime() : 0 })
+      }
+      case 'sync_put': {
+        const u = await auth()
+        const data = b.data
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Fail('Nothing to save.')
+        if (JSON.stringify(data).length > 1500000) throw new Fail('Your saved data is too large to sync. Back it up from Settings instead.', 413)
+        // If another device saved since this one last looked, hand back the newer copy so the app can merge first.
+        const row = await run(db.from('fit_users').select('app_data, app_data_at').eq('id', u.id).single())
+        const serverAt = row.app_data_at ? new Date(row.app_data_at).getTime() : 0
+        if (serverAt && Number(b.base || 0) < serverAt) return json(res, 200, { conflict: true, data: row.app_data, at: serverAt })
+        const at = new Date()
+        await run(db.from('fit_users').update({ app_data: data, app_data_at: at.toISOString() }).eq('id', u.id))
+        return json(res, 200, { ok: true, at: at.getTime() })
       }
       case 'create_group': {
         const u = await auth(); await throttle('group', 10, 3600)
