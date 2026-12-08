@@ -70,6 +70,7 @@
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg>'
   };
 
@@ -93,7 +94,7 @@
   function dailyDevo(d = new Date()) {
     if (typeof DAILY === "undefined") return null;
     const i = Math.round((Date.UTC(2024, d.getMonth(), d.getDate()) - Date.UTC(2024, 0, 1)) / 864e5);
-    const r = DAILY[i]; return r ? { title: r[0], ref: r[1], text: r[2], body: r[3], step: r[4] } : null;
+    const r = DAILY[i]; return r ? { title: r[0], ref: r[1], text: r[2], body: r[3], step: r[4], key: String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") } : null;
   }
   function dailyCard(x, label = "Today's devotional", link = true) {
     if (!x || !S.settings.faith) return "";
@@ -101,7 +102,7 @@
       <p class="vtext">${esc(x.text)}</p><p class="vref">${esc(x.ref)} (KJV)</p>
       <p class="small vnote">${esc(x.body)}</p>
       <div class="dstep"><b>Today's step</b><span>${esc(x.step)}</span></div>
-      ${link ? `<a class="dmore small" href="#/devotions">More devotionals</a>` : ""}</div>`;
+      <div class="row between dfoot">${link ? `<a class="dmore small" href="#/devotions">More devotionals</a>` : "<span></span>"}<button class="btn small dshare" data-dshare="${x.key}">${I.share} Share</button></div></div>`;
   }
 
   function verseCard(v, label = "Today's encouragement") {
@@ -405,13 +406,13 @@
   function render() {
     const h = location.hash.replace(/^#\/?/, "") || "today";
     const [name, arg] = h.split("/");
-    if (!S.accepted && !["welcome", "legal", "disclaimer", "account", "story", "stories"].includes(name)) return go("#/welcome");
+    if (!S.accepted && !["welcome", "legal", "disclaimer", "account", "story", "stories", "devotions", "install"].includes(name)) return go("#/welcome");
     // Everyone signs in with a username and password. If the server can't be reached, skipAccount lets them keep going for now.
-    if (S.accepted && !S.community.token && !skipAccount && !["legal", "account", "story", "stories"].includes(name)) return go("#/account");
+    if (S.accepted && !S.community.token && !skipAccount && !["legal", "account", "story", "stories", "devotions", "install"].includes(name)) return go("#/account");
     if (S.accepted && !S.profile && !["setup", "legal", "account"].includes(name)) return go("#/setup");
     if (S.accepted && S.profile && ["welcome", "disclaimer"].includes(name)) return go("#/today");
     const fn = routes[name] || routes.today;
-    const showTabs = !["welcome", "disclaimer", "setup", "workout", "story"].includes(name) && !!S.profile;
+    const showTabs = !["welcome", "disclaimer", "setup", "workout", "story", "install"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
     $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (["forum", "community", "admin", "challenges", "devotions"].includes(name) && a.dataset.r === "partners")));
     window.scrollTo(0, 0);
@@ -641,7 +642,7 @@
     if ($("#restale")) $("#restale").onclick = () => { S.active = null; save(); toast("You're on your new plan."); render(); };
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
-    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
@@ -1217,7 +1218,7 @@
       <div class="card"><h3>Your plan</h3><p class="small muted">Changed equipment, schedule, or goals? Update your info and the plan rebuilds around it. Your history stays.</p><a class="btn block" href="#/setup/1">Update my info</a>
         <button class="btn ghost block" id="restart" style="margin-top:8px">Restart plan at week 1</button></div>
       <div class="card"><h3>Your why</h3><p class="small muted">Shown to you on the hard days.</p><textarea id="whyEdit" maxlength="200" placeholder="I want to...">${esc(P().why || "")}</textarea><button class="btn block" id="whySave2" style="margin-top:10px">Save</button></div>
-      <div class="card"><h3>More for the journey</h3><div class="list linklist"><a href="#/food">Food habits and health notes</a><a href="#/devotions">Devotionals</a><a href="#/challenges">Church challenges</a><a href="#/stories">Member stories</a><a href="#/story">Why this app exists</a></div></div>
+      <div class="card"><h3>More for the journey</h3><div class="list linklist"><a href="#/food">Food habits and health notes</a><a href="#/devotions">Devotionals</a><a href="#/install">Install the app on your phone</a><a href="#/challenges">Church challenges</a><a href="#/stories">Member stories</a><a href="#/story">Why this app exists</a></div></div>
       <div class="card" id="remcard"></div>
       <div class="card"><h3>Display</h3>
         <label class="check"><input type="checkbox" id="th" ${S.settings.theme === "light" ? "checked" : ""}><span>Light mode</span></label>
@@ -1636,11 +1637,15 @@
     const dd = dailyDevo(day);
     const daily = dd ? `<div class="card verse daily"><div class="vlabel">${isToday ? "Today, " : ""}${day.toLocaleDateString(undefined, { month: "long", day: "numeric" })}</div><h3>${esc(dd.title)}</h3>
         <p class="vtext">${esc(dd.text)}</p><p class="vref">${esc(dd.ref)} (KJV)</p><p class="small vnote">${esc(dd.body)}</p>
-        <div class="dstep"><b>${isToday ? "Today's step" : "The step"}</b><span>${esc(dd.step)}</span></div></div>
+        <div class="dstep"><b>${isToday ? "Today's step" : "The step"}</b><span>${esc(dd.step)}</span></div>
+        <div class="row between dfoot"><span></span><button class="btn small dshare" data-dshare="${key(day)}">${I.share} Share</button></div></div>
       <div class="row" style="gap:8px;margin:-4px 0 18px"><a class="btn small ghost grow" href="${shift(-1)}" aria-label="Previous day">${I.back} Previous day</a>${isToday ? "" : `<a class="btn small ghost grow" href="#/devotions">Today</a>`}<a class="btn small ghost grow" href="${shift(1)}" aria-label="Next day">Next day</a></div>` : "";
-    const top = `${header("Devotionals", "Faith for the journey", { back: "#/today" })}${daily}`;
+    const back = S.profile ? "#/today" : "#/welcome";
+    const visitor = !S.accepted ? `<div class="card glow"><h3>Want one of these every day?</h3><p class="small">Renewed Strength is a free fitness coach for beginners from His Place Church. A plan built for you, short devotionals, and people cheering you on.</p><a class="btn primary block" href="#/welcome">Take a look</a></div>` : "";
+    const top = `${header("Devotionals", "Faith for the journey", { back })}${daily}${visitor}`;
     if (!S.settings.faith) app.innerHTML = `${header("Devotionals", "Faith for the journey", { back: "#/today" })}<div class="banner info small">Daily scripture is turned off. <a href="#/settings">Turn it on in Settings</a> to see a devotional here and on your Today screen.</div>`;
     else app.innerHTML = top + (S.community.token ? `<p class="lbl">From the church</p><div class="card muted small">Loading...</div>` : "");
+    bindDevoShare();
     if (!S.community.token) return;
     let r; try { r = await api("devotions"); } catch (e) { if (location.hash.startsWith("#/devotions")) app.innerHTML = (S.settings.faith ? top : header("Devotionals", "", { back: "#/today" })) + `<p class="lbl">From the church</p><div class="card small muted">${esc(navigator.onLine ? e.message : "You're offline. Posts from the church show up here when you're back online.")}</div>`; return; }
     if (!location.hash.startsWith("#/devotions")) return;
@@ -1650,7 +1655,9 @@
       ${r.admin ? `<button class="btn primary block" id="dvnew" style="margin-bottom:14px">${I.plus} Write a devotional</button>` : ""}
       ${r.devotions.map((d, i) => `<div class="card devo"><div class="vlabel">${new Date(d.created * 1000).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${d.by ? ", " + esc(d.by) : ""}</div><h2>${esc(d.title)}</h2>
         ${ytId(d.video) ? `<div class="video-frame" style="margin:10px 0"><iframe src="https://www.youtube-nocookie.com/embed/${ytId(d.video)}?rel=0&playsinline=1" title="${esc(d.title)}" ${i ? 'loading="lazy"' : ""} allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ""}
-        <div class="postbody">${devoBody(d)}</div>${r.admin ? `<div class="row tools"><button class="btn small ghost" data-dved="${d.id}">Edit</button><button class="btn small ghost danger" data-dvdel="${d.id}">Delete</button></div>` : ""}</div>`).join("")}`;
+        <div class="postbody">${devoBody(d)}</div><div class="row tools"><button class="btn small ghost" data-cshare="${d.id}">${I.share} Share</button>${r.admin ? `<button class="btn small ghost" data-dved="${d.id}">Edit</button><button class="btn small ghost danger" data-dvdel="${d.id}">Delete</button>` : ""}</div></div>`).join("")}`;
+    bindDevoShare();
+    $$("[data-cshare]").forEach(b => b.onclick = () => { const d = r.devotions.find(x => String(x.id) === b.dataset.cshare); if (d) shareText(`${d.title}\n\n${d.body.length > 400 ? d.body.slice(0, 400).replace(/\s+\S*$/, "") + "..." : d.body}\n\nFrom Renewed Strength at His Place Church: ${SITE_URL}#/devotions`, d.title); });
     if ($("#dvnew")) $("#dvnew").onclick = () => devoForm();
     $$("[data-dved]").forEach(b => b.onclick = () => devoForm(r.devotions.find(d => String(d.id) === b.dataset.dved)));
     $$("[data-dvdel]").forEach(b => b.onclick = async () => { if (!confirm("Delete this devotional?")) return; try { await api("admin_devotion_delete", { id: b.dataset.dvdel }); devoCache = null; routes.devotions(arg); } catch (e) { toast(e.message); } });
@@ -1712,10 +1719,134 @@
 
   // ---------- Getting it on the home screen ----------
   function installSteps() {
-    const ua = navigator.userAgent;
-    if (/iphone|ipad|ipod/i.test(ua)) return `<ol class="small steps"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button, the square with an arrow pointing up. On newer iPhones it may be under the three dots first.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Then open Renewed Strength from your home screen, not from Safari.</li></ol>`;
-    if (/android/i.test(ua)) return `<ol class="small steps"><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>three dots</b> in the top corner.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Open Renewed Strength from your home screen.</li></ol>`;
-    return `<p class="small muted" style="margin:0">Open hpcchurch.church/fit on your phone, then follow the steps it shows you there. On a computer, Chrome and Edge show an install button in the address bar.</p>`;
+    const k = devKind();
+    const short = k === "ios" ? `<ol class="small steps"><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b>. If you don't see it, tap the three dots first.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>`
+      : k === "android" ? `<ol class="small steps"><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>three dots</b> in the top corner.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>`
+      : `<p class="small muted" style="margin:0 0 4px">On a phone, open hpcchurch.church/fit and add it to your home screen. On a computer, Chrome and Edge show an install button in the address bar.</p>`;
+    return short + `<a class="btn block" href="#/install" style="margin-top:10px">Show me with pictures</a>`;
+  }
+  const devKind = () => { const ua = navigator.userAgent; return /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /android/i.test(ua) ? "android" : "desktop"; };
+
+  // ---------- Install guide with pictures ----------
+  // Simple drawings of each screen. The glowing ring shows what to tap.
+  const RING = (cx, cy, r = 17) => `<circle class="tapring" cx="${cx}" cy="${cy}" r="${r}"/><circle class="tapdot" cx="${cx}" cy="${cy}" r="${r - 8}"/>`;
+  const SHARE_GLYPH = (cx, cy, c = "#3b82f6") => `<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M${cx} ${cy - 9}v11M${cx - 4} ${cy - 5}l4-4 4 4"/><path d="M${cx - 4} ${cy - 2}h-3v10h14v-10h-3"/></g>`;
+  const APPICON = (x, y, s) => `<image href="icons/icon-192.png" x="${x}" y="${y}" width="${s}" height="${s}" style="clip-path:inset(0 round ${s * .22}px)"/>`;
+  function phone(inner, opts = {}) {
+    return `<svg class="phone" viewBox="0 0 180 340" role="img" aria-label="${esc(opts.label || "")}"><rect x="4" y="4" width="172" height="332" rx="28" fill="#111418" stroke="#3a3f47" stroke-width="3"/>
+      <rect x="12" y="14" width="156" height="312" rx="20" fill="${opts.bg || "#f4f5f7"}"/><rect x="66" y="20" width="48" height="12" rx="6" fill="#111418"/>${inner}</svg>`;
+  }
+  const page = (y0 = 50) => `<rect x="24" y="${y0}" width="132" height="54" rx="10" fill="#e3e6ea"/><rect x="24" y="${y0 + 64}" width="90" height="10" rx="5" fill="#d5d9de"/><rect x="24" y="${y0 + 82}" width="120" height="10" rx="5" fill="#d5d9de"/><rect x="24" y="${y0 + 100}" width="104" height="10" rx="5" fill="#d5d9de"/>`;
+  const SHOTS = {
+    ios: [
+      ["Open it in Safari", "Go to <b>hpcchurch.church/fit</b> in Safari, the compass app. Safari works best for this on iPhone.",
+        phone(`${page()}<rect x="12" y="270" width="156" height="56" rx="0" fill="#e9ebef"/><rect x="28" y="282" width="124" height="26" rx="13" fill="#fff" stroke="#cfd3d9"/><text x="90" y="299" font-size="9.5" text-anchor="middle" fill="#333" font-family="sans-serif">hpcchurch.church/fit</text>`, { label: "Safari with the address bar at the bottom" })],
+      ["Tap the Share button", "It's a square with an arrow pointing up. On newer iPhones, tap the <b>three dots</b> at the bottom first, then <b>Share</b>.",
+        phone(`${page()}<rect x="12" y="262" width="156" height="64" fill="#e9ebef"/><rect x="22" y="270" width="136" height="20" rx="10" fill="#fff" stroke="#cfd3d9"/><text x="90" y="284" font-size="8.5" text-anchor="middle" fill="#666" font-family="sans-serif">hpcchurch.church</text>
+          <g fill="#3b82f6"><path d="M32 306l-6 6 6 6" stroke="#3b82f6" stroke-width="2" fill="none" stroke-linecap="round"/></g>${SHARE_GLYPH(90, 310)}<g fill="#3b82f6"><circle cx="140" cy="310" r="2"/><circle cx="147" cy="310" r="2"/><circle cx="154" cy="310" r="2"/></g>${RING(90, 310)}`, { label: "The Share button at the bottom of Safari" })],
+      ["Tap Add to Home Screen", "Scroll down the list until you see it. If it's not there, tap <b>View More</b> or <b>Edit Actions</b>.",
+        phone(`<rect x="12" y="14" width="156" height="312" rx="20" fill="#9aa0a8"/><rect x="12" y="110" width="156" height="216" rx="18" fill="#f4f5f7"/>
+          ${[["Copy", 140], ["Add to Reading List", 172], ["Add to Home Screen", 204], ["Find on Page", 236]].map(([t, y]) => `<rect x="22" y="${y - 14}" width="136" height="26" rx="7" fill="#fff"/><text x="32" y="${y + 3}" font-size="9.5" fill="#222" font-family="sans-serif">${t}</text>`).join("")}
+          <g fill="none" stroke="#222" stroke-width="1.6"><rect x="137" y="197" width="13" height="13" rx="3"/><path d="M143.5 200.5v6M140.5 203.5h6"/></g>${RING(90, 204, 22).replace(/r="22"/, 'r="22" ').replace('class="tapdot"', 'class="tapdot wide"')}`, { label: "The share list with Add to Home Screen" })],
+      ["Tap Add", "Top right corner. If you see <b>Open as Web App</b>, leave it turned on.",
+        phone(`<rect x="12" y="14" width="156" height="312" rx="20" fill="#f4f5f7"/><text x="22" y="56" font-size="8.5" fill="#3b82f6" font-family="sans-serif">Cancel</text><text x="90" y="56" font-size="8" font-weight="700" text-anchor="middle" fill="#222" font-family="sans-serif">Add to Home Screen</text><text x="158" y="56" font-size="9.5" font-weight="700" text-anchor="end" fill="#3b82f6" font-family="sans-serif">Add</text>
+          <rect x="22" y="72" width="136" height="56" rx="10" fill="#fff"/>${APPICON(30, 80, 40)}<text x="80" y="98" font-size="10" fill="#222" font-family="sans-serif">Renewed Strength</text><text x="80" y="114" font-size="8" fill="#888" font-family="sans-serif">hpcchurch.church</text>${RING(150, 53, 15)}`, { label: "The Add button in the top right" })],
+      ["Open it from your home screen", "Look for the Renewed Strength icon, a white cross inside a green and blue circle. Always open it from here, not from Safari, so you stay signed in and get reminders.",
+        phone(`<rect x="12" y="14" width="156" height="312" rx="20" fill="#3c4f7a"/>${[0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => r === 2 && c === 1 ? APPICON(26 + c * 34, 60 + r * 46, 26) : `<rect x="${26 + c * 34}" y="${60 + r * 46}" width="26" height="26" rx="6" fill="rgba(255,255,255,.28)"/>`).join("")).join("")}${RING(73, 165, 20)}<text x="73" y="190" font-size="6.5" fill="#fff" text-anchor="middle" font-family="sans-serif">Renewed</text>`, { label: "Home screen with the Renewed Strength icon", bg: "#3c4f7a" })]
+    ],
+    android: [
+      ["Open it in Chrome", "Go to <b>hpcchurch.church/fit</b> in Chrome.",
+        phone(`<rect x="12" y="38" width="156" height="30" fill="#e9ebef"/><rect x="20" y="44" width="128" height="18" rx="9" fill="#fff" stroke="#cfd3d9"/><text x="84" y="56" font-size="8.5" text-anchor="middle" fill="#333" font-family="sans-serif">hpcchurch.church/fit</text><g fill="#444"><circle cx="158" cy="47" r="1.8"/><circle cx="158" cy="53" r="1.8"/><circle cx="158" cy="59" r="1.8"/></g>${page(80)}`, { label: "Chrome with the address bar at the top" })],
+      ["Tap the three dots", "They're in the top right corner, next to the address bar.",
+        phone(`<rect x="12" y="38" width="156" height="30" fill="#e9ebef"/><rect x="20" y="44" width="128" height="18" rx="9" fill="#fff" stroke="#cfd3d9"/><text x="84" y="56" font-size="8.5" text-anchor="middle" fill="#333" font-family="sans-serif">hpcchurch.church/fit</text><g fill="#444"><circle cx="158" cy="47" r="1.8"/><circle cx="158" cy="53" r="1.8"/><circle cx="158" cy="59" r="1.8"/></g>${page(80)}${RING(158, 53)}`, { label: "The three dots menu in Chrome" })],
+      ["Tap Install app", "On some phones it says <b>Add to Home screen</b> instead. Either one works.",
+        phone(`${page(80)}<rect x="62" y="40" width="102" height="170" rx="8" fill="#fff" stroke="#d5d9de"/>${[["New tab", 62], ["History", 88], ["Downloads", 114], ["Install app", 140], ["Settings", 166]].map(([t, y]) => `<text x="74" y="${y}" font-size="9.5" fill="#222" font-family="sans-serif">${t}</text>`).join("")}${RING(100, 137, 20).replace('class="tapdot"', 'class="tapdot wide"')}`, { label: "The Chrome menu with Install app" })],
+      ["Tap Install", "Your phone may ask one more time. Tap <b>Install</b> or <b>Add</b>.",
+        phone(`<rect x="12" y="14" width="156" height="312" rx="20" fill="#9aa0a8"/><rect x="24" y="110" width="132" height="110" rx="14" fill="#fff"/>${APPICON(74, 124, 32)}<text x="90" y="172" font-size="10" font-weight="700" text-anchor="middle" fill="#222" font-family="sans-serif">Install app?</text><text x="60" y="204" font-size="9.5" text-anchor="middle" fill="#666" font-family="sans-serif">Cancel</text><text x="122" y="204" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1a73e8" font-family="sans-serif">Install</text>${RING(122, 201)}`, { label: "The Install confirmation" })],
+      ["Open it from your home screen", "Look for the Renewed Strength icon, a white cross inside a green and blue circle, on your home screen or in your app list.",
+        phone(`<rect x="12" y="14" width="156" height="312" rx="20" fill="#2f5d50"/>${[0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => r === 2 && c === 1 ? APPICON(26 + c * 34, 60 + r * 46, 26) : `<circle cx="${39 + c * 34}" cy="${73 + r * 46}" r="13" fill="rgba(255,255,255,.28)"/>`).join("")).join("")}${RING(73, 165, 20)}<text x="73" y="190" font-size="6.5" fill="#fff" text-anchor="middle" font-family="sans-serif">Renewed</text>`, { label: "Home screen with the Renewed Strength icon", bg: "#2f5d50" })]
+    ],
+    desktop: [
+      ["Open it in Chrome or Edge", "Go to <b>hpcchurch.church/fit</b>. Look at the right end of the address bar for a small screen with a down arrow.",
+        `<svg class="screen" viewBox="0 0 320 200" role="img" aria-label="Browser with the install button in the address bar"><rect x="4" y="4" width="312" height="192" rx="12" fill="#f4f5f7" stroke="#3a3f47" stroke-width="3"/><rect x="4" y="4" width="312" height="34" rx="12" fill="#e3e6ea"/><rect x="40" y="12" width="230" height="18" rx="9" fill="#fff"/><text x="54" y="25" font-size="9" fill="#333" font-family="sans-serif">hpcchurch.church/fit</text><g fill="none" stroke="#444" stroke-width="1.5"><rect x="251" y="15" width="13" height="10" rx="2"/><path d="M257.5 17v5M255 20l2.5 2.5 2.5-2.5"/></g>${RING(257.5, 21, 14)}<rect x="24" y="56" width="180" height="40" rx="8" fill="#e3e6ea"/><rect x="24" y="108" width="240" height="10" rx="5" fill="#d5d9de"/><rect x="24" y="126" width="200" height="10" rx="5" fill="#d5d9de"/></svg>`],
+      ["Click Install", "A small box pops up. Click <b>Install</b>. It opens in its own window like any other program.",
+        `<svg class="screen" viewBox="0 0 320 200" role="img" aria-label="The install popup"><rect x="4" y="4" width="312" height="192" rx="12" fill="#f4f5f7" stroke="#3a3f47" stroke-width="3"/><rect x="4" y="4" width="312" height="34" rx="12" fill="#e3e6ea"/><rect x="40" y="12" width="230" height="18" rx="9" fill="#fff"/><rect x="150" y="40" width="150" height="88" rx="10" fill="#fff" stroke="#d5d9de"/>${APPICON(162, 52, 28)}<text x="198" y="70" font-size="10" font-weight="700" fill="#222" font-family="sans-serif">Install app?</text><rect x="236" y="98" width="52" height="20" rx="10" fill="#1a73e8"/><text x="262" y="112" font-size="9" fill="#fff" text-anchor="middle" font-family="sans-serif">Install</text>${RING(262, 108, 18)}</svg>`],
+      ["Pin it so it's easy to find", "Right click its icon on the taskbar or dock and choose <b>Pin</b> or <b>Keep in Dock</b>.",
+        `<svg class="screen" viewBox="0 0 320 200" role="img" aria-label="The app icon on the taskbar"><rect x="4" y="4" width="312" height="192" rx="12" fill="#3c4f7a" stroke="#3a3f47" stroke-width="3"/><rect x="60" y="160" width="200" height="30" rx="10" fill="rgba(255,255,255,.25)"/>${[0, 1, 2, 4, 5].map(i => `<rect x="${72 + i * 30}" y="166" width="18" height="18" rx="4" fill="rgba(255,255,255,.4)"/>`).join("")}${APPICON(192, 166, 18)}${RING(201, 175, 16)}</svg>`]
+    ]
+  };
+  routes.install = arg => {
+    const k = ["ios", "android", "desktop"].includes(arg) ? arg : devKind();
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    const back = S.profile ? "#/settings" : "#/welcome";
+    app.innerHTML = `${header("Install the app", "Free, and no app store needed", { back, noGear: true })}
+      ${standalone ? `<div class="banner info small"><b>You're already using the installed app.</b> Share these steps with a friend who needs them.</div>` : ""}
+      ${deferredInstall && !standalone ? `<div class="card glow"><h3>Good news</h3><p class="small">Your phone can install it in one tap.</p><button class="btn primary block" id="inst1">Install Renewed Strength</button></div>` : ""}
+      <div class="seg" style="margin-bottom:14px">${[["ios", "iPhone"], ["android", "Android"], ["desktop", "Computer"]].map(([v, l]) => `<a href="#/install/${v}" class="${v === k ? "on" : ""}" role="button">${l}</a>`).join("")}</div>
+      ${SHOTS[k].map(([t, d, pic], i) => `<div class="card istep"><div class="ipic">${pic}</div><div class="itext"><span class="inum">${i + 1}</span><h3>${esc(t)}</h3><p class="small">${d}</p></div></div>`).join("")}
+      <div class="card"><h3>Why install it?</h3><ul class="small" style="padding-left:20px;margin:0"><li>It opens full screen, just like an app.</li><li>Workout reminders and church notices can reach you.</li><li>It works even when you don't have a signal.</li><li>It takes almost no space on your phone.</li></ul></div>
+      <button class="btn block" id="ishare">${I.share} Send these steps to someone</button>
+      ${S.profile ? "" : `<a class="btn primary block" href="#/welcome" style="margin-top:10px">Back to the app</a>`}`;
+    if ($("#inst1")) $("#inst1").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
+    $("#ishare").onclick = () => shareText(`Here's how to put Renewed Strength from His Place Church on your phone, with pictures: ${SITE_URL}#/install`, "Install Renewed Strength");
+  };
+
+
+  // ---------- Sharing devotionals ----------
+  const SITE_URL = "https://www.hpcchurch.church/fit/";
+  async function shareText(text, title) {
+    if (navigator.share) { try { await navigator.share({ title: title || APP, text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(text); toast("Copied. Paste it into a post or a text."); } catch (e) { prompt("Copy this:", text); }
+  }
+  function bindDevoShare() {
+    $$("[data-dshare]").forEach(b => b.onclick = () => {
+      const [m, d] = b.dataset.dshare.split("-").map(Number);
+      const x = dailyDevo(new Date(new Date().getFullYear(), m - 1, d)); if (x) shareDevo(x);
+    });
+  }
+  async function drawDevoCard(dd) {
+    const W = 1080, c = document.createElement("canvas"); c.width = W; c.height = W; const x = c.getContext("2d");
+    const F = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif', SERIF = 'Georgia, "Times New Roman", serif';
+    const bgG = x.createLinearGradient(0, 0, W, W); bgG.addColorStop(0, "#2a1b5c"); bgG.addColorStop(.45, "#4a2360"); bgG.addColorStop(1, "#7a3550");
+    x.fillStyle = bgG; x.fillRect(0, 0, W, W);
+    x.fillStyle = "rgba(255,255,255,.08)"; x.font = `700 520px ${SERIF}`; x.textBaseline = "top"; x.fillText("“", 640, -60);
+    const icon = await loadIcon(); if (icon) x.drawImage(icon, 80, 80, 104, 104);
+    x.textBaseline = "middle"; x.fillStyle = "#fff"; x.font = `800 40px ${F}`; x.fillText("Renewed Strength", 210, 116);
+    x.fillStyle = "rgba(255,255,255,.72)"; x.font = `600 28px ${F}`; x.fillText("Daily devotional", 210, 158);
+    x.textBaseline = "alphabetic";
+    // Fit the verse into the space between the title and the footer.
+    const top = 300, bottom = 830, maxW = W - 160;
+    x.font = `800 52px ${F}`; const tl = wrapLines(x, dd.title, maxW).slice(0, 2);
+    let size = 58, lines, lh;
+    for (; size >= 30; size -= 2) { x.font = `italic 500 ${size}px ${SERIF}`; lines = wrapLines(x, "“" + dd.text + "”", maxW); lh = Math.round(size * 1.32); if (tl.length * 64 + 30 + lines.length * lh + 70 <= bottom - top) break; }
+    const blockH = tl.length * 64 + 30 + lines.length * lh + 70;
+    let y = top + Math.max(0, (bottom - top - blockH) / 2) + 52;
+    x.fillStyle = "#fff"; x.font = `800 52px ${F}`; tl.forEach(l => { x.fillText(l, 80, y); y += 64; });
+    y += 30 + size * .3; x.font = `italic 500 ${size}px ${SERIF}`; x.fillStyle = "#fff"; lines.forEach(l => { x.fillText(l, 80, y); y += lh; });
+    y += 20; x.fillStyle = "#ffd76a"; x.font = `800 36px ${F}`; x.fillText(dd.ref + " (KJV)", 80, y);
+    x.fillStyle = "rgba(255,255,255,.18)"; x.fillRect(80, 900, W - 160, 2);
+    x.fillStyle = "#fff"; x.font = `700 34px ${F}`; x.fillText("A free fitness coach rooted in faith", 80, 962);
+    x.fillStyle = "#9be15d"; x.font = `700 32px ${F}`; x.fillText("hpcchurch.church/fit", 80, 1012);
+    return new Promise(res => c.toBlob(b => res(b), "image/png"));
+  }
+  async function shareDevo(dd) {
+    const blob = await drawDevoCard(dd), url = URL.createObjectURL(blob);
+    const link = SITE_URL + "#/devotions/" + dd.key;
+    const text = `${dd.title}\n\n"${dd.text}"\n${dd.ref} (KJV)\n\n${dd.body}\n\nToday's step: ${dd.step}\n\nA daily devotional from Renewed Strength at His Place Church: ${link}`;
+    modal(`<h2>Share this devotional</h2><p class="small muted">Post the picture on Facebook or Instagram, or send the words in a text.</p>
+      <img id="dvimg" class="sharecard" src="${url}" alt="${esc(dd.title + ". " + dd.ref)}">
+      <button class="btn primary block" id="dvpic">${I.share} Share the picture</button>
+      <button class="btn block" id="dvtxt" style="margin-top:8px">Share the words</button>
+      <button class="btn ghost block" id="dvsave" style="margin-top:8px">Save the picture</button>`, bg => {
+      const save = () => { const a = document.createElement("a"); a.href = url; a.download = `devotional-${dd.key}.png`; document.body.appendChild(a); a.click(); a.remove(); };
+      $("#dvpic", bg).onclick = async () => {
+        const f = new File([blob], `devotional-${dd.key}.png`, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], text: `${dd.title}. A daily devotional from Renewed Strength: ${link}` }); } catch (e) { } }
+        else { save(); toast("Saved. Now post it from your photos."); }
+      };
+      $("#dvtxt", bg).onclick = () => shareText(text, dd.title);
+      $("#dvsave", bg).onclick = save;
+    });
   }
 
   // ---------- Share cards ----------
@@ -1950,7 +2081,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 13</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 14</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
