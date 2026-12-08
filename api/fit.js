@@ -8,6 +8,7 @@ import { createClient } from '@supabase/supabase-js'
 import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'crypto'
 import { promisify } from 'util'
 import webpush from 'web-push'
+import { sendEmails, fromAddress } from './_email.js'
 
 const scrypt = promisify(scryptCb)
 const COLS = 'id, username, pass, display, share_workouts, share_progress, status, is_admin, suspended, push_prefs, tz'
@@ -273,6 +274,35 @@ export default async function handler(req, res) {
     })
   }
 
+  // ---------- Sign-in links ----------
+  // A link signs someone in with one tap. It also carries a 6 digit code for the iPhone home screen app,
+  // which can't be opened from a link. Each link works up to 3 times until it expires.
+  const SITE = (process.env.SITE_URL || 'https://www.hpcchurch.church').replace(/\/$/, '')
+  const LINK_USES = 3, CODE_TRIES = 5
+  async function makeLink(uid, by, hours) {
+    const token = randomBytes(24).toString('hex')
+    const code = String(randomInt(100000, 1000000))
+    await run(db.from('fit_login_links').insert({ user_id: uid, token: sha(token), code: sha(uid + ':' + code), made_by: by, expires_at: new Date(Date.now() + hours * 36e5).toISOString() }))
+    if (Math.random() < 0.05) await db.from('fit_login_links').delete().lt('expires_at', new Date(Date.now() - 864e5).toISOString())
+    return { link: `${SITE}/fit/?login=${token}`, code }
+  }
+  async function findLink(token) {
+    if (!/^[a-f0-9]{48}$/.test(String(token || ''))) return null
+    const row = await run(db.from('fit_login_links').select('id, user_id, uses, expires_at').eq('token', sha(String(token))).maybeSingle())
+    if (!row || row.uses >= LINK_USES || new Date(row.expires_at) < new Date()) return null
+    return row
+  }
+  async function findByCode(username, code) {
+    const u = await run(db.from('fit_users').select('id').eq('username', clean(username, 24).toLowerCase()).maybeSingle())
+    if (!u) return null
+    const rows = await run(db.from('fit_login_links').select('id, user_id, uses, tries, code').eq('user_id', u.id).gt('expires_at', new Date().toISOString()).lt('uses', LINK_USES).lt('tries', CODE_TRIES))
+    const want = sha(u.id + ':' + String(code || '').replace(/\D/g, ''))
+    const hit = rows.find((r) => r.code === want)
+    if (!hit) { for (const r of rows) await db.from('fit_login_links').update({ tries: r.tries + 1 }).eq('id', r.id); return null }
+    return hit
+  }
+  const emailOk = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(e)
+
 
   const a = String(req.query?.a || new URL(req.url, 'http://x').searchParams.get('a') || '')
   const b = await readBody(req)
@@ -292,7 +322,10 @@ export default async function handler(req, res) {
         if (!display) display = username
         const taken = await run(db.from('fit_users').select('id').eq('username', username).maybeSingle())
         if (taken) throw new Fail('That username is taken.')
-        const u = await run(db.from('fit_users').insert({ username, pass: await hashPassword(pass), display, signup_note: clean(b.note, 300) || null }).select(COLS).single())
+        const email = clean(b.email, 254).toLowerCase()
+        if (email && !emailOk(email)) throw new Fail('That email address does not look right.')
+        if (email && await run(db.from('fit_users').select('id').eq('email', email).maybeSingle())) throw new Fail('That email is already on another account. Try Sign in instead.')
+        const u = await run(db.from('fit_users').insert({ username, pass: await hashPassword(pass), display, signup_note: clean(b.note, 300) || null, ...(email ? { email } : {}) }).select(COLS).single())
         await pushTo(await adminIds(), { title: 'New sign up waiting', body: `${display} (@${username}) asked to join Renewed Strength.`, url: '/fit/#/admin', tag: 'signup' }, 'admin').catch(() => {})
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u) })
       }
@@ -315,14 +348,14 @@ export default async function handler(req, res) {
       }
       case 'delete_me': {
         const u = await auth()
-        if (!(await checkPassword(b.password || '', u.pass))) throw new Fail('Password does not match.', 401)
+        if (!(await checkPassword(b.password || '', u.pass))) throw new Fail('Password does not match.', 403)
         await removeUser(u.id)
         return json(res, 200, { ok: true })
       }
       case 'change_password': {
         const u = await auth(); await throttle('pwchange', 10, 3600)
         const next = String(b.new_password || '')
-        if (!(await checkPassword(b.password || '', u.pass))) throw new Fail('Your current password does not match.', 401)
+        if (!(await checkPassword(b.password || '', u.pass))) throw new Fail('Your current password does not match.', 403)
         if (next.length < 8 || next.length > 200) throw new Fail('New passwords need at least 8 characters.')
         await run(db.from('fit_users').update({ pass: await hashPassword(next) }).eq('id', u.id))
         // Sign out every other device, but keep this one signed in.
@@ -785,6 +818,73 @@ export default async function handler(req, res) {
         if (!who) throw new Fail('That member was not found.', 404)
         await removeUser(id)
         return json(res, 200, { ok: true })
+      }
+      case 'admin_login_link': {
+        const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
+        const who = await run(db.from('fit_users').select('id, username, display').eq('id', id).maybeSingle())
+        if (!who) throw new Fail('That member was not found.', 404)
+        const l = await makeLink(id, 'admin', 24)
+        return json(res, 200, { ok: true, username: who.username, display: who.display, link: l.link, code: l.code, hours: 24 })
+      }
+      case 'forgot': {
+        // Always answers the same way, so nobody can use it to find out who has an account.
+        await throttle('forgot', 5, 3600)
+        const who = clean(b.who, 200).toLowerCase()
+        if (!who) throw new Fail('Enter your username or email.')
+        const q = db.from('fit_users').select('id, username, display, email')
+        const u = await run((who.includes('@') ? q.eq('email', who) : q.eq('username', who)).maybeSingle())
+        if (u && u.email && process.env.RESEND_API_KEY) {
+          const { count } = await db.from('fit_login_links').select('id', { count: 'exact', head: true }).eq('user_id', u.id).eq('made_by', 'email').gte('created_at', new Date(Date.now() - 36e5).toISOString())
+          if ((count || 0) < 3) {
+            const l = await makeLink(u.id, 'email', 1)
+            const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
+            const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+            await sendEmails([{
+              from: `Renewed Strength <${addr}>`, to: [u.email], subject: 'Your Renewed Strength sign-in link',
+              html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:20px;color:#222"><h2 style="margin:0 0 12px">Hi ${e(u.display)},</h2><p>Here's your link to get back into Renewed Strength. Tap it and you're signed in. You can pick a new password right after.</p><p style="margin:22px 0"><a href="${l.link}" style="background:#9be15d;color:#111;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Sign me in</a></p><p>Using the app from your iPhone home screen? Open it, tap Sign in, then Forgot your password, then I have a sign-in code. Your username is <b>${e(u.username)}</b> and your code is <b style="font-size:20px;letter-spacing:2px">${l.code}</b></p><p style="color:#777;font-size:13px">This works for the next hour. If you didn't ask for it, you can ignore this email and nothing changes.</p></div>`,
+              text: `Hi ${u.display},\n\nTap this link to sign in to Renewed Strength:\n${l.link}\n\nUsing the app from your iPhone home screen? Open it, tap Sign in, then Forgot your password, then I have a sign-in code.\nUsername: ${u.username}\nCode: ${l.code}\n\nThis works for the next hour. If you didn't ask for it, you can ignore this email.`
+            }]).catch(() => {})
+          }
+        }
+        return json(res, 200, { ok: true })
+      }
+      case 'link_check': {
+        await throttle('link', 30, 900)
+        const row = await findLink(b.token)
+        if (!row) throw new Fail('This sign-in link has expired or was already used. Ask for a new one.', 410)
+        const who = await run(db.from('fit_users').select('username, display').eq('id', row.user_id).maybeSingle())
+        if (!who) throw new Fail('That account no longer exists.', 410)
+        return json(res, 200, { username: who.username, display: who.display })
+      }
+      case 'link_signin': {
+        await throttle('link', 30, 900)
+        const row = b.token ? await findLink(b.token) : await findByCode(b.username, b.code)
+        if (!row) throw new Fail(b.token ? 'This sign-in link has expired or was already used. Ask for a new one.' : 'That username and code do not match, or the code has expired.', 401)
+        const next = String(b.new_password || '')
+        if (next && (next.length < 8 || next.length > 200)) throw new Fail('New passwords need at least 8 characters.')
+        await run(db.from('fit_login_links').update({ uses: row.uses + 1 }).eq('id', row.id))
+        if (next) {
+          await run(db.from('fit_users').update({ pass: await hashPassword(next) }).eq('id', row.user_id))
+          await db.from('fit_tokens').delete().eq('user_id', row.user_id)
+        }
+        const u = await run(db.from('fit_users').select(COLS).eq('id', row.user_id).single())
+        return json(res, 200, { token: await newToken(u.id), user: publicUser(u), changed: next ? 1 : 0 })
+      }
+      case 'my_email': {
+        const u = await auth()
+        const r = await run(db.from('fit_users').select('email').eq('id', u.id).single())
+        return json(res, 200, { email: r.email || '', ready: process.env.RESEND_API_KEY ? 1 : 0 })
+      }
+      case 'set_email': {
+        const u = await auth(); await throttle('setemail', 10, 3600)
+        const e = clean(b.email, 254).toLowerCase()
+        if (e && !emailOk(e)) throw new Fail('That email address does not look right.')
+        if (e) {
+          const taken = await run(db.from('fit_users').select('id').eq('email', e).neq('id', u.id).maybeSingle())
+          if (taken) throw new Fail('That email is already on another account.')
+        }
+        await run(db.from('fit_users').update({ email: e || null }).eq('id', u.id))
+        return json(res, 200, { email: e })
       }
       case 'admin_make': {
         const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
