@@ -422,3 +422,5 @@ a.card.topic:hover { background: var(--card2); }
 .comeback { border: 1px solid color-mix(in srgb, var(--blue) 40%, transparent); }
 .comeback h3 { margin: 4px 0 6px; }
 #photos .tiny svg { width: 12px; height: 12px; vertical-align: -1px; color: var(--green); }
+.temppw { background: var(--card2); border-radius: 14px; padding: 14px; text-align: center; margin: 12px 0; }
+.temppw b { font-size: 1.35rem; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .02em; }
