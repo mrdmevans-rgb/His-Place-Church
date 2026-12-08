@@ -303,6 +303,14 @@ export default async function handler(req, res) {
   }
   const emailOk = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(e)
 
+  // ---------- Activity log for the admin dashboard ----------
+  // One row per person per day per kind, so it counts people, not clicks. Never blocks the real request.
+  const ACT_KINDS = new Set(['open', 'devo', 'share', 'install'])
+  async function logActivity(uid, kind) {
+    if (!ACT_KINDS.has(kind)) return
+    try { await db.from('fit_activity').upsert({ user_id: uid, day: new Date().toISOString().slice(0, 10), kind }, { onConflict: 'user_id,day,kind', ignoreDuplicates: true }) } catch (e) { /* table not there yet */ }
+  }
+
 
   const a = String(req.query?.a || new URL(req.url, 'http://x').searchParams.get('a') || '')
   const b = await readBody(req)
@@ -366,6 +374,7 @@ export default async function handler(req, res) {
         // The person's own plan, history, and settings, so the website and the phone app match.
         const u = await auth()
         const row = await run(db.from('fit_users').select('app_data, app_data_at').eq('id', u.id).single())
+        await logActivity(u.id, 'open')
         return json(res, 200, { data: row.app_data || null, at: row.app_data_at ? new Date(row.app_data_at).getTime() : 0 })
       }
       case 'sync_put': {
@@ -885,6 +894,69 @@ export default async function handler(req, res) {
         }
         await run(db.from('fit_users').update({ email: e || null }).eq('id', u.id))
         return json(res, 200, { email: e })
+      }
+      case 'track': {
+        const u = await auth()
+        await logActivity(u.id, String(b.kind || ''))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_activity': {
+        const u = await auth(); admin(u)
+        const days = [7, 30, 90].includes(parseInt(b.days, 10)) ? parseInt(b.days, 10) : 30
+        const today = new Date().toISOString().slice(0, 10)
+        const start = addDays(today, -(days - 1)), sinceIso = start + 'T00:00:00Z'
+        const list = []; for (let d = start; d <= today; d = addDays(d, 1)) list.push(d)
+        const count = async (q) => { const { count: n } = await q; return n || 0 }
+        // Supabase returns at most 1000 rows per request, so read big lists a page at a time.
+        const all = async (mk) => { const out = []; for (let i = 0; i < 50; i++) { const rows = await run(mk().range(i * 1000, i * 1000 + 999)); out.push(...rows); if (rows.length < 1000) break } return out }
+        const head = (t) => db.from(t).select('*', { count: 'exact', head: true })
+        const users = await all(() => db.from('fit_users').select('id, display, username, status, created_at, last_seen, sessions:app_data->sessions, activities:app_data->activities, weights:app_data->weights').order('id'))
+        const approved = users.filter((x) => x.status === 'approved')
+        // Workouts, walks, and weigh ins come from each person's synced log.
+        const perDay = Object.fromEntries(list.map((d) => [d, { workouts: 0, moves: 0, active: 0 }]))
+        let workouts = 0, moves = 0, minutes = 0, weighins = 0; const loggers = new Set()
+        for (const x of users) {
+          for (const w of Array.isArray(x.sessions) ? x.sessions : []) if (w && w.date >= start && w.date <= today) { workouts++; perDay[w.date].workouts++; loggers.add(x.id) }
+          for (const m of Array.isArray(x.activities) ? x.activities : []) if (m && m.date >= start && m.date <= today) { moves++; minutes += Math.max(0, Math.min(600, Number(m.minutes) || 0)); perDay[m.date].moves++; loggers.add(x.id) }
+          for (const w of Array.isArray(x.weights) ? x.weights : []) if (w && w.date >= start && w.date <= today) weighins++
+        }
+        let acts = []
+        try { acts = await all(() => db.from('fit_activity').select('user_id, day, kind').gte('day', start).order('day').order('user_id').order('kind')) } catch (e) { acts = [] }
+        const uniq = (kind) => new Set(acts.filter((r) => r.kind === kind).map((r) => r.user_id)).size
+        acts.filter((r) => r.kind === 'open').forEach((r) => { if (perDay[r.day]) perDay[r.day].active++ })
+        let tracking = null
+        try { const first = await run(db.from('fit_activity').select('day').order('day').limit(1)); tracking = first[0]?.day || null } catch (e) { tracking = null }
+        const quiet = approved.filter((x) => Date.now() - new Date(x.last_seen).getTime() > 14 * 864e5)
+          .sort((p, q) => new Date(p.last_seen) - new Date(q.last_seen)).slice(0, 25)
+          .map((x) => ({ id: x.id, display: x.display, username: x.username, last_seen: unix(x.last_seen) }))
+        const [signins, topics, replies, posts, comments, msgs, joined, stories, devoPosts, pushRows] = await Promise.all([
+          count(head('fit_tokens').gte('created_at', sinceIso)),
+          count(head('fit_topics').gte('created_at', sinceIso)),
+          count(head('fit_replies').gte('created_at', sinceIso)),
+          count(head('fit_posts').gte('created_at', sinceIso)),
+          count(head('fit_comments').gte('created_at', sinceIso)),
+          count(head('fit_partner_msgs').gte('created_at', sinceIso)),
+          count(head('fit_challenge_members').gte('joined_at', sinceIso)),
+          count(head('fit_testimonies').gte('created_at', sinceIso)),
+          count(head('fit_devotions').gte('created_at', sinceIso)),
+          all(() => db.from('fit_push').select('user_id').order('id'))
+        ])
+        return json(res, 200, {
+          days, start, today, tracking,
+          people: {
+            members: approved.length, pending: users.filter((x) => x.status === 'pending').length,
+            joined: users.filter((x) => x.created_at >= sinceIso).length,
+            active: users.filter((x) => x.last_seen >= sinceIso).length,
+            today: users.filter((x) => String(x.last_seen).slice(0, 10) === today).length,
+            signins, reminders: new Set(pushRows.map((r) => r.user_id)).size
+          },
+          exercise: { workouts, moves, minutes, weighins, people: loggers.size },
+          faith: { readers: uniq('devo'), sharers: uniq('share'), posts: devoPosts },
+          community: { topics, replies, posts, comments, msgs, joined, stories },
+          install: uniq('install'),
+          series: list.map((d) => ({ day: d, active: perDay[d].active, workouts: perDay[d].workouts + perDay[d].moves })),
+          quiet
+        })
       }
       case 'admin_make': {
         const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)

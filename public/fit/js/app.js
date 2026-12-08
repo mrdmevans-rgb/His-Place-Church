@@ -414,7 +414,7 @@
     const fn = routes[name] || routes.today;
     const showTabs = !["welcome", "disclaimer", "setup", "workout", "story", "install"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
-    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (["forum", "community", "admin", "challenges", "devotions"].includes(name) && a.dataset.r === "partners")));
+    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (["forum", "community", "admin", "activity", "challenges", "devotions"].includes(name) && a.dataset.r === "partners")));
     window.scrollTo(0, 0);
     fn(arg);
   }
@@ -1421,6 +1421,7 @@
     let d, st = { stories: [] }; try { [d, st] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] }))]); } catch (e) { app.innerHTML = `${header("Admin")}${commTabs("admin")}<div class="card">${esc(e.message)}</div>`; return; }
     app.innerHTML = `${header("Admin", "Keep it safe and kind")}${commTabs("admin")}
       <div class="row" style="gap:10px;margin-bottom:14px"><a class="btn grow" href="#/challenges">${I.star} Church challenges</a><a class="btn grow" href="#/devotions">${I.heart} Devotionals</a></div>
+      <a class="btn primary block" href="#/activity" style="margin:-4px 0 14px">${I.log} Activity dashboard</a>
       <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
         <div class="row"><button class="btn small primary" data-appr="${p.id}">Approve</button><button class="btn small danger" data-deny="${p.id}" data-name="${esc(p.display)}">Deny</button></div></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody waiting right now.</p>`}</div>
       <div class="card"><h3>Stories waiting (${st.stories.filter(x => x.status === "pending").length})</h3>${st.stories.filter(x => x.status === "pending").length ? `<ul class="list">${st.stories.filter(x => x.status === "pending").map(x => `<li><div class="small muted">${esc(x.name)}, ${ago(x.created)}${x.show_name ? "" : ", posting without their name"}${x.lost ? ", " + x.lost + " lb down" : ""}</div><div class="quote small">${esc(x.body)}</div>
@@ -1633,7 +1634,7 @@
     const day = m ? new Date(now.getFullYear(), +m[1] - 1, +m[2]) : now;
     const key = x => String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
     const shift = n => { const x = new Date(day); x.setDate(x.getDate() + n); return "#/devotions/" + key(x); };
-    const isToday = key(day) === key(now);
+    const isToday = key(day) === key(now); track("devo");
     const dd = dailyDevo(day);
     const daily = dd ? `<div class="card verse daily"><div class="vlabel">${isToday ? "Today, " : ""}${day.toLocaleDateString(undefined, { month: "long", day: "numeric" })}</div><h3>${esc(dd.title)}</h3>
         <p class="vtext">${esc(dd.text)}</p><p class="vref">${esc(dd.ref)} (KJV)</p><p class="small vnote">${esc(dd.body)}</p>
@@ -1661,6 +1662,53 @@
     if ($("#dvnew")) $("#dvnew").onclick = () => devoForm();
     $$("[data-dved]").forEach(b => b.onclick = () => devoForm(r.devotions.find(d => String(d.id) === b.dataset.dved)));
     $$("[data-dvdel]").forEach(b => b.onclick = async () => { if (!confirm("Delete this devotional?")) return; try { await api("admin_devotion_delete", { id: b.dataset.dvdel }); devoCache = null; routes.devotions(arg); } catch (e) { toast(e.message); } });
+  };
+
+  // ---------- Activity dashboard (admins) ----------
+  function barChart(series, field, label, color) {
+    const W = 340, H = 120, n = series.length, max = Math.max(1, ...series.map(d => d[field]));
+    const gap = n > 40 ? 1 : 2, bw = Math.max(1.5, (W - gap * (n - 1)) / n);
+    const fmt = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const bars = series.map((d, i) => { const h = d[field] ? Math.max(3, d[field] / max * (H - 8)) : 0, x = i * (bw + gap);
+      return `<g class="bhit" data-tip="${esc(fmt(d.day))}: ${d[field]} ${esc(label)}"><rect x="${x}" y="0" width="${bw + gap}" height="${H}" fill="transparent"/>${h ? `<path d="M${x} ${H}V${H - h + Math.min(4, bw / 2)}q0 -${Math.min(4, bw / 2)} ${Math.min(4, bw / 2)} -${Math.min(4, bw / 2)}h${Math.max(0, bw - 2 * Math.min(4, bw / 2))}q${Math.min(4, bw / 2)} 0 ${Math.min(4, bw / 2)} ${Math.min(4, bw / 2)}V${H}z" fill="${color}"/>` : ""}</g>`; }).join("");
+    return `<div class="chart"><div class="row between tiny muted"><span>Most in a day: <b>${max}</b></span><span class="ctip" aria-live="polite"></span></div>
+      <svg viewBox="0 0 ${W} ${H + 2}" preserveAspectRatio="none" role="img" aria-label="${esc(label)} per day"><line x1="0" y1="${H + 1}" x2="${W}" y2="${H + 1}" stroke="var(--line)" stroke-width="1"/>${bars}</svg>
+      <div class="row between tiny muted"><span>${fmt(series[0].day)}</span><span>${fmt(series[n - 1].day)}</span></div></div>`;
+  }
+  routes.activity = async arg => {
+    if (!(await communityReady("Activity", "admin"))) return;
+    if (!S.community.user.admin) return go("#/partners");
+    const days = [7, 30, 90].includes(+arg) ? +arg : 30;
+    app.innerHTML = `${header("Activity", "How the app is being used", { back: "#/admin" })}<div class="card muted">Loading...</div>`;
+    let r; try { r = await api("admin_activity", { days }); } catch (e) { app.innerHTML = `${header("Activity", "", { back: "#/admin" })}<div class="card">${esc(e.message)}</div>`; return; }
+    if (!location.hash.startsWith("#/activity")) return;
+    const n = v => Number(v).toLocaleString();
+    const tile = (v, l, sub) => `<div class="stile"><b>${n(v)}</b><span>${esc(l)}</span>${sub ? `<em>${esc(sub)}</em>` : ""}</div>`;
+    const lastN = `last ${days} days`;
+    const since = r.tracking && r.tracking > r.start ? new Date(r.tracking + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" }) : null;
+    app.innerHTML = `${header("Activity", "How the app is being used", { back: "#/admin" })}
+      <div class="seg" style="margin-bottom:14px">${[7, 30, 90].map(v => `<a href="#/activity/${v}" class="${v === days ? "on" : ""}" role="button">${v} days</a>`).join("")}</div>
+      ${since ? `<div class="banner info small">Daily app use, devotional reading, and sharing started counting on ${esc(since)}, so those numbers only cover the days since then. Workouts and posts go back further.</div>` : ""}
+      <div class="card"><h3>People</h3><div class="stiles">
+        ${tile(r.people.active, "used the app", lastN)}${tile(r.people.today, "on today")}${tile(r.people.members, "members")}
+        ${tile(r.people.joined, "new sign ups", lastN)}${tile(r.people.signins, "sign ins", lastN)}${tile(r.people.reminders, "have reminders on")}</div>
+        ${r.people.pending ? `<p class="small" style="margin:10px 0 0"><a href="#/admin">${r.people.pending} sign up${r.people.pending > 1 ? "s" : ""} waiting for approval</a></p>` : ""}
+        <p class="lbl" style="margin-top:14px">People who opened the app each day</p>${barChart(r.series, "active", "people", "var(--blue)")}</div>
+      <div class="card"><h3>Exercise</h3><div class="stiles">
+        ${tile(r.exercise.workouts, "workouts logged")}${tile(r.exercise.moves, "walks and cardio")}${tile(r.exercise.minutes, "cardio minutes")}
+        ${tile(r.exercise.people, "people logging")}${tile(r.exercise.weighins, "weigh ins")}</div>
+        <p class="lbl" style="margin-top:14px">Workouts, walks, and cardio logged each day</p>${barChart(r.series, "workouts", "logged", "var(--green)")}</div>
+      <div class="card"><h3>Devotionals</h3><div class="stiles">
+        ${tile(r.faith.readers, "people opened Devotionals")}${tile(r.faith.sharers, "people shared something")}${tile(r.faith.posts, "posted by the church")}</div>
+        <p class="tiny muted" style="margin:10px 0 0">The daily devotional also shows on everyone's Today screen, so many people read it without opening the Devotionals page.</p></div>
+      <div class="card"><h3>Community</h3><div class="stiles">
+        ${tile(r.community.topics, "forum topics")}${tile(r.community.replies, "forum replies")}${tile(r.community.posts, "group posts")}
+        ${tile(r.community.comments, "group comments")}${tile(r.community.msgs, "partner messages")}${tile(r.community.joined, "challenge sign ups")}
+        ${tile(r.community.stories, "stories shared")}${tile(r.install, "people viewed install steps")}</div></div>
+      <div class="card"><h3>Haven't been on in 2 weeks (${r.quiet.length})</h3>
+        ${r.quiet.length ? `<p class="small muted" style="margin-top:-4px">A quick text or a sign-in link might be all they need.</p><ul class="list">${r.quiet.map(q => `<li class="row between"><div><b class="small">${esc(q.display)}</b> <span class="tiny muted">@${esc(q.username)}</span></div><span class="tiny muted">${esc(ago(q.last_seen))}</span></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Everyone's been on in the last two weeks.</p>`}</div>
+      <p class="tiny muted">Counts are people and totals only. Nobody's weight, posts, or devotional reading is tracked by name here.</p>`;
+    $$(".chart").forEach(c => { const tip = $(".ctip", c); $$(".bhit", c).forEach(g => { const show = () => { tip.textContent = g.dataset.tip; $$(".bhit.on", c).forEach(x => x.classList.remove("on")); g.classList.add("on"); }; g.addEventListener("mouseenter", show); g.addEventListener("click", show); }); });
   };
 
   // ---------- Church challenges ----------
@@ -1776,7 +1824,7 @@
     ]
   };
   routes.install = arg => {
-    const k = ["ios", "android", "desktop"].includes(arg) ? arg : devKind();
+    const k = ["ios", "android", "desktop"].includes(arg) ? arg : devKind(); track("install");
     const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
     const back = S.profile ? "#/settings" : "#/welcome";
     app.innerHTML = `${header("Install the app", "Free, and no app store needed", { back, noGear: true })}
@@ -1792,9 +1840,18 @@
   };
 
 
+  // ---------- Activity counts for the admin dashboard ----------
+  const tracked = {};
+  function track(kind) {
+    if (!S.community.token) return;
+    const k = kind + todayISO(); if (tracked[k]) return; tracked[k] = 1;
+    api("track", { kind }).catch(() => {});
+  }
+
   // ---------- Sharing devotionals ----------
   const SITE_URL = "https://www.hpcchurch.church/fit/";
   async function shareText(text, title) {
+    track("share");
     if (navigator.share) { try { await navigator.share({ title: title || APP, text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(text); toast("Copied. Paste it into a post or a text."); } catch (e) { prompt("Copy this:", text); }
   }
@@ -1830,6 +1887,7 @@
     return new Promise(res => c.toBlob(b => res(b), "image/png"));
   }
   async function shareDevo(dd) {
+    track("share");
     const blob = await drawDevoCard(dd), url = URL.createObjectURL(blob);
     const link = SITE_URL + "#/devotions/" + dd.key;
     const text = `${dd.title}\n\n"${dd.text}"\n${dd.ref} (KJV)\n\n${dd.body}\n\nToday's step: ${dd.step}\n\nA daily devotional from Renewed Strength at His Place Church: ${link}`;
@@ -1887,6 +1945,7 @@
   }
   async function shareCard(card) {
     const withName = () => $("#scname") && $("#scname").checked;
+    track("share");
     let blob = await drawCard({ ...card, name: S.settings.shareName && P().name ? P().name : "" });
     const show = b => URL.createObjectURL(b);
     modal(`<h2>Share your progress</h2><p class="small muted">Post it on Facebook, send it to family, or save it. Your picture stays on your phone until you share it.</p>
@@ -2081,7 +2140,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 14</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 15</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
