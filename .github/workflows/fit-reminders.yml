@@ -11,4 +11,5 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Run reminder check
-        run: curl -fsS -m 90 -X POST "https://www.hpcchurch.church/api/fit?a=tick" -H "Content-Type: application/json" -d "{}"
+        run: |
+          curl -fsS -m 90 -X POST "https://www.hpcchurch.church/api/fit?a=tick" -H "Content-Type: application/json" -d "{}"

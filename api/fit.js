@@ -671,10 +671,12 @@ export default async function handler(req, res) {
         return json(res, 200, { ok: true, prefs })
       }
       case 'tick': {
-        // Called about once an hour by a scheduled job. Safe to call more often: each reminder goes out at most once a day.
+        // Called about once an hour by a scheduled job. It runs once per clock hour no matter who calls it,
+        // so an extra or early call only does that hour's normal work, and each reminder goes out at most once a day.
+        const slot = new Date().toISOString().slice(0, 13)
         const last = await run(db.from('fit_config').select('value').eq('key', 'last_tick').maybeSingle())
-        if (last && Date.now() - Number(last.value) < 40 * 60 * 1000) return json(res, 200, { ok: true, skipped: 'too soon' })
-        await db.from('fit_config').upsert({ key: 'last_tick', value: String(Date.now()) }, { onConflict: 'key' })
+        if (last && last.value === slot) return json(res, 200, { ok: true, skipped: 'already ran this hour' })
+        await db.from('fit_config').upsert({ key: 'last_tick', value: slot }, { onConflict: 'key' })
         const subs = await run(db.from('fit_push').select('user_id'))
         const ids = [...new Set(subs.map((s) => s.user_id))]
         if (!ids.length) return json(res, 200, { ok: true, users: 0 })
