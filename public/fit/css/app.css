@@ -340,3 +340,55 @@ a.card.topic:hover { background: var(--card2); }
 .tools { gap: 6px; margin-top: 10px; }
 .hiddenpost { opacity: .55; }
 .quote { background: var(--card2); border-radius: 10px; padding: 8px 10px; margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Dave's story */
+.storyhero { text-align: center; }
+.storynums { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.storynums > div:not(.arrow) { display: flex; flex-direction: column; align-items: center; }
+.storynums b { font-size: 2.6rem; line-height: 1; font-weight: 900; letter-spacing: -.02em; }
+.storynums > div:last-child b { background: linear-gradient(90deg, var(--green), var(--blue)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.storynums span { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+.storynums .arrow { color: var(--green); display: grid; }
+.storynums .arrow svg { width: 28px; height: 28px; }
+.storynums.small b { font-size: 1.5rem; }
+.storynums.small { gap: 8px; flex: none; }
+.storynums.small .arrow svg { width: 18px; height: 18px; }
+.story p { font-size: 1.05rem; line-height: 1.6; margin: 0 0 14px; }
+.story .sig { font-weight: 800; font-size: 1.1rem; margin: 18px 0 0; }
+.storyteaser { display: flex; align-items: center; gap: 16px; text-decoration: none; color: inherit; border: 1px solid color-mix(in srgb, var(--green) 35%, transparent); }
+
+/* Wins beyond the scale */
+.wingrid { display: flex; flex-wrap: wrap; gap: 8px; }
+.winpick { appearance: none; font: inherit; font-size: .86rem; text-align: left; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text); cursor: pointer; }
+.winpick.on { background: color-mix(in srgb, var(--purple) 25%, var(--card2)); border-color: var(--purple); }
+.winpick.had { color: var(--muted); }
+.winpick svg { width: 14px; height: 14px; vertical-align: -2px; color: var(--green); }
+
+/* Weekly food habit */
+.habit h3 { margin: 4px 0 4px; }
+.hdots { display: flex; gap: 8px; margin-top: 10px; }
+.hdots i { flex: 1; height: 10px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); }
+.hdots i.on { background: var(--green); border-color: var(--green); }
+.hdots i.now { border-color: var(--green); }
+
+/* Devotionals */
+.devo { border-left: 4px solid var(--purple); }
+.devo h2, .devo h3 { margin: 4px 0 8px; }
+.devo .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0 0 6px; }
+.devo .postbody p { margin: 0 0 12px; line-height: 1.6; }
+.btn.danger.ghost { color: var(--danger); }
+
+/* Church challenges */
+.challenge.joined { border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); }
+.chtotal { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 8px; flex-wrap: wrap; }
+.chtotal b { font-size: 2rem; font-weight: 900; line-height: 1; background: linear-gradient(90deg, var(--green), var(--blue)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.chtotal span { color: var(--muted); font-size: .9rem; }
+
+/* Waiting for approval, settings links, install steps */
+.waitlist a, .linklist a { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; padding: 4px 0; }
+.linklist { display: flex; flex-direction: column; }
+.linklist a { padding: 12px 0; border-bottom: 1px solid var(--line); font-weight: 600; color: var(--blue); }
+.linklist a:last-child { border-bottom: 0; padding-bottom: 0; }
+.steps { padding-left: 22px; margin: 6px 0 0; }
+.steps li { margin-bottom: 6px; }
+.devo .small svg, .devo span svg { width: 16px; height: 16px; vertical-align: -3px; }
