@@ -1412,7 +1412,7 @@
         ${st.stories.some(x => x.status === "approved") ? `<details class="tips" style="margin-top:10px"><summary>Posted stories (${st.stories.filter(x => x.status === "approved").length})</summary><div class="in"><ul class="list">${st.stories.filter(x => x.status === "approved").map(x => `<li class="row between"><span class="small grow">${esc(x.name)}: ${esc(x.body.slice(0, 90))}${x.body.length > 90 ? "..." : ""}</span><button class="btn small ghost" data-stset="${x.id}:hidden">Take down</button></li>`).join("")}</ul></div></details>` : ""}</div>
       <div class="card"><h3>Reports (${d.reports.length})</h3>${d.reports.length ? `<ul class="list">${d.reports.map(r => `<li><div class="small muted">${esc(r.reporter)} reported a ${r.kind}, ${ago(r.created)}${r.reason ? `: "${esc(r.reason)}"` : ""}</div>
         ${r.content ? `<div class="quote small"><b>${esc(r.content.author)}:</b> ${esc(r.content.text.slice(0, 400))}</div><div class="row wrap tools"><a class="btn small ghost" href="#/forum/${r.content.topic_id}">Open</a><button class="btn small ghost" data-hide2="${r.kind}:${r.target}:${r.content.hidden ? 0 : 1}">${r.content.hidden ? "Unhide" : "Hide it"}</button><button class="btn small ghost" data-pause="${r.content.author_id}" data-name="${esc(r.content.author)}">Pause author</button><button class="btn small" data-res="${r.id}">Done</button></div>` : `<div class="row tools"><span class="small muted grow">Already deleted.</span><button class="btn small" data-res="${r.id}">Done</button></div>`}</li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">No open reports.</p>`}</div>
-      <div class="card"><h3>Members (${d.members.length})</h3><ul class="list">${d.members.map(m => `<li class="row between"><div><b class="small">${esc(m.display)}</b> <span class="tiny muted">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</span></div><div class="row">${m.id === S.community.user.id ? "" : `<button class="btn small ghost" data-mkadm="${m.id}" data-on="${m.admin}" data-name="${esc(m.display)}">${m.admin ? "Remove admin" : "Make admin"}</button>`}${m.admin ? "" : `<button class="btn small ghost" data-pause="${m.id}" data-un="${m.suspended}" data-name="${esc(m.display)}">${m.suspended ? "Unpause" : "Pause"}</button>`}</div></li>`).join("")}</ul>
+      <div class="card"><h3>Members (${d.members.length})</h3>${d.members.length > 6 ? `<input type="search" id="msearch" placeholder="Search by name or username" style="margin:4px 0 8px">` : ""}<ul class="list">${d.members.map(m => `<li class="row between" data-mrow="${esc((m.display + " " + m.username).toLowerCase())}"><div><b class="small">${esc(m.display)}</b> <span class="tiny muted">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</span></div>${m.id === S.community.user.id ? `<span class="tiny muted">You</span>` : `<button class="btn small ghost" data-manage="${m.id}">Manage</button>`}</li>`).join("")}</ul>
         <p class="tiny muted" style="margin:10px 0 0">Admins can approve sign ups, handle reports, start church challenges, and post devotionals.</p></div>`;
     const again = () => routes.admin();
     $$("[data-appr]").forEach(b => b.onclick = async () => { try { await api("admin_approve", { user_id: b.dataset.appr }); toast("Approved."); again(); } catch (e) { toast(e.message); } });
@@ -1420,6 +1420,41 @@
     $$("[data-hide2]").forEach(b => b.onclick = async () => { const [k, x, h] = b.dataset.hide2.split(":"); try { await api("admin_hide", { kind: k, id: x, hidden: h === "1" }); again(); } catch (e) { toast(e.message); } });
     $$("[data-res]").forEach(b => b.onclick = async () => { try { await api("admin_resolve", { id: b.dataset.res }); again(); } catch (e) { toast(e.message); } });
     $$("[data-stset]").forEach(b => b.onclick = async () => { const [id, status] = b.dataset.stset.split(":"); try { await api("admin_story_set", { id, status }); toast(status === "approved" ? "Posted. They'll get a notification." : "Done."); again(); } catch (e) { toast(e.message); } });
+    if ($("#msearch")) $("#msearch").oninput = e => { const q = e.target.value.trim().toLowerCase(); $$("[data-mrow]").forEach(li => li.style.display = !q || li.dataset.mrow.includes(q) ? "" : "none"); };
+    $$("[data-manage]").forEach(b => b.onclick = () => {
+      const m = d.members.find(x => String(x.id) === b.dataset.manage); if (!m) return;
+      modal(`<h2>${esc(m.display)}</h2><p class="small muted" style="margin-top:-6px">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</p>
+        <button class="btn block" id="mreset">Reset password</button>
+        <p class="tiny muted" style="margin:6px 0 14px">Makes a temporary password for you to give them, and signs them out everywhere.</p>
+        <button class="btn block" id="madm">${m.admin ? "Remove admin" : "Make admin"}</button>
+        <p class="tiny muted" style="margin:6px 0 14px">Admins can approve sign ups, handle reports, reset passwords, start challenges, and post devotionals.</p>
+        ${m.admin ? "" : `<button class="btn block" id="mpause">${m.suspended ? "Unpause" : "Pause community access"}</button><p class="tiny muted" style="margin:6px 0 14px">Paused members keep their plan and workouts but can't use partners, the forum, groups, or challenges.</p>`}
+        <button class="btn danger block" id="mdel">Delete member</button>
+        <p class="tiny muted" style="margin:6px 0 0">Permanently removes their account, synced plan, history, posts, stories, and partnerships. This can't be undone.</p>`, (bg, close) => {
+        $("#mreset", bg).onclick = async () => {
+          if (!confirm(`Reset ${m.display}'s password? Their current password will stop working.`)) return;
+          try {
+            const r = await api("admin_reset_password", { user_id: m.id }); close();
+            modal(`<div class="bigcheck" style="background:var(--blue)">${I.check}</div><h2 style="text-align:center">New temporary password</h2>
+              <p class="small" style="text-align:center">Give this to ${esc(r.display)} in person, by text, or by phone.</p>
+              <div class="temppw"><div class="tiny muted">Username</div><b>${esc(r.username)}</b><div class="tiny muted" style="margin-top:10px">Temporary password</div><b id="tpw">${esc(r.password)}</b></div>
+              <button class="btn primary block" id="tcopy">Copy both</button>
+              <p class="tiny muted" style="margin-top:10px">After they sign in, they can pick their own password in Settings, then Sync and account details, then Change password. This won't be shown again.</p>
+              <button class="btn ghost block" data-close style="margin-top:8px">Done</button>`, bg2 => {
+              $("#tcopy", bg2).onclick = async () => { const t = ["Renewed Strength sign in", "Username: " + r.username, "Temporary password: " + r.password, "https://www.hpcchurch.church/fit/"].join("\n"); try { await navigator.clipboard.writeText(t); toast("Copied. Paste it into a text to them."); } catch (e) { toast("Couldn't copy. Write it down instead."); } };
+            });
+          } catch (e) { toast(e.message); }
+        };
+        $("#madm", bg).onclick = async () => { if (!confirm(m.admin ? `Remove admin access from ${m.display}?` : `Make ${m.display} an admin?`)) return; try { await api("admin_make", { user_id: m.id, admin: !m.admin }); close(); toast("Done."); again(); } catch (e) { toast(e.message); } };
+        if ($("#mpause", bg)) $("#mpause", bg).onclick = async () => { if (!m.suspended && !confirm(`Pause ${m.display}? They'll lose access to partners, the forum, groups, and challenges until you unpause them.`)) return; try { await api("admin_suspend", { user_id: m.id, suspended: !m.suspended }); close(); again(); } catch (e) { toast(e.message); } };
+        $("#mdel", bg).onclick = async () => {
+          const typed = prompt(`This permanently removes ${m.display}'s account and everything in it. To confirm, type their username: ${m.username}`);
+          if (typed === null) return;
+          if (typed.trim().toLowerCase() !== m.username.toLowerCase()) return toast("That didn't match, so nothing was removed.");
+          try { await api("admin_delete_user", { user_id: m.id }); close(); toast(`${m.display} was removed.`); again(); } catch (e) { toast(e.message); }
+        };
+      });
+    });
     $$("[data-mkadm]").forEach(b => b.onclick = async () => { const on = b.dataset.on === "1"; if (!confirm(on ? `Remove admin access from ${b.dataset.name}?` : `Make ${b.dataset.name} an admin? They'll be able to approve sign ups, handle reports, start challenges, and post devotionals.`)) return; try { await api("admin_make", { user_id: b.dataset.mkadm, admin: !on }); again(); } catch (e) { toast(e.message); } });
     $$("[data-pause]").forEach(b => b.onclick = async () => { const un = b.dataset.un === "1"; if (!un && !confirm(`Pause ${b.dataset.name}? They'll lose access to partners, the forum, and groups until you unpause them.`)) return; try { await api("admin_suspend", { user_id: b.dataset.pause, suspended: !un }); again(); } catch (e) { toast(e.message); } });
   };
@@ -1869,7 +1904,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 10</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 11</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -1952,8 +1987,10 @@
       <label class="field"><span>Username</span><input type="text" id="cu" maxlength="24" autocapitalize="none" autocomplete="username" placeholder="letters, numbers, underscores"></label>
       ${mode === "up" ? `<label class="field"><span>A little about you (helps us approve your account)</span><input type="text" id="cnote" maxlength="300" placeholder="Your name, your church, or how you heard about us"></label>` : ""}
       <label class="field"><span>Password</span><input type="password" id="cp" autocomplete="${mode === "up" ? "new-password" : "current-password"}" placeholder="at least 8 characters"></label>
-      ${mode === "up" ? `<label class="check"><input type="checkbox" id="cadult"><span>I'm 18 or older and agree to the <a href="#/legal">terms, community rules, and privacy policy</a>.</span></label><p class="tiny muted">There's no email recovery, so write your username and password down somewhere safe.</p>` : ""}
-      <button class="btn primary block" id="cgo">${mode === "up" ? "Create account" : "Sign in"}</button>`;
+      ${mode === "up" ? `<label class="check"><input type="checkbox" id="cadult"><span>I'm 18 or older and agree to the <a href="#/legal">terms, community rules, and privacy policy</a>.</span></label><p class="tiny muted">There's no email recovery, so write your username and password down. If you ever forget it, a church admin can reset it for you.</p>` : ""}
+      <button class="btn primary block" id="cgo">${mode === "up" ? "Create account" : "Sign in"}</button>
+      ${mode === "in" ? `<p class="small" style="text-align:center;margin:12px 0 0"><a href="#" id="forgot">Forgot your password?</a></p>` : ""}`;
+    if ($("#forgot", box)) $("#forgot", box).onclick = e => { e.preventDefault(); modal(`<h2>Forgot your password?</h2><p>No problem. Reach out to someone at His Place Church who helps run the app. They can give you a temporary password.</p><p class="small muted">Sign in with your username and that temporary password, then choose your own in Settings, then Sync and account details, then Change password.</p><button class="btn primary block" data-close>Got it</button>`); };
     $$("[data-m]", box).forEach(b => b.onclick = () => authForm(box, b.dataset.m, onDone));
     $("#cgo", box).onclick = async () => {
       const btn = $("#cgo", box);
@@ -1977,7 +2014,19 @@
           <p class="small" style="margin:12px 0 0">Your plan, workouts, and weigh ins are saved to this account. Sign in with the same username and password on your phone or computer and everything shows up there too.</p>
           <p class="tiny muted" style="margin:8px 0 0" id="synced">${S.syncedAt ? "Last synced " + ago(S.syncedAt / 1000) : "Not synced yet"}</p></div>
         <button class="btn primary block" id="snow">Sync now</button>
+        <details class="card tips" style="margin-top:14px"><summary><b>Change password</b></summary><div class="in">
+          <label class="field"><span>Current password</span><input type="password" id="pwo" autocomplete="current-password"></label>
+          <label class="field"><span>New password</span><input type="password" id="pwn" autocomplete="new-password" placeholder="at least 8 characters"></label>
+          <label class="field"><span>New password again</span><input type="password" id="pwn2" autocomplete="new-password"></label>
+          <button class="btn block" id="pwgo">Change password</button>
+          <p class="tiny muted" style="margin:8px 0 0">Got a temporary password from the church? Put it in as your current password, then choose your own.</p></div></details>
         ${setupDone ? `<a class="btn block" href="#/today" style="margin-top:10px">Go to today</a>` : `<a class="btn block" href="#/disclaimer" style="margin-top:10px">Continue setting up</a>`}`;
+      $("#pwgo").onclick = async () => {
+        const o = $("#pwo").value, n = $("#pwn").value;
+        if (n !== $("#pwn2").value) return toast("The new passwords don't match.");
+        if (n.length < 8) return toast("New passwords need at least 8 characters.");
+        try { await api("change_password", { password: o, new_password: n }); ["#pwo", "#pwn", "#pwn2"].forEach(x => $(x).value = ""); toast("Password changed. Your other devices will need to sign in again."); } catch (e) { toast(e.message); }
+      };
       $("#snow").onclick = async () => { const ok = await syncPull(true); toast(ok ? "All synced." : "Couldn't reach the server. Your data is still safe on this device."); if (location.hash === "#/account") render(); };
       return;
     }

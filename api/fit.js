@@ -203,6 +203,20 @@ export default async function handler(req, res) {
     }))
     return sent
   }
+  // Removes a member and everything tied to them. Groups they own pass to the longest standing other member.
+  async function removeUser(id) {
+    const owned = await run(db.from('fit_groups').select('id').eq('owner_id', id))
+    for (const g of owned) {
+      const next = await run(db.from('fit_members').select('user_id').eq('group_id', g.id).neq('user_id', id).order('joined_at', { ascending: true }).limit(1))
+      if (next.length) await run(db.from('fit_groups').update({ owner_id: next[0].user_id }).eq('id', g.id))
+      else await run(db.from('fit_groups').delete().eq('id', g.id))
+    }
+    await run(db.from('fit_users').delete().eq('id', id))
+  }
+  // Easy to read aloud or text: two words and four digits, like river-strong-4821.
+  const WORDS = ['river', 'strong', 'cedar', 'morning', 'harbor', 'faith', 'meadow', 'stone', 'light', 'valley', 'eagle', 'summit', 'garden', 'anchor', 'grace', 'bridge', 'canyon', 'harvest', 'lantern', 'willow', 'shepherd', 'sunrise', 'orchard', 'mountain']
+  const tempPassword = () => `${WORDS[randomInt(WORDS.length)]}-${WORDS[randomInt(WORDS.length)]}-${1000 + randomInt(9000)}`
+
   async function adminIds() { return (await run(db.from('fit_users').select('id').eq('is_admin', true))).map((r) => r.id) }
 
   // Partners, the forum, and groups are for approved accounts only. Pending accounts can still sync their own plan.
@@ -302,14 +316,17 @@ export default async function handler(req, res) {
       case 'delete_me': {
         const u = await auth()
         if (!(await checkPassword(b.password || '', u.pass))) throw new Fail('Password does not match.', 401)
-        // Hand each group this person owns to its longest-standing other member, or remove it if they were alone.
-        const owned = await run(db.from('fit_groups').select('id').eq('owner_id', u.id))
-        for (const g of owned) {
-          const next = await run(db.from('fit_members').select('user_id').eq('group_id', g.id).neq('user_id', u.id).order('joined_at', { ascending: true }).limit(1))
-          if (next.length) await run(db.from('fit_groups').update({ owner_id: next[0].user_id }).eq('id', g.id))
-          else await run(db.from('fit_groups').delete().eq('id', g.id))
-        }
-        await run(db.from('fit_users').delete().eq('id', u.id))
+        await removeUser(u.id)
+        return json(res, 200, { ok: true })
+      }
+      case 'change_password': {
+        const u = await auth(); await throttle('pwchange', 10, 3600)
+        const next = String(b.new_password || '')
+        if (!(await checkPassword(b.password || '', u.pass))) throw new Fail('Your current password does not match.', 401)
+        if (next.length < 8 || next.length > 200) throw new Fail('New passwords need at least 8 characters.')
+        await run(db.from('fit_users').update({ pass: await hashPassword(next) }).eq('id', u.id))
+        // Sign out every other device, but keep this one signed in.
+        await db.from('fit_tokens').delete().eq('user_id', u.id).neq('token', sha(String(req.headers['x-token'] || '')))
         return json(res, 200, { ok: true })
       }
       case 'sync_get': {
@@ -749,6 +766,24 @@ export default async function handler(req, res) {
       case 'admin_devotion_delete': {
         const u = await auth(); admin(u)
         await run(db.from('fit_devotions').delete().eq('id', parseInt(b.id, 10)))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_reset_password': {
+        const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
+        if (id === u.id) throw new Fail('To change your own password, use Settings, then Sync and account details.')
+        const who = await run(db.from('fit_users').select('id, username, display').eq('id', id).maybeSingle())
+        if (!who) throw new Fail('That member was not found.', 404)
+        const temp = tempPassword()
+        await run(db.from('fit_users').update({ pass: await hashPassword(temp) }).eq('id', id))
+        await db.from('fit_tokens').delete().eq('user_id', id)
+        return json(res, 200, { ok: true, username: who.username, display: who.display, password: temp })
+      }
+      case 'admin_delete_user': {
+        const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
+        if (id === u.id) throw new Fail('You cannot delete your own account from here.')
+        const who = await run(db.from('fit_users').select('id').eq('id', id).maybeSingle())
+        if (!who) throw new Fail('That member was not found.', 404)
+        await removeUser(id)
         return json(res, 200, { ok: true })
       }
       case 'admin_make': {
