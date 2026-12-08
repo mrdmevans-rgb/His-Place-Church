@@ -13,8 +13,19 @@
   let S;
   try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { S = blank(); }
   // save(false) stores without counting as a change, used when sync writes its own bookkeeping.
+  // Each synced setting (profile, plan, and so on) keeps its own last changed time, so a save on one device
+  // can't undo a different change made on another. Times are nudged toward the server clock.
+  const STAMPED = ["profile", "plan", "accepted", "settings"];
+  let lastSaved = {};
+  const snap = () => { const o = {}; STAMPED.forEach(k => { o[k] = JSON.stringify(S[k] === undefined ? null : S[k]); }); return o; };
+  lastSaved = snap();
   const save = (touch = true) => {
-    if (touch) S.changedAt = Date.now();
+    if (touch) {
+      S.changedAt = Date.now();
+      const now = snap(); S.keyAt = Object.assign({}, S.keyAt || {});
+      STAMPED.forEach(k => { if (lastSaved[k] !== undefined && lastSaved[k] !== now[k]) S.keyAt[k] = Date.now() + (S.skew || 0); });
+      lastSaved = now;
+    } else lastSaved = snap();
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Couldn't save on this device. Storage may be full or blocked."); }
     if (touch) schedulePush();
   };
@@ -1405,7 +1416,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 7</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 8</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -1415,7 +1426,7 @@
   // ---------- Account and sync ----------
   // One account does two jobs: it runs the accountability groups, and it keeps the same plan and history
   // on every device you sign in on (the website on a computer and the app on a phone).
-  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges"];
+  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt"];
   let syncReady = false, syncing = false, pushTimer = null, lastPull = 0;
   const pack = () => { const o = {}; SYNC_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = S[k]; }); return o; };
   function schedulePush() { if (!S.community.token || !syncReady) return; clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncPush(); }, 2500); }
@@ -1434,7 +1445,15 @@
     S.weights = union(o.weights, n.weights, "date", false);
     S.deleted = [...del].slice(-1000);
     S.badges = [...new Set([...(S.badges || []), ...(remote.badges || [])])];
-    ["profile", "plan", "accepted", "settings"].forEach(k => { if (n[k] != null) S[k] = n[k]; else if (S[k] == null && o[k] != null) S[k] = o[k]; });
+    const mine = Object.assign({}, S.keyAt || {}), theirs = remote.keyAt || {};
+    STAMPED.forEach(k => {
+      const a = mine[k] || 0, b = theirs[k] || 0;
+      // With stamps on either side, the later edit of that one setting wins. Older copies fall back to the whole document's time.
+      const takeRemote = a || b ? b > a : newer;
+      const pick = takeRemote ? remote : S;
+      if (pick[k] != null) S[k] = pick[k]; else if (S[k] == null && (takeRemote ? S : remote)[k] != null) S[k] = (takeRemote ? S : remote)[k];
+    });
+    S.keyAt = {}; STAMPED.forEach(k => { const t = Math.max(mine[k] || 0, theirs[k] || 0); if (t) S.keyAt[k] = t; });
     S.settings = Object.assign(blank().settings, S.settings || {});
     if (newer) S.changedAt = remoteAt;
   }
@@ -1460,7 +1479,7 @@
     try {
       const r = await api("sync_put", { data: pack(), base: S.serverAt || 0, stats: statsForServer(), tz: tz() });
       if (r.conflict) { merge(r.data, r.at); S.serverAt = r.at; save(false); return syncPush(depth + 1); }
-      S.serverAt = r.at; S.syncedAt = Date.now(); save(false);
+      S.serverAt = r.at; S.syncedAt = Date.now(); S.skew = Math.max(-864e5, Math.min(864e5, r.at - Date.now())); save(false);
     } catch (e) { /* Offline or the server hiccuped. The next save or app open tries again. */ }
   }
 
