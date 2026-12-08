@@ -1526,6 +1526,23 @@
 
   function applyTheme() { document.documentElement.dataset.theme = S.settings.theme; const m = $('meta[name="theme-color"]'); if (m) m.content = S.settings.theme === "light" ? "#f2f2f7" : "#000000"; }
 
+  // ---------- Opened from a notification ----------
+  function showNotice(title, body) {
+    if (!title && !body) return;
+    modal(`<div class="bigcheck" style="background:var(--blue)">${I.bell}</div><h2 style="text-align:center">${esc(title)}</h2><p style="text-align:center">${esc(body)}</p><button class="btn primary block" data-close>Got it</button>`);
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => {
+    const m = e.data || {}; if (m.type !== "notification") return;
+    if (m.hash && location.hash !== m.hash) location.hash = m.hash;
+    setTimeout(() => showNotice(m.title, m.body), 300);
+  });
+  const launch = new URLSearchParams(location.search);
+  if (launch.has("nt") || launch.has("nb")) {
+    const nt = launch.get("nt") || "", nb = launch.get("nb") || "";
+    try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+    setTimeout(() => showNotice(nt, nb), 600);
+  }
+
   // ---------- Boot ----------
   applyTheme();
   if (S.plan && S.profile) { const fresh = Planner.build(S.profile, S.plan.startDate); S.plan = Object.assign(fresh, { startDate: S.plan.startDate }); }
