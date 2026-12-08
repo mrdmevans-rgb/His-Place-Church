@@ -1094,7 +1094,7 @@
   async function api(action, body = {}) {
     const r = await fetch(API + "?a=" + action, { method: "POST", headers: { "Content-Type": "application/json", ...(S.community.token ? { "X-Token": S.community.token } : {}) }, body: JSON.stringify(body) });
     let data; try { data = await r.json(); } catch (e) { throw new Error("The community server isn't reachable right now."); }
-    if (r.status === 401 && action !== "login") { S.community = { token: null, user: null, group: null }; save(); }
+    if (r.status === 401 && !["login", "link_signin", "link_check"].includes(action)) { S.community = { token: null, user: null, group: null }; save(); }
     if (!r.ok || data.error) throw new Error(data.error || "Something went wrong.");
     return data;
   }
@@ -1424,6 +1424,8 @@
     $$("[data-manage]").forEach(b => b.onclick = () => {
       const m = d.members.find(x => String(x.id) === b.dataset.manage); if (!m) return;
       modal(`<h2>${esc(m.display)}</h2><p class="small muted" style="margin-top:-6px">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</p>
+        <button class="btn primary block" id="mlink">Send a sign-in link</button>
+        <p class="tiny muted" style="margin:6px 0 14px">Easiest for them. A link you text them that signs them in with one tap, then lets them pick a new password. Works for 24 hours.</p>
         <button class="btn block" id="mreset">Reset password</button>
         <p class="tiny muted" style="margin:6px 0 14px">Makes a temporary password for you to give them, and signs them out everywhere.</p>
         <button class="btn block" id="madm">${m.admin ? "Remove admin" : "Make admin"}</button>
@@ -1431,6 +1433,21 @@
         ${m.admin ? "" : `<button class="btn block" id="mpause">${m.suspended ? "Unpause" : "Pause community access"}</button><p class="tiny muted" style="margin:6px 0 14px">Paused members keep their plan and workouts but can't use partners, the forum, groups, or challenges.</p>`}
         <button class="btn danger block" id="mdel">Delete member</button>
         <p class="tiny muted" style="margin:6px 0 0">Permanently removes their account, synced plan, history, posts, stories, and partnerships. This can't be undone.</p>`, (bg, close) => {
+        $("#mlink", bg).onclick = async () => {
+          try {
+            const r = await api("admin_login_link", { user_id: m.id }); close();
+            const msg = [`Hi ${r.display}, here's your link to get back into Renewed Strength. Tap it and you're signed in:`, r.link, "", "Using the app from your home screen on an iPhone? Open it, tap Sign in, then Forgot your password, then I have a sign-in code.", "Username: " + r.username, "Code: " + r.code, "", "This works for 24 hours."].join("\n");
+            modal(`<div class="bigcheck" style="background:var(--blue)">${I.check}</div><h2 style="text-align:center">Sign-in link ready</h2>
+              <p class="small" style="text-align:center">Copy this and text it to ${esc(r.display)}. It works for 24 hours.</p>
+              <div class="temppw"><div class="tiny muted">Username</div><b>${esc(r.username)}</b><div class="tiny muted" style="margin-top:10px">Code for the home screen app</div><b id="lcode">${esc(r.code)}</b></div>
+              <button class="btn primary block" id="lcopy">Copy message</button>
+              ${navigator.share ? `<button class="btn block" id="lshare" style="margin-top:8px">Send with Messages</button>` : ""}
+              <button class="btn ghost block" data-close style="margin-top:8px">Done</button>`, bg2 => {
+              $("#lcopy", bg2).onclick = async () => { try { await navigator.clipboard.writeText(msg); toast("Copied. Paste it into a text to them."); } catch (e) { toast("Couldn't copy. Try Send with Messages."); } };
+              if ($("#lshare", bg2)) $("#lshare", bg2).onclick = () => navigator.share({ text: msg }).catch(() => {});
+            });
+          } catch (e) { toast(e.message); }
+        };
         $("#mreset", bg).onclick = async () => {
           if (!confirm(`Reset ${m.display}'s password? Their current password will stop working.`)) return;
           try {
@@ -1904,7 +1921,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 11</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 12</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -1985,18 +2002,19 @@
     box.innerHTML = `<div class="seg" style="margin-bottom:14px"><button data-m="up" class="${mode === "up" ? "on" : ""}">Create account</button><button data-m="in" class="${mode === "in" ? "on" : ""}">Sign in</button></div>
       ${mode === "up" ? `<label class="field"><span>Display name (what partners and the forum see)</span><input type="text" id="cd" maxlength="40" value="${esc(P().name || "")}"></label>` : ""}
       <label class="field"><span>Username</span><input type="text" id="cu" maxlength="24" autocapitalize="none" autocomplete="username" placeholder="letters, numbers, underscores"></label>
+      ${mode === "up" ? `<label class="field"><span>Email (optional, only used if you forget your password)</span><input type="email" id="cem" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>` : ""}
       ${mode === "up" ? `<label class="field"><span>A little about you (helps us approve your account)</span><input type="text" id="cnote" maxlength="300" placeholder="Your name, your church, or how you heard about us"></label>` : ""}
       <label class="field"><span>Password</span><input type="password" id="cp" autocomplete="${mode === "up" ? "new-password" : "current-password"}" placeholder="at least 8 characters"></label>
-      ${mode === "up" ? `<label class="check"><input type="checkbox" id="cadult"><span>I'm 18 or older and agree to the <a href="#/legal">terms, community rules, and privacy policy</a>.</span></label><p class="tiny muted">There's no email recovery, so write your username and password down. If you ever forget it, a church admin can reset it for you.</p>` : ""}
+      ${mode === "up" ? `<label class="check"><input type="checkbox" id="cadult"><span>I'm 18 or older and agree to the <a href="#/legal">terms, community rules, and privacy policy</a>.</span></label><p class="tiny muted">Add an email and you can get a sign-in link if you forget your password. No email? A church admin can send you one.</p>` : ""}
       <button class="btn primary block" id="cgo">${mode === "up" ? "Create account" : "Sign in"}</button>
       ${mode === "in" ? `<p class="small" style="text-align:center;margin:12px 0 0"><a href="#" id="forgot">Forgot your password?</a></p>` : ""}`;
-    if ($("#forgot", box)) $("#forgot", box).onclick = e => { e.preventDefault(); modal(`<h2>Forgot your password?</h2><p>No problem. Reach out to someone at His Place Church who helps run the app. They can give you a temporary password.</p><p class="small muted">Sign in with your username and that temporary password, then choose your own in Settings, then Sync and account details, then Change password.</p><button class="btn primary block" data-close>Got it</button>`); };
+    if ($("#forgot", box)) $("#forgot", box).onclick = e => { e.preventDefault(); forgotHelp($("#cu", box).value.trim()); };
     $$("[data-m]", box).forEach(b => b.onclick = () => authForm(box, b.dataset.m, onDone));
     $("#cgo", box).onclick = async () => {
       const btn = $("#cgo", box);
       try {
         const body = { username: $("#cu", box).value.trim(), password: $("#cp", box).value };
-        if (mode === "up") { body.display = $("#cd", box).value.trim(); body.note = $("#cnote", box).value.trim(); body.adult = $("#cadult", box).checked; if (!body.adult) return toast("Please confirm you're 18 or older."); }
+        if (mode === "up") { body.email = $("#cem", box).value.trim(); body.display = $("#cd", box).value.trim(); body.note = $("#cnote", box).value.trim(); body.adult = $("#cadult", box).checked; if (!body.adult) return toast("Please confirm you're 18 or older."); }
         btn.disabled = true;
         const r = await api(mode === "up" ? "register" : "login", body);
         S.community = { token: r.token, user: r.user, group: null }; save(false);
@@ -2004,6 +2022,63 @@
         onDone(mode);
       } catch (e) { toast(e.message); } finally { btn.disabled = false; }
     };
+  }
+
+  // ---------- Getting back in ----------
+  function forgotHelp(name) {
+    modal(`<h2>Forgot your password?</h2>
+      <p class="small">We'll email you a link that signs you right in. It works if you added an email to your account.</p>
+      <label class="field"><span>Username or email</span><input type="text" id="fwho" autocapitalize="none" autocomplete="username" value="${esc(name || "")}"></label>
+      <button class="btn primary block" id="fsend">Email me a sign-in link</button>
+      <details class="card tips" style="margin-top:14px"><summary><b>I have a sign-in code</b></summary><div class="in">
+        <p class="tiny muted" style="margin-top:0">It's the 6 digit number in your email or text.</p>
+        <label class="field"><span>Username</span><input type="text" id="fcu" autocapitalize="none" autocomplete="username" value="${esc(name && !name.includes("@") ? name : "")}"></label>
+        <label class="field"><span>Code</span><input type="text" id="fcc" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"></label>
+        <label class="field"><span>New password (optional)</span><input type="password" id="fcp" autocomplete="new-password" placeholder="at least 8 characters"></label>
+        <button class="btn block" id="fcgo">Sign in</button></div></details>
+      <p class="small muted" style="margin-top:14px">No email on your account? Ask someone at His Place Church who helps run the app. They can text you a sign-in link.</p>
+      <button class="btn ghost block" data-close>Close</button>`, (bg, close) => {
+      $("#fsend", bg).onclick = async () => {
+        const who = $("#fwho", bg).value.trim(); if (!who) return toast("Enter your username or email.");
+        try { $("#fsend", bg).disabled = true; await api("forgot", { who }); $("#fsend", bg).outerHTML = `<div class="banner info small">If that account has an email, a sign-in link is on its way. It works for an hour. Check your spam folder too.</div>`; }
+        catch (e) { toast(e.message); if ($("#fsend", bg)) $("#fsend", bg).disabled = false; }
+      };
+      $("#fcgo", bg).onclick = async () => {
+        const username = $("#fcu", bg).value.trim(), code = $("#fcc", bg).value.trim(), np = $("#fcp", bg).value;
+        if (!username || !code) return toast("Enter your username and the code.");
+        if (np && np.length < 8) return toast("New passwords need at least 8 characters.");
+        try { const r = await api("link_signin", { username, code, new_password: np }); close(); await finishLinkSignin(r); } catch (e) { toast(e.message); }
+      };
+    });
+  }
+  async function finishLinkSignin(r) {
+    // Someone else was signed in on this device. Their data is saved in their account, so clear it off this one.
+    if (S.community.user && S.community.user.id !== r.user.id) { try { await syncPush(); } catch (e) {} localStorage.removeItem(KEY); S = blank(); }
+    S.community = { token: r.token, user: r.user, group: null }; syncReady = false; save(false);
+    await syncPull(true);
+    toast(r.changed ? "New password saved. You're signed in." : "You're signed in.");
+    go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : "#/today");
+  }
+  async function linkLogin(token) {
+    let who;
+    try { who = await api("link_check", { token }); }
+    catch (e) { return modal(`<h2>That link didn't work</h2><p>${esc(e.message)}</p><p class="small muted">Someone at His Place Church can send you a fresh one, or tap Forgot your password on the sign in screen.</p><button class="btn primary block" data-close>OK</button>`); }
+    modal(`<h2>Welcome back, ${esc(who.display)}</h2><p class="small muted" style="margin-top:-6px">Signing in as @${esc(who.username)}</p>
+      <p class="small">Want to pick a new password while you're here? It's what you'll use on your other phone or computer. You can skip it.</p>
+      <label class="field"><span>New password</span><input type="password" id="lnp" autocomplete="new-password" placeholder="at least 8 characters"></label>
+      <label class="field"><span>New password again</span><input type="password" id="lnp2" autocomplete="new-password"></label>
+      <button class="btn primary block" id="lgo">Save password and sign in</button>
+      <button class="btn ghost block" id="lskip" style="margin-top:8px">Just sign me in</button>`, (bg, close) => {
+      const done = async np => {
+        try { const r = await api("link_signin", { token, new_password: np || "" }); close(); await finishLinkSignin(r); } catch (e) { toast(e.message); }
+      };
+      $("#lgo", bg).onclick = () => {
+        const n = $("#lnp", bg).value; if (n.length < 8) return toast("New passwords need at least 8 characters.");
+        if (n !== $("#lnp2", bg).value) return toast("The new passwords don't match.");
+        done(n);
+      };
+      $("#lskip", bg).onclick = () => done("");
+    });
   }
 
   routes.account = () => {
@@ -2020,7 +2095,15 @@
           <label class="field"><span>New password again</span><input type="password" id="pwn2" autocomplete="new-password"></label>
           <button class="btn block" id="pwgo">Change password</button>
           <p class="tiny muted" style="margin:8px 0 0">Got a temporary password from the church? Put it in as your current password, then choose your own.</p></div></details>
+        <details class="card tips" id="emcard"><summary><b>Email for password help</b> <span class="tiny muted" id="emstate"></span></summary><div class="in">
+          <p class="small" style="margin-top:0">If you ever forget your password, we'll send a sign-in link here. It's never shown to anyone and we won't send anything else.</p>
+          <label class="field"><span>Email</span><input type="email" id="emv" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>
+          <button class="btn block" id="emgo">Save email</button></div></details>
         ${setupDone ? `<a class="btn block" href="#/today" style="margin-top:10px">Go to today</a>` : `<a class="btn block" href="#/disclaimer" style="margin-top:10px">Continue setting up</a>`}`;
+      api("my_email").then(r => { if (!$("#emv")) return; $("#emv").value = r.email || ""; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; if (!r.email) $("#emcard").open = true; }).catch(() => {});
+      $("#emgo").onclick = async () => {
+        try { const r = await api("set_email", { email: $("#emv").value.trim() }); $("#emv").value = r.email; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; toast(r.email ? "Saved. You can now get a sign-in link if you forget your password." : "Email removed."); } catch (e) { toast(e.message); }
+      };
       $("#pwgo").onclick = async () => {
         const o = $("#pwo").value, n = $("#pwn").value;
         if (n !== $("#pwn2").value) return toast("The new passwords don't match.");
@@ -2036,7 +2119,7 @@
         <li>Keeps your plan and history safe, and in sync on your phone and your computer.</li>
         <li>Switch phones without losing a thing.</li>
         <li>Opens up accountability partners, the forum, and groups once your account is approved.</li>
-        <li>Free. No email needed. Your actual weight is never shown to anyone.</li></ul></div>
+        <li>Free. Email is optional. Your actual weight is never shown to anyone.</li></ul></div>
       <div class="card" id="authbox"></div>
       <p class="tiny muted" style="text-align:center">Already have an account from another phone or computer? Tap Sign in above.</p>
       <div id="skipbox"></div>`;
@@ -2094,6 +2177,11 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(checkNotice, 300); });
   setTimeout(checkNotice, 700);
   const launch = new URLSearchParams(location.search);
+  if (launch.has("login")) {
+    const lt = launch.get("login");
+    try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+    setTimeout(() => linkLogin(lt), 500);
+  }
   if (launch.has("nt") || launch.has("nb")) {
     const nt = launch.get("nt") || "", nb = launch.get("nb") || "";
     try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
