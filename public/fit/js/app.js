@@ -1,4 +1,4 @@
-/* Renewed Strength: main app. Vanilla JS, data stays on the device unless the user joins the community. */
+/* Renewed Strength: main app. Vanilla JS. Data is saved on the device and synced to the person's account. */
 (() => {
   "use strict";
   const APP = "Renewed Strength";
@@ -370,11 +370,14 @@
 
   // ---------- Router ----------
   const routes = {};
+  let skipAccount = false;
   function go(h) { if (location.hash === h) render(); else location.hash = h; }
   function render() {
     const h = location.hash.replace(/^#\/?/, "") || "today";
     const [name, arg] = h.split("/");
     if (!S.accepted && !["welcome", "legal", "disclaimer", "account"].includes(name)) return go("#/welcome");
+    // Everyone signs in with a username and password. If the server can't be reached, skipAccount lets them keep going for now.
+    if (S.accepted && !S.community.token && !skipAccount && !["legal", "account"].includes(name)) return go("#/account");
     if (S.accepted && !S.profile && !["setup", "legal", "account"].includes(name)) return go("#/setup");
     if (S.accepted && S.profile && ["welcome", "disclaimer"].includes(name)) return go("#/today");
     const fn = routes[name] || routes.today;
@@ -476,8 +479,8 @@
       <h3>Terms of use</h3>
       <ul><li>You must be 18 or older to use ${APP}.</li><li>Use the community with kindness. No harassment, shaming, hate, sexual content, spam, selling, or medical claims. Group owners can remove posts and members, and anyone can report a post.</li><li>Don't share anything you wouldn't want your group to see. Never post private medical details about someone else.</li><li>We can remove content or accounts that break these rules.</li><li>These terms may be updated. Continuing to use the app means you accept the current version.</li></ul>
       <h3>Privacy</h3>
-      <ul><li>Your profile, plan, workouts, and weight log are stored only on your device. We can't see them.</li><li>If you join the community, we store your username, display name, a scrambled (hashed) password, your group memberships, and what you post. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your community account and everything you posted at any time from Settings. Clearing app data removes everything on your device.</li></ul>
-      <p class="tiny">Last updated ${new Date(2026, 11, 7).toLocaleDateString()}</p></div>`;
+      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. No email is collected.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
+      <p class="tiny">Last updated ${new Date(2026, 11, 8).toLocaleDateString()}</p></div>`;
   };
 
   // ---------- Setup wizard ----------
@@ -488,7 +491,7 @@
     const steps = `<div class="steps">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}</div>`;
     const ch = (name, val, label, type = "checkbox", checked) => `<label class="choice"><input type="${type}" name="${name}" value="${esc(val)}" ${checked ? "checked" : ""}><span>${esc(label)}</span></label>`;
     const views = {
-      1: `<h2>About you</h2><p class="muted small">This helps set a safe starting point. It stays on your phone.</p>
+      1: `<h2>About you</h2><p class="muted small">This helps set a safe starting point. Only you can see it.</p>
         <label class="field"><span>First name or nickname</span><input type="text" id="f_name" maxlength="30" value="${esc(draft.name || "")}" autocomplete="given-name"></label>
         <div class="twocol"><label class="field"><span>Age</span><input type="number" id="f_age" min="18" max="100" inputmode="numeric" value="${esc(draft.age || "")}"></label>
         <label class="field"><span>Sex</span><select id="f_sex"><option value="">Prefer not to say</option><option ${draft.sex === "male" ? "selected" : ""} value="male">Male</option><option ${draft.sex === "female" ? "selected" : ""} value="female">Female</option></select></label></div>
@@ -1064,7 +1067,7 @@
   }
 
   function communityIntro() {
-    app.innerHTML = `${header("Community", "Totally optional")}
+    app.innerHTML = `${header("Community", "Better together")}
       ${verseCard(VERSES.find(v => v.ref.startsWith("Ecclesiastes")), "Better together")}
       <div class="card"><h3>Accountability, your way</h3><ul class="small" style="padding-left:20px">
         <li>Pick accountability partners. You'll see each other's week and can cheer, nudge, and message.</li>
@@ -1152,7 +1155,7 @@
         <label class="check"><input type="checkbox" id="sp" ${c.user.share_progress ? "checked" : ""}><span>Share pounds lost on check ins (never your actual weight)</span></label>
         <button class="btn block" id="csave">Save</button>
         <div class="row" style="margin-top:8px"><button class="btn ghost grow" id="lo">Sign out</button><button class="btn danger grow" id="del">Delete account</button></div></div>` : ""}
-      ${!c.token ? `<div class="card"><h3>Use it on your phone and computer</h3><p class="small muted">Create a free account and your plan and history stay in sync on every device you sign in on. It's optional.</p><a class="btn primary block" href="#/account">Set up an account or sign in</a></div>` : ""}
+      ${!c.token ? `<div class="card"><h3>Use it on your phone and computer</h3><p class="small muted">Sign in so your plan and history are backed up and stay in sync on every device.</p><a class="btn primary block" href="#/account">Set up an account or sign in</a></div>` : ""}
       <div class="card"><h3>Your data</h3><p class="small muted">${c.token ? "Your workouts are saved on this device and synced to your account. A backup file is a nice extra copy." : "Your workouts live on this device only. Back them up before you switch phones or clear your browser, or set up an account to sync them."}</p>
         <div class="row"><button class="btn grow" id="exp">Back up</button><button class="btn grow" id="imp">Restore</button></div>
         <button class="btn danger block" id="wipe" style="margin-top:8px">Erase everything on this device</button></div>
@@ -1172,7 +1175,7 @@
         if (confirm("Signed out. Also remove your workout data from this device? Choose OK if this is a shared or public computer. It's still saved in your account.")) { localStorage.removeItem(KEY); S = blank(); save(false); toast("Signed out and cleared."); return go("#/welcome"); }
         save(false); toast("Signed out."); render();
       };
-      $("#del").onclick = () => { const pw = prompt("This permanently deletes your community account, posts, and comments. Enter your password to confirm."); if (!pw) return;
+      $("#del").onclick = () => { const pw = prompt("This permanently deletes your account, your synced plan and history, and your posts and messages. Your data on this device stays until you erase it. Enter your password to confirm."); if (!pw) return;
         api("delete_me", { password: pw }).then(() => { S.community = { token: null, user: null, group: null }; save(); toast("Account deleted."); render(); }).catch(e => toast(e.message)); };
     }
   };
@@ -1450,7 +1453,7 @@
 
   function authForm(box, mode, onDone) {
     box.innerHTML = `<div class="seg" style="margin-bottom:14px"><button data-m="up" class="${mode === "up" ? "on" : ""}">Create account</button><button data-m="in" class="${mode === "in" ? "on" : ""}">Sign in</button></div>
-      ${mode === "up" ? `<label class="field"><span>Display name (what your group sees if you join one)</span><input type="text" id="cd" maxlength="40" value="${esc(P().name || "")}"></label>` : ""}
+      ${mode === "up" ? `<label class="field"><span>Display name (what partners and the forum see)</span><input type="text" id="cd" maxlength="40" value="${esc(P().name || "")}"></label>` : ""}
       <label class="field"><span>Username</span><input type="text" id="cu" maxlength="24" autocapitalize="none" autocomplete="username" placeholder="letters, numbers, underscores"></label>
       ${mode === "up" ? `<label class="field"><span>A little about you (helps us approve your account)</span><input type="text" id="cnote" maxlength="300" placeholder="Your name, your church, or how you heard about us"></label>` : ""}
       <label class="field"><span>Password</span><input type="password" id="cp" autocomplete="${mode === "up" ? "new-password" : "current-password"}" placeholder="at least 8 characters"></label>
@@ -1483,15 +1486,23 @@
       $("#snow").onclick = async () => { const ok = await syncPull(true); toast(ok ? "All synced." : "Couldn't reach the server. Your data is still safe on this device."); if (location.hash === "#/account") render(); };
       return;
     }
-    app.innerHTML = `${header("Your account", "Phone and computer", { back: setupDone ? "#/settings" : "#/welcome", noGear: true })}
-      <div class="card"><h3>Use it anywhere</h3><ul class="small" style="padding-left:20px;margin:0">
-        <li>Your plan and history stay in sync on every device you sign in on.</li>
+    const required = !!S.accepted;
+    app.innerHTML = `${header(required ? "Create your account" : "Your account", required ? (S.profile ? "One quick step" : "Step 1 of 2") : "Phone and computer", { back: required ? null : "#/welcome", noGear: true })}
+      <div class="card"><h3>Your username and password</h3><ul class="small" style="padding-left:20px;margin:0">
+        <li>Keeps your plan and history safe, and in sync on your phone and your computer.</li>
         <li>Switch phones without losing a thing.</li>
-        <li>The same account lets you join an accountability group, if you ever want one.</li>
-        <li>Free. No email needed. Your weight is never shown to anyone.</li></ul></div>
+        <li>Opens up accountability partners, the forum, and groups once your account is approved.</li>
+        <li>Free. No email needed. Your actual weight is never shown to anyone.</li></ul></div>
       <div class="card" id="authbox"></div>
-      <p class="tiny muted" style="text-align:center">Prefer to keep everything on this device only? That works too. You don't need an account.</p>`;
-    authForm($("#authbox"), S.profile ? "up" : "in", mode => {
+      <p class="tiny muted" style="text-align:center">Already have an account from another phone or computer? Tap Sign in above.</p>
+      <div id="skipbox"></div>`;
+    // Only offered when the server truly can't be reached, so nobody gets locked out of a workout.
+    if (required) (navigator.onLine ? checkApi() : Promise.resolve(false)).then(ok => {
+      if (ok || !$("#skipbox")) return;
+      $("#skipbox").innerHTML = `<div class="banner warn small">We can't reach the server right now. <a href="#" id="skipacc">Continue for now</a> and we'll ask you to sign in next time.</div>`;
+      $("#skipacc").onclick = e => { e.preventDefault(); skipAccount = true; go(S.profile ? "#/today" : "#/setup"); };
+    });
+    authForm($("#authbox"), S.community.token || !S.accepted ? "in" : "up", mode => {
       toast(mode === "up" ? "Account created and synced. Community access opens once you're approved." : "Signed in. Your plan is here.");
       go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : "#/today");
     });
