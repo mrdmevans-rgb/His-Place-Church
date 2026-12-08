@@ -24,8 +24,42 @@ const Planner = (() => {
   const GROUPS = { squat: ["squat", "lunge"], lunge: ["squat", "lunge"], hinge: ["hinge"], push: ["push", "shoulders"], shoulders: ["push", "shoulders"], pull: ["pull"],
     core: ["core"], carry: ["carry", "calves", "arms"], calves: ["carry", "calves", "arms"], arms: ["arms", "shoulders"], cardio: ["cardio"], pullup: ["pullup", "pull"], mobility: ["mobility"], skill: ["skill"] };
 
-  const tune = p => Object.assign({ routine: "AB", boost: 0, mix: 0, avoid: [], swap: {} }, p.tune || {});
-  const labels = p => tune(p).routine === "ABC" ? ["A", "B", "C"] : ["A", "B"];
+  const tune = p => Object.assign({ routine: "AB", boost: 0, mix: 0, avoid: [], swap: {}, program: "", extras: false }, p.tune || {});
+  const program = p => PROGRAMS[tune(p).program] || null;
+  const labels = p => program(p) ? program(p).labels : tune(p).routine === "ABC" ? ["A", "B", "C"] : ["A", "B"];
+
+  // Set programs people can follow exactly instead of the plan built from their answers.
+  const it = (id, sets, amount, start, rest = "60 seconds") => ({ id, sets, ...(/second/.test(amount) ? { time: amount } : { reps: amount }), start, rest });
+  const ROPE = "4 rounds of 15 seconds on, 45 seconds off. Add 5 seconds on each week you feel good.";
+  const PULL_REST = "as long as you need. Stop each set with a rep or two to spare";
+  const PROGRAMS = {
+    fullbody_pullup: {
+      name: "Full Body and First Pull Up",
+      blurb: "Two full body workouts, A and B, that you alternate three days a week. Each one finishes with pull up practice and a short battle rope round.",
+      labels: ["A", "B"], minutes: 30, warmupMinutes: 4,
+      days: {
+        A: [it("goblet_squat", 3, "10", "15 to 20 lb dumbbell or kettlebell"), it("db_bench", 3, "10", "15 lb each hand"), it("db_row", 3, "10 each arm", "15 to 20 lb"), it("plank", 3, "20 seconds", "Bodyweight")],
+        B: [it("db_rdl", 3, "10", "15 lb each hand"), it("incline_db_press", 3, "10", "10 to 15 lb each hand"), it("lat_pulldown", 3, "10", "The lightest load that lets you do 10 smooth reps"), it("dead_bug", 3, "8 each side", "Bodyweight")]
+      },
+      // Extras once the basics feel solid, after week 4. The barbell squat takes the goblet squat's place.
+      extras: { A: [it("reverse_lunge", 3, "8 each leg", "Bodyweight first")], B: [it("db_curl", 2, "10", "10 lb each hand"), it("lateral_raise", 2, "12", "5 lb each hand")], replace: { goblet_squat: it("back_squat", 3, "8", "Empty bar. Set the safety arms just below your lowest squat depth.") } },
+      pullup: week => week <= 3
+        ? [it("dead_hang", 3, "10 to 20 seconds", "Bodyweight. Move on when you can hold 20 seconds, 3 times.", PULL_REST), it("scap_pull", 3, "5", "Bodyweight. Move on when 3 sets of 5 don't feel shaky.", PULL_REST)]
+        : week <= 8
+        ? [it("negative_pullup", 3, "3, lowering for 3 to 5 seconds", "Step or bench to start at the top.", PULL_REST), it("band_pullup", 3, "3 to 5", "Thick band to start.", PULL_REST)]
+        : [it("band_pullup", 3, "3 to 5", "Use a thinner band each week. Start the block with one unassisted attempt while you're fresh.", PULL_REST), it("negative_pullup", 3, "3, lowering for 3 to 5 seconds", "Keep these going. They build the strength you need at the top.", PULL_REST)],
+      rope: (label, week) => ({ id: label === "A" ? "battle_waves" : week >= 4 ? "rope_slam" : "rope_double", minutes: 4, note: (label === "A" ? "Alternating waves. " : week >= 4 ? "Power slams. " : "Double arm waves. ") + ROPE })
+    }
+  };
+
+  function programDay(p, label, week) {
+    const pr = program(p), t = tune(p), ex = t.extras && week >= 5 ? pr.extras : null;
+    let items = (pr.days[label] || pr.days[pr.labels[0]]).map(x => Object.assign({}, ex && ex.replace[x.id] ? ex.replace[x.id] : x));
+    if (ex) items = items.concat((ex[label] || []).map(x => Object.assign({}, x)));
+    items.forEach(x => { const c = EX[t.swap[x.id]]; if (c) { x.id = c.id; delete x.start; delete x.time; delete x.reps; Object.assign(x, c.dose.time ? { time: c.dose.time } : { reps: c.dose.reps }); } });
+    items = items.concat(pr.pullup(week).map(x => Object.assign({ pull: true }, x)));
+    return { label, warmupMinutes: pr.warmupMinutes, items, pullup: null, cardio: pr.rope(label, week), program: pr.name };
+  }
 
   function bmi(p) {
     const h = Number(p.heightIn), w = Number(p.weightLb);
@@ -137,6 +171,7 @@ const Planner = (() => {
 
   // Each day avoids the exercises already used on the days before it, so routines stay different.
   function workout(p, plan, label, week) {
+    if (program(p)) return programDay(p, label, week);
     const phase = phaseFor(week);
     const before = [];
     for (const l of labels(p)) {
@@ -175,5 +210,5 @@ const Planner = (() => {
   ];
   const COOLDOWN = ["Move slowly for 2 minutes and let your breathing settle.", "Seated hamstring stretch, 20 seconds each leg.", "A few deep breaths. You showed up today. That's the win."];
 
-  return { build, workout, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier };
+  return { build, workout, PROGRAMS, program, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier };
 })();

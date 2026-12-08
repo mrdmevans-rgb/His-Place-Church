@@ -155,6 +155,7 @@
   // Suggest stepping up when the last 3 workouts since the last change all felt easy and pain free.
   function readyForMore() {
     const t = Planner.tune(P()), n = strengthCount();
+    if (t.program) return null;
     if (S.settings.nudgeOff && n - S.settings.nudgeOff < 6) return null;
     const recent = S.sessions.filter(s => s.type === "strength").slice(t.at || 0).slice(-3);
     if (week() >= 3 && t.boost < 2 && recent.length === 3 && recent.every(s => s.effort && s.effort <= 6 && !s.pain && s.feel !== "Rough")) return "step";
@@ -665,7 +666,7 @@
       <div class="banner stop small"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</div>
       ${p.limitNote ? `<div class="banner info small"><b>Your note:</b> ${esc(p.limitNote)}</div>` : ""}
       <div class="card"><h3>Warm up, about ${w.warmupMinutes} minutes</h3>${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).map((x, i) => `<label class="check"><input type="checkbox" data-warm="${i}" ${A.warm.includes(i) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</div>
-      ${all.map((it, idx) => exCard(it, idx, idx === w.items.length && w.pullup)).join("")}
+      ${all.map((it, idx) => exCard(it, idx, it.pull || (idx === w.items.length && w.pullup))).join("")}
       ${w.cardio ? `<div class="ex" id="cardioCard"><button class="ex-hero" data-vid="${EX[w.cardio.id].videos[0].id}" data-ex="${w.cardio.id}" style="--pc:${pat(EX[w.cardio.id])[1]}"><img loading="lazy" src="${thumbHQ(EX[w.cardio.id].videos[0].id)}" alt=""><span class="play">${I.play}</span><span class="num">Finisher</span></button>
         <div class="ex-head">${chip(EX[w.cardio.id])}<h3 style="margin-top:6px">${esc(EX[w.cardio.id].name)}</h3><div class="small muted">${esc(w.cardio.note)}</div></div><div class="ex-body">${tips(EX[w.cardio.id])}
         <label class="check"><input type="checkbox" id="cardioDone" ${A.cardioDone ? "checked" : ""}><span>Done</span></label></div></div>` : ""}
@@ -686,7 +687,7 @@
       <button class="ex-hero" data-vid="${vid.id}" data-ex="${ex.id}" style="--pc:${pat(ex)[1]}" aria-label="Play video: ${esc(vid.title)}"><img loading="lazy" src="${thumbHQ(vid.id)}" alt=""><span class="play">${I.play}</span>
         <span class="num">${isPull ? "Pull up practice" : idx + 1}</span><span class="by">${esc(vid.ch)}</span><span class="donebadge">${I.check}</span></button>
       <div class="ex-head">${chip(ex)}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest ${esc(it.rest)}</span></div>
-      <div class="small muted" style="margin-top:4px">${esc(ex.start)}</div></div>
+      <div class="small muted" style="margin-top:4px">${it.start ? "<b>Start with:</b> " + esc(it.start) : esc(ex.start)}</div></div>
       <div class="ex-body">${ex.videos[1] ? `<button class="linkbtn small" data-vid="${ex.videos[1].id}" data-ex="${ex.id}">${I.play} Another demo from ${esc(ex.videos[1].ch)}</button>` : ""}${tips(ex)}
       <div class="sets"><div class="sethdr"><span>Set</span><span>${it.time ? "Seconds" : "Reps"}</span><span>Weight lb</span><span>Done</span></div>
       ${rec.sets.map((s, si) => `<div class="set"><span class="n">${si + 1}</span>
@@ -901,16 +902,23 @@
     const boosts = [[-1, "Gentler"], [0, "Standard"], [1, "Step it up"], [2, "Push me"]];
     const boostTxt = { "-1": "Easier versions and 2 sets. Good for flare ups, coming back after time off, or a rough stretch.", "0": "Your plan steps up on its own as you move through the phases.", "1": "Unlocks the next level of each exercise early.", "2": "Two levels ahead. Only if everything feels easy and pain free." };
     const limits = p.limits || [], swaps = Object.entries(t.swap).filter(([a, b]) => EX[a] && EX[b]), avoided = t.avoid.filter(id => EX[id]);
-    const pullMissing = !ws.some(w => w.items.some(i => EX[i.id].pattern === "pull"));
+    const prog = Planner.program(p);
+    const pullMissing = !prog && !ws.some(w => w.items.some(i => EX[i.id].pattern === "pull"));
     app.innerHTML = `${header("Your plan", "Week " + wk + ", phase " + ph)}
       ${readyBanner()}
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><button class="btn small" id="qlog">${I.check} Log a workout</button></div>${tracker()}
         <div class="row wrap" style="margin-top:12px"><span class="pill green">${S.plan.strengthDays} strength days</span>${S.plan.moveDays ? `<span class="pill blue">${S.plan.moveDays} move day${S.plan.moveDays > 1 ? "s" : ""}</span>` : ""}<span class="pill">${S.plan.minutes} min</span>${S.plan.bmi ? `<span class="pill">BMI ${S.plan.bmi}</span>` : ""}</div></div>
+      <div class="card"><h2>Program</h2>
+        <div class="seg" id="progseg"><button data-pv="" class="${prog ? "" : "on"}">Built for me</button>${Object.entries(Planner.PROGRAMS).map(([k, v]) => `<button data-pv="${k}" class="${t.program === k ? "on" : ""}">${esc(v.name)}</button>`).join("")}</div>
+        <p class="tiny muted">${prog ? esc(prog.blurb) : "Your workouts are picked from your answers, equipment, and anything you're working around, and they step up on their own."}</p>
+        ${prog ? `<label class="field"><span class="lbl">Started on</span><input type="date" id="pstart" value="${esc(S.plan.startDate)}"></label>
+        <label class="check"><input type="checkbox" id="pextras" ${t.extras ? "checked" : ""}><span>Add the extras after week 4: reverse lunges and the barbell squat on A, curls and lateral raises on B</span></label>
+        <p class="tiny muted" style="margin-bottom:0">Pull up practice moves to negatives and band assisted pull ups in week 4, and to thinner bands in week 9. If you need more time in a stage, use Change on that exercise.</p>` : ""}</div>
       <div class="cols">${ws.map(w => `<div class="card routine${w.label === nx ? " isnext" : ""}"><div class="row between"><h2 style="margin:0">Workout ${w.label}</h2>${w.label === nx ? `<span class="pill green">Next up</span>` : ""}</div>
         <ul class="list">${w.items.concat(w.pullup ? [w.pullup] : []).map(row).join("")}${w.cardio ? row(w.cardio) : ""}</ul>
         ${w.label === nx ? `<a class="btn primary block" href="#/workout" style="margin-top:10px">Start Workout ${w.label}</a>` : ""}</div>`).join("")}</div>
       ${S.plan.moveDays ? `<div class="card"><h3>Move days</h3><p class="small muted" style="margin:0">Walk or do easy cardio for about ${Planner.walkMinutes(p, wk)} minutes. This grows by about 3 minutes each week up to 45.</p></div>` : ""}
-      <div class="card"><h2>Make it yours</h2>
+      ${prog ? "" : `<div class="card"><h2>Make it yours</h2>
         <p class="lbl">Workouts in your rotation</p>
         <div class="seg" data-set="routine"><button data-v="AB" class="${t.routine === "AB" ? "on" : ""}">Two: A and B</button><button data-v="ABC" class="${t.routine === "ABC" ? "on" : ""}">Three: A, B, and C</button></div>
         <p class="tiny muted">Two full body workouts that you alternate is the standard starting point trainers use with beginners. You repeat each move often enough to really learn it. A third workout adds variety once the basics feel familiar.</p>
@@ -919,7 +927,7 @@
         <p class="tiny muted">${boostTxt[t.boost]}</p>
         <p class="lbl">Variety</p>
         <div class="row"><button class="btn grow" id="mix">${I.shuffle} Mix it up</button>${t.mix ? `<button class="btn ghost grow" id="unmix">Back to original</button>` : ""}</div>
-        <p class="tiny muted" style="margin-bottom:0">${t.mix ? `You're on variation ${t.mix + 1}. ` : ""}Mix it up swaps in different exercises that work the same muscles at your level. Tap it again any time for another set. To change just one exercise, tap Change next to it.</p></div>
+        <p class="tiny muted" style="margin-bottom:0">${t.mix ? `You're on variation ${t.mix + 1}. ` : ""}Mix it up swaps in different exercises that work the same muscles at your level. Tap it again any time for another set. To change just one exercise, tap Change next to it.</p></div>`}
       <div class="card"><div class="row between"><h3 style="margin:0">Working around</h3><a class="btn small ghost" href="#/setup/2">Edit</a></div>
         ${limits.length ? `<div class="row wrap" style="gap:6px;margin-top:10px">${limits.map(l => `<button class="chipx" data-unlimit="${l}" aria-label="Stop working around ${esc(partName(l))}">${esc(partName(l))} ${I.close}</button>`).join("")}</div>` : `<p class="small muted" style="margin:8px 0 0">Nothing right now. If a joint starts bothering you, tap Change on any exercise, or Edit here.</p>`}
         ${p.limitNote ? `<p class="small" style="margin:10px 0 0"><b>Your note:</b> ${esc(p.limitNote)}</p>` : ""}
@@ -946,7 +954,16 @@
       toast(k === "routine" ? (v === "ABC" ? "Three workouts in your rotation now." : "Back to two workouts.") : "Difficulty set to " + boosts.find(z => z[0] === v)[1].toLowerCase() + ".");
       render();
     });
-    $("#mix").onclick = () => { tuneSet(x => { x.mix += 1; }); toast("Fresh exercises are in. Watch the demos before you start."); render(); };
+    $$("#progseg [data-pv]").forEach(b => b.onclick = () => {
+      const v = b.dataset.pv; if (v === (t.program || "")) return;
+      if (v && !confirm(`Switch to ${Planner.PROGRAMS[v].name}? Your history stays. Week 1 starts today, and you can change the start date after.`)) return;
+      tuneSet(x => { x.program = v; });
+      if (v) S.plan.startDate = todayISO();
+      save(); toast(v ? "You're on " + Planner.PROGRAMS[v].name + "." : "Back to the plan built for you."); render();
+    });
+    if ($("#pstart")) $("#pstart").onchange = e => { if (!e.target.value) return; S.plan.startDate = e.target.value; tuneSet(() => {}); toast("Start date saved."); render(); };
+    if ($("#pextras")) $("#pextras").onchange = e => { tuneSet(x => { x.extras = e.target.checked; }); toast(e.target.checked ? "Extras added from week 5 on." : "Extras taken out."); render(); };
+    if ($("#mix")) $("#mix").onclick = () => { tuneSet(x => { x.mix += 1; }); toast("Fresh exercises are in. Watch the demos before you start."); render(); };
     if ($("#unmix")) $("#unmix").onclick = () => { tuneSet(x => { x.mix = 0; }); toast("Back to your original exercises."); render(); };
     $$("[data-unlimit]").forEach(b => b.onclick = () => { const l = b.dataset.unlimit; if (!confirm(`Stop working around ${partName(l).toLowerCase()}? Exercises that load it can come back into your plan.`)) return; tuneSet(() => { p.limits = limits.filter(x => x !== l); }); render(); });
     $$("[data-unswap]").forEach(b => b.onclick = () => { tuneSet(x => { delete x.swap[b.dataset.unswap]; }); render(); });
@@ -1384,7 +1401,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 6</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -1531,11 +1548,24 @@
     if (!title && !body) return;
     modal(`<div class="bigcheck" style="background:var(--blue)">${I.bell}</div><h2 style="text-align:center">${esc(title)}</h2><p style="text-align:center">${esc(body)}</p><button class="btn primary block" data-close>Got it</button>`);
   }
+  // The service worker saves the tapped notification. Check for it on open, on return, and when told to.
+  async function checkNotice() {
+    try {
+      if (!("caches" in window)) return;
+      const c = await caches.open("renewed-notice"); const r = await c.match("/fit/__notice"); if (!r) return;
+      await c.delete("/fit/__notice");
+      const m = await r.json(); if (!m || Date.now() - (m.at || 0) > 36e5) return;
+      if (m.hash && location.hash !== m.hash && S.profile && S.community.token) location.hash = m.hash;
+      setTimeout(() => showNotice(m.title, m.body), 400);
+    } catch (e) { }
+  }
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => {
-    const m = e.data || {}; if (m.type !== "notification") return;
-    if (m.hash && location.hash !== m.hash) location.hash = m.hash;
-    setTimeout(() => showNotice(m.title, m.body), 300);
+    const m = e.data || {};
+    if (m.type === "notice-check") checkNotice();
+    else if (m.type === "notification") { if (m.hash && location.hash !== m.hash) location.hash = m.hash; setTimeout(() => showNotice(m.title, m.body), 300); }
   });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(checkNotice, 300); });
+  setTimeout(checkNotice, 700);
   const launch = new URLSearchParams(location.search);
   if (launch.has("nt") || launch.has("nb")) {
     const nt = launch.get("nt") || "", nb = launch.get("nb") || "";

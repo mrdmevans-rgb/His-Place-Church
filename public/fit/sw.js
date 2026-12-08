@@ -1,7 +1,7 @@
-const CACHE = "renewed-v5";
-const SHELL = ["./", "index.html", "css/app.css?v=5", "js/config.js?v=5", "js/exercises.js?v=5", "js/faith.js?v=5", "js/planner.js?v=5", "js/app.js?v=5", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+const CACHE = "renewed-v6";
+const SHELL = ["./", "index.html", "css/app.css?v=6", "js/config.js?v=6", "js/exercises.js?v=6", "js/faith.js?v=6", "js/planner.js?v=6", "js/app.js?v=6", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "renewed-notice").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/")) return;
@@ -15,20 +15,28 @@ self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: "Renewed Strength", body: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.title || "Renewed Strength", { body: d.body || "", icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: d.tag, data: { url: d.url || "/fit/" } }));
 });
+// Tapping a notification. The full message is saved where the app looks for it when it opens or comes back,
+// so nothing depends on passing it through a link. iPhones open the home screen app on their own when a
+// notification is tapped, and asking for a second window there can shut the app down, so on Apple devices
+// we wait for that window instead of opening one.
+const NOTICE = "/fit/__notice";
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const d = e.notification.data || {};
-  const target = new URL(d.url || "/fit/", self.location.origin);
-  // Carry the full message along so the app can show it, since phones cut long notifications short.
-  const msg = { type: "notification", title: e.notification.title || "", body: e.notification.body || "", hash: target.hash || "#/today" };
-  const open = new URL("/fit/", self.location.origin);
-  open.searchParams.set("nt", msg.title.slice(0, 200)); open.searchParams.set("nb", msg.body.slice(0, 600)); open.hash = msg.hash;
+  let hash = "#/today";
+  try { hash = new URL(d.url || "/fit/", self.location.origin).hash || hash; } catch (err) { }
+  const msg = { title: e.notification.title || "", body: e.notification.body || "", hash, at: Date.now() };
+  const apple = /iPhone|iPad|iPod|Macintosh/.test((self.navigator && self.navigator.userAgent) || "");
+  const findWin = async () => { try { const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true }); return list.find(x => x.url.includes("/fit")) || list[0] || null; } catch (err) { return null; } };
   e.waitUntil((async () => {
-    try {
-      const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      const c = list.find(x => x.url.includes("/fit"));
-      if (c && "focus" in c) { await c.focus(); c.postMessage(msg); return; }
-    } catch (err) { /* fall through and open a fresh window */ }
-    await self.clients.openWindow(open.href);
+    try { const c = await caches.open("renewed-notice"); await c.put(NOTICE, new Response(JSON.stringify(msg), { headers: { "Content-Type": "application/json" } })); } catch (err) { }
+    let win = await findWin();
+    if (!win && apple) for (let i = 0; i < 12 && !win; i++) { await new Promise(r => setTimeout(r, 250)); win = await findWin(); }
+    if (win) {
+      try { if ("focus" in win) await win.focus(); } catch (err) { }
+      try { win.postMessage({ type: "notice-check" }); } catch (err) { }
+      return;
+    }
+    try { await self.clients.openWindow("/fit/" + hash); } catch (err) { }
   })());
 });
