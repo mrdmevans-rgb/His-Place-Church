@@ -558,6 +558,7 @@
     const isDay = (p.dayList || []).includes(dow);
     const doneToday = S.sessions.some(s => s.date === todayISO());
     const going = S.active && S.active.date === todayISO();
+    const stale = going && (S.active.prog || "") !== (Planner.tune(p).program || "");
     const label = going ? S.active.label : nextLabel();
     const w = going ? S.active.w : Planner.workout(p, S.plan, label, week());
     const ids = w.items.map(i => i.id);
@@ -580,6 +581,7 @@
         ${phaseBar()}<div class="row between tiny muted" style="margin-top:8px"><span>${streakWeeks()} week streak</span>${lost > 0 ? `<span style="color:var(--green);font-weight:700">${lost} lb down so far</span>` : ""}</div></div>
       <div>
       ${doneToday ? `<div class="card win"><div class="bigcheck">${I.check}</div><h2>You showed up today.</h2><p class="muted">That's done and logged. Hydrate, eat something good, and rest well.</p><a class="btn block" href="#/log">See your progress</a></div>` : ""}
+      ${stale && !doneToday ? `<div class="banner info small"><b>This workout is from your old plan.</b> You started it before you switched programs. <button class="btn small" id="restale" style="margin-top:8px">Switch to your new plan</button></div>` : ""}
       ${!doneToday && (going || (isDay && !moveDay)) ? upNext : ""}
       ${!doneToday && !going && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><button class="btn primary block" id="logmove">Log activity</button></div>` : ""}
       ${!doneToday && !going && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
@@ -597,6 +599,7 @@
       ${!S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
     if ($("#logmove")) $("#logmove").onclick = () => logActivity();
+    if ($("#restale")) $("#restale").onclick = () => { S.active = null; save(); toast("You're on your new plan."); render(); };
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     bindTracker(); bindReady(); bindCoach(); partnersToday();
@@ -615,7 +618,7 @@
   // ---------- Workout session ----------
   function startSession(label, minutes) {
     const w = Planner.workout(P(), minutes ? Object.assign({}, S.plan, { minutes }) : S.plan, label, week());
-    S.active = { id: uid(), date: todayISO(), label, week: week(), startedAt: Date.now(), warm: [], w, short: minutes || 0,
+    S.active = { id: uid(), date: todayISO(), label, week: week(), startedAt: Date.now(), warm: [], w, short: minutes || 0, prog: Planner.tune(P()).program || "",
       items: w.items.concat(w.pullup ? [w.pullup] : []).map(it => ({ id: it.id, sets: Array.from({ length: it.sets }, () => ({ reps: "", lb: "", done: false })) })) };
     save();
   }
@@ -958,6 +961,7 @@
       const v = b.dataset.pv; if (v === (t.program || "")) return;
       if (v && !confirm(`Switch to ${Planner.PROGRAMS[v].name}? Your history stays. Week 1 starts today, and you can change the start date after.`)) return;
       tuneSet(x => { x.program = v; });
+      S.active = null;
       if (v) S.plan.startDate = todayISO();
       save(); toast(v ? "You're on " + Planner.PROGRAMS[v].name + "." : "Back to the plan built for you."); render();
     });
@@ -1401,7 +1405,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 6</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 7</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
