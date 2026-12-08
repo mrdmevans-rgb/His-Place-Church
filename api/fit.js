@@ -182,7 +182,7 @@ export default async function handler(req, res) {
     vapidPub = get('vapid_public')
     return vapidPub
   }
-  const PREF_DEFAULTS = { remind: true, hour: 8, evening: true, missed: true, weekly: true, social: true }
+  const PREF_DEFAULTS = { remind: true, hour: 8, evening: true, missed: true, weekly: true, social: true, church: true }
   const prefsOf = (u) => Object.assign({}, PREF_DEFAULTS, u.push_prefs || {})
 
   // Sends to every device a person turned reminders on for. pref names which switch must be on ('social', 'remind', ...).
@@ -223,6 +223,41 @@ export default async function handler(req, res) {
     return { ...p, other: p.a_id === uid ? p.b_id : p.a_id }
   }
   const CATS = ['wins', 'questions', 'struggles', 'ideas', 'food', 'prayer', 'encourage']
+
+  // ---------- Church challenges ----------
+  const METRICS = ['workouts', 'minutes', 'days', 'wins', 'pounds']
+  const isoDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null)
+  // What one person added to a challenge, worked out from their own synced log between the two dates.
+  function contribution(c, d) {
+    const inRange = (x) => x && typeof x.date === 'string' && x.date >= c.start_date && x.date <= c.end_date
+    const sessions = (Array.isArray(d.sessions) ? d.sessions : []).filter(inRange)
+    const acts = (Array.isArray(d.activities) ? d.activities : []).filter(inRange)
+    if (c.metric === 'workouts') return sessions.filter((x) => x.type === 'strength').length
+    if (c.metric === 'minutes') return [...sessions, ...acts].reduce((m, x) => m + Math.max(0, Math.min(600, Number(x.minutes) || 0)), 0)
+    if (c.metric === 'days') return new Set([...sessions, ...acts].map((x) => x.date)).size
+    if (c.metric === 'wins') return (Array.isArray(d.wins) ? d.wins : []).filter(inRange).length
+    // Pounds: the last weigh in on or before the start (or the first one inside the dates), down to the latest one inside them.
+    const ws = (Array.isArray(d.weights) ? d.weights : []).filter((w) => w && typeof w.date === 'string' && Number(w.lb) > 0 && w.date <= c.end_date).sort((a, b) => (a.date < b.date ? -1 : 1))
+    const before = ws.filter((w) => w.date <= c.start_date), inside = ws.filter((w) => w.date >= c.start_date)
+    const base = before.length ? before[before.length - 1] : inside[0]
+    const last = inside.length ? inside[inside.length - 1] : null
+    if (!base || !last || last === base) return 0
+    return Math.max(0, Math.round((Number(base.lb) - Number(last.lb)) * 10) / 10)
+  }
+  async function challengeTotals(list, uid) {
+    if (!list.length) return []
+    const mem = await run(db.from('fit_challenge_members').select('challenge_id, user_id').in('challenge_id', list.map((c) => c.id)))
+    const ids = [...new Set(mem.map((m) => m.user_id))]
+    const data = ids.length ? await run(db.from('fit_users').select('id, sessions:app_data->sessions, activities:app_data->activities, wins:app_data->wins, weights:app_data->weights').in('id', ids)) : []
+    const byId = Object.fromEntries(data.map((r) => [r.id, r]))
+    return list.map((c) => {
+      const who = mem.filter((m) => m.challenge_id === c.id).map((m) => m.user_id)
+      let total = 0, mine = 0
+      who.forEach((id) => { const v = byId[id] ? contribution(c, byId[id]) : 0; total += v; if (id === uid) mine = v })
+      return { id: c.id, title: c.title, body: c.body, metric: c.metric, goal: c.goal, start: c.start_date, end: c.end_date,
+        people: who.length, total: Math.round(total * 10) / 10, mine: Math.round(mine * 10) / 10, joined: who.includes(uid) ? 1 : 0 }
+    })
+  }
 
 
   const a = String(req.query?.a || new URL(req.url, 'http://x').searchParams.get('a') || '')
@@ -644,6 +679,82 @@ export default async function handler(req, res) {
       case 'admin_resolve': {
         const u = await auth(); admin(u)
         await run(db.from('fit_forum_reports').update({ resolved: true }).eq('id', parseInt(b.id, 10)))
+        return json(res, 200, { ok: true })
+      }
+
+      // ---------- Church challenges ----------
+      case 'challenges': {
+        const u = await auth(); approved(u)
+        const today = localNow(u.tz).iso, since = addDays(today, -21)
+        const list = await run(db.from('fit_challenges').select('*').gte('end_date', since).order('start_date', { ascending: false }).limit(12))
+        return json(res, 200, { today, admin: u.is_admin ? 1 : 0, challenges: await challengeTotals(list, u.id) })
+      }
+      case 'challenge_join': {
+        const u = await auth(); approved(u); const id = parseInt(b.id, 10)
+        const c = await run(db.from('fit_challenges').select('id, end_date').eq('id', id).maybeSingle())
+        if (!c) throw new Fail('That challenge was not found.', 404)
+        if (c.end_date < localNow(u.tz).iso) throw new Fail('That challenge has already ended.')
+        await run(db.from('fit_challenge_members').upsert({ challenge_id: id, user_id: u.id }, { onConflict: 'challenge_id,user_id', ignoreDuplicates: true }))
+        return json(res, 200, { ok: true })
+      }
+      case 'challenge_leave': {
+        const u = await auth()
+        await run(db.from('fit_challenge_members').delete().eq('challenge_id', parseInt(b.id, 10)).eq('user_id', u.id))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_challenge_save': {
+        const u = await auth(); admin(u)
+        const title = clean(b.title, 80), body = clean(b.body, 1000), metric = METRICS.includes(b.metric) ? b.metric : null
+        const start = isoDay(b.start), end = isoDay(b.end), goal = Math.max(0, Math.min(10000000, parseInt(b.goal, 10) || 0))
+        if (!title) throw new Fail('Give the challenge a name.')
+        if (!metric) throw new Fail('Pick what the challenge counts.')
+        if (!start || !end || end < start) throw new Fail('Pick a start date and an end date on or after it.')
+        if (daysBetween(start, end) > 366) throw new Fail('Keep challenges to a year or less.')
+        const row = { title, body, metric, goal, start_date: start, end_date: end }
+        if (b.id) {
+          await run(db.from('fit_challenges').update(row).eq('id', parseInt(b.id, 10)))
+          return json(res, 200, { ok: true, id: parseInt(b.id, 10) })
+        }
+        const c = await run(db.from('fit_challenges').insert({ ...row, created_by: u.id }).select('id').single())
+        await run(db.from('fit_challenge_members').insert({ challenge_id: c.id, user_id: u.id }))
+        const everyone = (await run(db.from('fit_users').select('id').eq('status', 'approved').eq('suspended', false).neq('id', u.id).limit(5000))).map((r) => r.id)
+        await pushTo(everyone, { title: 'New church challenge', body: `${title}. Join in and add your part to the church total.`, url: '/fit/#/challenges', tag: 'challenge' + c.id }, 'church').catch(() => {})
+        return json(res, 200, { ok: true, id: c.id })
+      }
+      case 'admin_challenge_delete': {
+        const u = await auth(); admin(u)
+        await run(db.from('fit_challenges').delete().eq('id', parseInt(b.id, 10)))
+        return json(res, 200, { ok: true })
+      }
+
+      // ---------- Devotionals ----------
+      case 'devotions': {
+        const u = await auth()
+        const rows = await run(db.from('fit_devotions').select('id, user_id, title, body, video, created_at').order('created_at', { ascending: false }).limit(parseInt(b.limit, 10) === 1 ? 1 : 30))
+        const who = await names(rows.map((r) => r.user_id))
+        return json(res, 200, { admin: u.is_admin ? 1 : 0, devotions: rows.map((r) => ({ id: r.id, title: r.title, body: r.body, video: r.video || '', by: who[r.user_id]?.display || '', created: unix(r.created_at) })) })
+      }
+      case 'admin_devotion_save': {
+        const u = await auth(); admin(u)
+        const title = clean(b.title, 120), body = clean(b.body, 6000), video = clean(b.video, 300)
+        if (!title || !body) throw new Fail('Add a title and a message.')
+        if (video && !/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(video)) throw new Fail('Videos need to be a YouTube link.')
+        const row = { title, body, video: video || null }
+        if (b.id) { await run(db.from('fit_devotions').update(row).eq('id', parseInt(b.id, 10))); return json(res, 200, { ok: true }) }
+        await run(db.from('fit_devotions').insert({ ...row, user_id: u.id }))
+        const everyone = (await run(db.from('fit_users').select('id').eq('suspended', false).neq('id', u.id).limit(5000))).map((r) => r.id)
+        await pushTo(everyone, { title: `New from ${u.display}`, body: title, url: '/fit/#/devotions', tag: 'devotion' }, 'church').catch(() => {})
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_devotion_delete': {
+        const u = await auth(); admin(u)
+        await run(db.from('fit_devotions').delete().eq('id', parseInt(b.id, 10)))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_make': {
+        const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
+        if (id === u.id) throw new Fail('You cannot change your own admin access.')
+        await run(db.from('fit_users').update({ is_admin: !!b.admin }).eq('id', id).eq('status', 'approved'))
         return json(res, 200, { ok: true })
       }
 
