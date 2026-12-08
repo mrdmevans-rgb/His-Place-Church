@@ -424,3 +424,8 @@ a.card.topic:hover { background: var(--card2); }
 #photos .tiny svg { width: 12px; height: 12px; vertical-align: -1px; color: var(--green); }
 .temppw { background: var(--card2); border-radius: 14px; padding: 14px; text-align: center; margin: 12px 0; }
 .temppw b { font-size: 1.35rem; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .02em; }
+.card.verse.daily h3 { color: #fff; margin: 0 0 10px; font-size: 1.2rem; }
+.card.verse.daily .vnote { margin-bottom: 12px; }
+.card.verse .dstep { background: rgba(255,255,255,.12); border-radius: 12px; padding: 10px 12px; font-size: .92rem; display: flex; flex-direction: column; gap: 2px; }
+.card.verse .dstep b { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: #ffd76a; }
+.card.verse .dmore { display: inline-block; margin-top: 12px; color: #fff; text-decoration: underline; position: relative; }
