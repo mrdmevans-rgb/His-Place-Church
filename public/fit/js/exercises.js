@@ -51,7 +51,7 @@ const EXERCISES = [
     watch: ["Check the safety stops or handles before you start.", "Leg press is great if squats bother your balance."],
     easier: "box_squat", harder: "goblet_squat" },
 
-  { id: "back_squat", name: "Barbell Back Squat (in a rack)", pattern: "squat", lvl: 3, eq: [["barbell"]], stress: ["back", "knees", "shoulders"],
+  { id: "back_squat", name: "Barbell Back Squat (in a rack)", pattern: "squat", lvl: 3, eq: [["barbell"]], stress: ["back", "knees", "shoulders", "hips"],
     dose: { reps: "8" },
     start: "Empty bar only for the first few weeks. Safety arms set just below your lowest depth.",
     videos: [V("zZhGaQzbSM0", "How To Squat in a Power Rack", "Mirafit"), V("NzWQIvYljXQ", "How to use Power Rack Safety Bars", "SouthportSharks")],
@@ -60,7 +60,7 @@ const EXERCISES = [
     watch: ["Watch the safety bar video before you load the bar.", "Always use collars once plates go on.", "If you get stuck, lower the bar onto the safety arms and step out."],
     easier: "goblet_squat", harder: null },
 
-  { id: "step_up", name: "Step Up", pattern: "lunge", lvl: 2, eq: [["step"]], stress: ["knees", "balance"],
+  { id: "step_up", name: "Step Up", pattern: "lunge", lvl: 2, eq: [["step"]], stress: ["knees", "balance", "hips"],
     dose: { reps: "8 each leg" },
     start: "A bottom stair or a sturdy step 4 to 8 inches high. Hold a rail or wall.",
     videos: [V("WCFCdxzFBa4", "How to do the STEP UP: technique and common mistakes", "Get Exercise Confident"), V("elhu-WC1qk4", "Proper Step Ups and Downs", "[P]rehab")],
@@ -69,7 +69,7 @@ const EXERCISES = [
     watch: ["Start low. Height goes up only when it feels easy.", "Keep a hand on a rail until your balance is rock solid."],
     easier: "sit_to_stand", harder: "reverse_lunge" },
 
-  { id: "reverse_lunge", name: "Reverse Lunge", pattern: "lunge", lvl: 3, eq: [[]], stress: ["knees", "balance"],
+  { id: "reverse_lunge", name: "Reverse Lunge", pattern: "lunge", lvl: 3, eq: [[]], stress: ["knees", "balance", "hips"],
     dose: { reps: "8 each leg" },
     start: "Bodyweight, holding a wall or chair for balance.",
     videos: [V("GcYirgCLhnI", "The Only Reverse Lunge Tutorial You'll Ever Need", "Idris"), V("3zVrh37QqC8", "How to Do Lunges: A Guide from Physical Therapists", "Hinge Health")],
@@ -179,7 +179,7 @@ const EXERCISES = [
     watch: ["Lock the backrest pin every single set."],
     easier: "db_bench", harder: null },
 
-  { id: "chest_press_machine", name: "Chest Press Machine", pattern: "push", lvl: 2, eq: [["machines"]], stress: [],
+  { id: "chest_press_machine", seat: true, name: "Chest Press Machine", pattern: "push", lvl: 2, eq: [["machines"]], stress: [],
     dose: { reps: "10 to 12" },
     start: "Light weight. Seat set so the handles line up with the middle of your chest.",
     videos: [V("sqNwDkUU_Ps", "How To Use The Chest Press Machine", "PureGym"), V("P8Hx90LdGH4", "How to Use the Chest Press Machine (Proper Form)", "Colossus Fitness")],
@@ -188,7 +188,7 @@ const EXERCISES = [
     watch: ["Machines are a great place to start if free weights feel intimidating."],
     easier: "band_chest_press", harder: "db_bench" },
 
-  { id: "db_shoulder_press", name: "Seated Dumbbell Shoulder Press", pattern: "shoulders", lvl: 2, eq: [["dumbbells", "bench"], ["dumbbells", "chair"]], stress: ["shoulders"],
+  { id: "db_shoulder_press", seat: true, name: "Seated Dumbbell Shoulder Press", pattern: "shoulders", lvl: 2, eq: [["dumbbells", "bench"], ["dumbbells", "chair"]], stress: ["shoulders"],
     dose: { reps: "10" },
     start: "Seated with back support. Light dumbbells, around 5 to 12 lb.",
     videos: [V("TsduLWuhlFM", "How To Do A Seated Shoulder Press", "PureGym"), V("vlFGTI5JzjI", "How To PROPERLY Dumbbell Shoulder Press", "Colossus Fitness")],
@@ -198,7 +198,7 @@ const EXERCISES = [
     easier: "band_chest_press", harder: null },
 
   // ---------- PULL ----------
-  { id: "band_row", name: "Resistance Band Row", pattern: "pull", lvl: 1, eq: [["bands"]], stress: [],
+  { id: "band_row", seat: true, name: "Resistance Band Row", pattern: "pull", lvl: 1, eq: [["bands"]], stress: [],
     dose: { reps: "12" },
     start: "A band anchored at chest height or looped around your feet while seated.",
     videos: [V("LSkyinhmA8k", "How To Do A Resistance Band Row", "Get Healthy U, Chris Freytag"), V("lHuGxZZ09nY", "How to do Resistance Band Rows", "Cerin Rees")],
@@ -216,7 +216,7 @@ const EXERCISES = [
     watch: ["Keep your support hand directly under your shoulder."],
     easier: "band_row", harder: null },
 
-  { id: "lat_pulldown", name: "Lat Pulldown", pattern: "pull", lvl: 1, eq: [["cable"]], stress: [],
+  { id: "lat_pulldown", seat: true, name: "Lat Pulldown", pattern: "pull", lvl: 1, eq: [["cable"]], stress: [],
     dose: { reps: "10" },
     start: "The lightest load that lets you do 10 smooth reps.",
     videos: [V("SALxEARiMkw", "How to do Lat Pulldowns (AVOID MISTAKES!)", "ATHLEAN-X"), V("trZQjegcRx0", "How to Do a Lat Pulldown plus Common Mistake", "Muscle and Motion")],
@@ -225,7 +225,7 @@ const EXERCISES = [
     watch: ["Plate loaded machines don't feel like the number on the plates. Go by feel."],
     easier: "band_row", harder: null },
 
-  { id: "cable_row", name: "Seated Cable Row", pattern: "pull", lvl: 2, eq: [["cable"], ["machines"]], stress: [],
+  { id: "cable_row", seat: true, name: "Seated Cable Row", pattern: "pull", lvl: 2, eq: [["cable"], ["machines"]], stress: [],
     dose: { reps: "10 to 12" },
     start: "Light weight, knees slightly bent, sitting tall.",
     videos: [V("vwHG9Jfu4sw", "How to do the SEATED CABLE ROW, 2 Minute Tutorial", "Max Euceda"), V("lJoozxC0Rns", "How To Do A Seated Cable Row", "PureGym")],
@@ -234,7 +234,7 @@ const EXERCISES = [
     watch: ["Keep your torso still. Your arms and back do the work."],
     easier: "band_row", harder: "db_row" },
 
-  { id: "band_pull_apart", name: "Band Pull Apart", pattern: "shoulders", lvl: 1, eq: [["bands"]], stress: [],
+  { id: "band_pull_apart", seat: true, name: "Band Pull Apart", pattern: "shoulders", lvl: 1, eq: [["bands"]], stress: [],
     dose: { reps: "12 to 15" },
     start: "A light band held at shoulder width in front of you.",
     videos: [V("bYsgk9SrJ48", "How to Do Band Pull Aparts: A Guide from Physical Therapists", "Hinge Health"), V("stwYTTPXubo", "How To Do Banded Pull Aparts", "Tangelo Health")],
@@ -253,7 +253,7 @@ const EXERCISES = [
     watch: ["Hold on for balance. This counts as real core work."],
     easier: "seated_march", harder: "bird_dog" },
 
-  { id: "seated_march", name: "Seated March", pattern: "core", lvl: 1, eq: [["chair"]], stress: [],
+  { id: "seated_march", seat: true, name: "Seated March", pattern: "core", lvl: 1, eq: [["chair"]], stress: [],
     dose: { time: "30 seconds" },
     start: "Sitting tall near the front of a sturdy chair.",
     videos: [V("1m72e65YZtM", "How to Do a Seated March", "Medbridge"), V("xxf93bq9-vA", "Seated March", "Institute of Sports and Spines")],
@@ -298,7 +298,7 @@ const EXERCISES = [
     watch: ["Short holds with great form beat long ugly ones."],
     easier: "incline_plank", harder: "side_plank_knees" },
 
-  { id: "side_plank_knees", name: "Kneeling Side Plank", pattern: "core", lvl: 3, eq: [[]], floor: true, stress: ["shoulders"],
+  { id: "side_plank_knees", name: "Kneeling Side Plank", pattern: "core", lvl: 3, eq: [[]], floor: true, stress: ["shoulders", "hips"],
     dose: { time: "10 to 20 seconds each side" },
     start: "On your side, on your forearm, knees bent.",
     videos: [V("ribtncUfriU", "The Kneeling Side Plank, Beginner Side Plank Variation", "Dr. Carl Baird"), V("CofbfhHCWCY", "How to do a Modified Side Plank", "Wellen")],
@@ -335,7 +335,7 @@ const EXERCISES = [
     watch: ["Strong calves help your walking, balance, and circulation."],
     easier: null, harder: null },
 
-  { id: "db_curl", name: "Dumbbell Curl", pattern: "arms", lvl: 2, eq: [["dumbbells"]], stress: [],
+  { id: "db_curl", seat: true, name: "Dumbbell Curl", pattern: "arms", lvl: 2, eq: [["dumbbells"]], stress: [],
     dose: { reps: "10" },
     start: "Light dumbbells, around 8 to 12 lb.",
     videos: [V("XE_pHwbst04", "Bicep Curls, Dumbbell Form and Technique", "Fit Father Project"), V("ykJmrZ5v0Oo", "How to Do a Dumbbell Biceps Curl", "Howcast")],
@@ -344,7 +344,7 @@ const EXERCISES = [
     watch: ["Lighter and slower is better here."],
     easier: null, harder: null },
 
-  { id: "lateral_raise", name: "Lateral Raise", pattern: "shoulders", lvl: 2, eq: [["dumbbells"]], stress: ["shoulders"],
+  { id: "lateral_raise", seat: true, name: "Lateral Raise", pattern: "shoulders", lvl: 2, eq: [["dumbbells"]], stress: ["shoulders"],
     dose: { reps: "12" },
     start: "Very light dumbbells, around 3 to 8 lb.",
     videos: [V("6a-sO62TN5E", "Dumbbell Lateral Raise: Proper Form, Common Mistakes", "Shelley Darlington"), V("Y29xKcze8Ik", "How to Perform Dumbbell Lateral Raise, Form Tutorial", "Physique Development")],
@@ -391,7 +391,7 @@ const EXERCISES = [
     watch: ["Add 2 to 5 minutes a week, not more.", "Watch for blisters or foot pain."],
     easier: "seated_march", harder: null },
 
-  { id: "bike", name: "Stationary Bike", pattern: "cardio", lvl: 1, eq: [["bike"]], stress: [],
+  { id: "bike", seat: true, name: "Stationary Bike", pattern: "cardio", lvl: 1, eq: [["bike"]], stress: [],
     dose: { time: "10 minutes" },
     start: "Easy resistance. Set the seat so your knee has a slight bend at the bottom of the pedal stroke.",
     videos: [V("jhPqTyejY_0", "How to Correctly and Effectively Use Your Exercise Bike", "Sunny Health and Fitness"), V("1VYhyppWTDc", "How To Perform A Basic Bike Fit", "Global Cycling Network")],
@@ -437,7 +437,7 @@ const EXERCISES = [
     watch: ["Gentle motion only."],
     easier: null, harder: null },
 
-  { id: "seated_hamstring", name: "Seated Hamstring Stretch", pattern: "mobility", lvl: 1, eq: [["chair"]], stress: [],
+  { id: "seated_hamstring", seat: true, name: "Seated Hamstring Stretch", pattern: "mobility", lvl: 1, eq: [["chair"]], stress: [],
     dose: { time: "20 to 30 seconds each leg" },
     start: "Seated near the edge of a chair.",
     videos: [V("1rscgJNW27g", "How to Perform a Seated Hamstring Stretch", "Vive Health"), V("pP2CojTFq3k", "Standing or Seated Hamstring Stretch", "Arthritis Foundation")],
@@ -446,7 +446,7 @@ const EXERCISES = [
     watch: ["Stretch to mild tension, never pain."],
     easier: null, harder: null },
 
-  { id: "hip_flexor", name: "Half Kneeling Hip Flexor Stretch", pattern: "mobility", lvl: 2, eq: [[]], floor: true, stress: ["knees"],
+  { id: "hip_flexor", name: "Half Kneeling Hip Flexor Stretch", pattern: "mobility", lvl: 2, eq: [[]], floor: true, stress: ["knees", "hips"],
     dose: { time: "20 to 30 seconds each side" },
     start: "One knee down on a pad, other foot in front. Hold a chair for balance.",
     videos: [V("mzPvzMivukw", "Half Kneeling Hip Flexor Stretch", "Hospital for Special Surgery (HSS)"), V("gqoPYLUgP48", "Step by Step Guide to the Half Kneeling Hip Flexor Stretch", "[P]rehab")],
@@ -454,6 +454,98 @@ const EXERCISES = [
     mistakes: ["Arching your low back.", "Lunging too far forward."],
     watch: ["Pad the down knee well."],
     easier: null, harder: null },
+
+
+  // ---------- SEATED AND JOINT FRIENDLY ----------
+  { id: "seated_knee_ext", seat: true, seatOnly: true, name: "Seated Knee Extension", pattern: "squat", lvl: 1, eq: [["chair"]], stress: [],
+    dose: { reps: "10 each leg" },
+    start: "Sitting tall in a sturdy chair. Add a light ankle weight or band later.",
+    videos: [V("VuJZ6dqMf8M", "Seated Knee Extension (LAQ)", "AskDoctorJo"), V("5zVL3B021jw", "Seated Knee Strengthening Exercises", "Vive Health")],
+    cues: ["Sit back in the chair with your feet flat.", "Straighten one knee until your leg is level, squeezing the muscle on top of your thigh.", "Hold for a slow count of two.", "Lower slowly and switch legs."],
+    mistakes: ["Kicking the leg up fast.", "Leaning back to lift higher.", "Letting the leg drop instead of lowering it."],
+    watch: ["This builds the muscles that protect your knees without any standing or squatting."],
+    easier: null, harder: "sit_to_stand" },
+
+  { id: "seated_leg_raise", seat: true, seatOnly: true, name: "Seated Straight Leg Raise", pattern: "hinge", lvl: 1, eq: [["chair"]], stress: [],
+    dose: { reps: "8 each leg" },
+    start: "Sitting near the front of a chair, one leg straight out with the heel on the floor.",
+    videos: [V("OvMZnzb7zUI", "Seated Straight Leg Raise", "Dr. Dawn"), V("iWGr0-dXqww", "Seated Straight Leg Raise Exercise", "hmdiabetes")],
+    cues: ["Sit tall and hold the sides of the chair.", "Tighten the top of your thigh to lock the knee straight.", "Lift the straight leg a few inches.", "Pause, lower slowly, and repeat."],
+    mistakes: ["Bending the knee as you lift.", "Slouching backward."],
+    watch: ["Small lifts are plenty. Height isn't the goal, control is."],
+    easier: null, harder: "glute_bridge" },
+
+  { id: "seated_band_press", seat: true, seatOnly: true, name: "Seated Band Chest Press", pattern: "push", lvl: 1, eq: [["bands"]], stress: [],
+    dose: { reps: "12" },
+    start: "Seated with a light band wrapped behind the chair back or around your upper back.",
+    videos: [V("5uRa53nVJhk", "Banded chest press, seated resistance band exercises", "Wise Fitness Academy"), V("rYDec1Ioc6E", "Seated Chest Press with Band", "OZ Coaching")],
+    cues: ["Sit tall with your hands at chest height.", "Press straight forward until your arms are long.", "Squeeze your chest at the end.", "Return slowly."],
+    mistakes: ["Shrugging your shoulders.", "Letting the band snap back.", "Arching off the chair."],
+    watch: ["Check the band for tears before you start."],
+    easier: null, harder: "chest_press_machine" },
+
+  { id: "seated_band_row", seat: true, seatOnly: true, name: "Seated Band Row", pattern: "pull", lvl: 1, eq: [["bands"]], stress: [],
+    dose: { reps: "12" },
+    start: "Seated, band looped around your feet or anchored in front of you at chest height.",
+    videos: [V("ovn27-bSHj4", "Seated Rows with Resistance Bands", "Vive Health"), V("mnP10HI18uI", "Seated Resistance Band Row", "Live Lean TV")],
+    cues: ["Sit tall, arms straight in front.", "Pull your elbows back along your sides.", "Squeeze your shoulder blades together.", "Return slowly."],
+    mistakes: ["Rounding your back as the band pulls forward.", "Shrugging.", "Yanking fast."],
+    watch: ["Great for posture, especially if you sit a lot."],
+    easier: null, harder: "band_row" },
+
+  { id: "seated_twist", seat: true, seatOnly: true, name: "Seated Trunk Rotation", pattern: "core", lvl: 1, eq: [["chair"]], stress: [],
+    dose: { reps: "8 each side" },
+    start: "Sitting tall, arms crossed over your chest.",
+    videos: [V("fBQ1nMmf3b0", "Seated Trunk Rotation", "AskDoctorJo"), V("_cD9f078WQ4", "Seated Abdominal Twist Exercise", "Vive Health")],
+    cues: ["Sit tall with your feet flat.", "Brace your belly lightly.", "Turn your chest slowly to one side, keeping your hips still.", "Return to center and switch."],
+    mistakes: ["Twisting fast or bouncing.", "Moving your knees with you."],
+    watch: ["Gentle range only. Stop if it pinches your back."],
+    easier: "seated_march", harder: "standing_march" },
+
+  { id: "seated_calf_raise", seat: true, seatOnly: true, name: "Seated Calf Raise", pattern: "calves", lvl: 1, eq: [["chair"]], stress: [],
+    dose: { reps: "15" },
+    start: "Sitting with feet flat. Rest a weight on your knees later to make it harder.",
+    videos: [V("BxfKOyI8sUg", "How to Do a Seated Calf Raise: A Guide from Physical Therapists", "Hinge Health"), V("ORY-ke6vcgk", "Seated Calf Raise Tutorial", "Runna")],
+    cues: ["Feet flat, knees over ankles.", "Lift your heels as high as you can.", "Pause at the top.", "Lower slowly."],
+    mistakes: ["Bouncing.", "Rushing."],
+    watch: ["Helps circulation and ankle strength, which matters for walking and balance."],
+    easier: null, harder: "calf_raise" },
+
+  { id: "seated_hip_abd", seat: true, seatOnly: true, name: "Seated Banded Hip Abduction", pattern: "core", lvl: 1, eq: [["bands"]], stress: [],
+    dose: { reps: "15" },
+    start: "Seated with a loop band just above your knees.",
+    videos: [V("iO6j2Ip8CPs", "Seated Hip Abduction with Band", "Elevate Chiropractic and Rehab"), V("DU6W5rVb7zA", "How To Do A Seated Banded Hip Abduction", "Live Lean TV")],
+    cues: ["Sit tall with feet hip width.", "Push your knees out against the band.", "Hold a second.", "Bring them back slowly."],
+    mistakes: ["Letting the band snap your knees back together.", "Slouching."],
+    watch: ["Strengthens the hip muscles that steady your knees and balance."],
+    easier: null, harder: "standing_hip_abd" },
+
+  { id: "standing_hip_abd", name: "Standing Hip Abduction", pattern: "core", lvl: 1, eq: [["chair"]], stress: [],
+    dose: { reps: "10 each leg" },
+    start: "Standing behind a sturdy chair, holding the back.",
+    videos: [V("xUxWsvWj3Go", "How to do a Standing Hip Abduction", "Wellen"), V("LzuvLW_gJ8w", "Standing Hip Abduction Extension", "MU Health")],
+    cues: ["Stand tall and hold the chair.", "Lift one leg out to the side with your toes pointing forward.", "Keep your body upright.", "Lower slowly and switch."],
+    mistakes: ["Leaning your body to the other side.", "Turning your toes up toward the ceiling."],
+    watch: ["A small lift done well beats a big swing."],
+    easier: "seated_hip_abd", harder: "clamshell" },
+
+  { id: "mini_squat", name: "Supported Mini Squat", pattern: "squat", lvl: 1, eq: [["chair"]], stress: [],
+    dose: { reps: "10" },
+    start: "Holding the back of a sturdy chair or a counter. Bend only a few inches.",
+    videos: [V("0YAFlev6AYg", "Mini Squats", "MGH Orthopaedics"), V("Ubh9yjgBR8s", "Knee Mini Squats With Chair Support", "Physical Therapy First")],
+    cues: ["Feet hip width, hands on the support.", "Push your hips back slightly and bend your knees a few inches.", "Keep your weight in your heels.", "Stand back up tall."],
+    mistakes: ["Going deeper than is comfortable.", "Knees caving inward."],
+    watch: ["A knee friendly way to build toward sit to stands."],
+    easier: "seated_knee_ext", harder: "sit_to_stand" },
+
+  { id: "chair_cardio", seat: true, seatOnly: true, name: "Chair Cardio (follow along)", pattern: "cardio", lvl: 1, eq: [["chair"]], stress: [],
+    dose: { time: "10 minutes" },
+    start: "A sturdy chair without wheels. Follow along with the video at your own pace.",
+    videos: [V("oumzMyqK-2I", "10 Minute Beginner Chair Exercises (no equipment needed)", "Improved Health"), V("s5FNlnEuux4", "Beginner Seated Low Impact Cardio (10 Mins)", "More Life Health Seniors")],
+    cues: ["Sit near the front of the chair.", "Move at a pace where you can still talk.", "Make the moves smaller if you need to."],
+    mistakes: ["Trying to keep up with the instructor's pace on day one."],
+    watch: ["Real cardio for anyone who can't stand or walk for long."],
+    easier: null, harder: "walking" },
 
   // ---------- SKILL ----------
   { id: "floor_transfer", name: "Getting Up Off the Floor Safely", pattern: "skill", lvl: 1, eq: [["chair"]], stress: [],
