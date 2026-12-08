@@ -7,8 +7,10 @@
 import { createClient } from '@supabase/supabase-js'
 import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'crypto'
 import { promisify } from 'util'
+import webpush from 'web-push'
 
 const scrypt = promisify(scryptCb)
+const COLS = 'id, username, pass, display, share_workouts, share_progress, status, is_admin, suspended, push_prefs, tz'
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
 class Fail extends Error { constructor(msg, status = 400) { super(msg); this.status = status } }
@@ -52,6 +54,57 @@ function weekStartISO() {
   return d.toISOString()
 }
 
+// Local date, weekday, and hour for someone's time zone, so reminders land at the right time of their day.
+function localNow(tz, d = new Date()) {
+  let parts
+  try { parts = new Intl.DateTimeFormat('en-US', { timeZone: tz || 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', hourCycle: 'h23', weekday: 'short' }).formatToParts(d) }
+  catch { return localNow('America/New_York', d) }
+  const g = (t) => parts.find((p) => p.type === t).value
+  return { iso: `${g('year')}-${g('month')}-${g('day')}`, dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), hour: Number(g('hour')) % 24 }
+}
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const mondayOf = (iso, dow) => addDays(iso, -((dow + 6) % 7))
+const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5)
+const pickOne = (arr, seed) => arr[Math.abs(seed) % arr.length]
+
+// What a partner sees: this week's count, goal, last workout, streak, and pounds lost only if they chose to share it.
+function statsView(u) {
+  const s = u.stats || {}
+  const ln = localNow(u.tz)
+  const thisWeek = s.week === mondayOf(ln.iso, ln.dow)
+  return { done: thisWeek ? s.done || 0 : 0, goal: s.goal || 3, moves: thisWeek ? s.moves || 0 : 0, last: s.last || null, streak: s.streak || 0,
+    lost: u.share_progress && s.lost > 0 ? s.lost : null, today: ln.iso }
+}
+
+function cleanStats(s) {
+  if (!s || typeof s !== 'object') return null
+  const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : null)
+  const n = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)))
+  return { week: date(s.week), done: n(s.done, 14), goal: n(s.goal, 7) || 3, moves: n(s.moves, 14), last: date(s.last), streak: n(s.streak, 520),
+    lost: Math.max(-999, Math.min(999, Math.round((Number(s.lost) || 0) * 10) / 10)), days: Array.isArray(s.days) ? s.days.map(Number).filter((d) => d >= 0 && d <= 6).slice(0, 7) : [],
+    next: /^[ABC]$/.test(s.next) ? s.next : 'A', mins: n(s.mins, 120), name: clean(s.name, 30) }
+}
+
+// Reminder wording rotates so it never reads like the same canned line every time.
+const MSG = {
+  remind: [
+    (n, s) => [`Workout ${s.next} is on for today`, `About ${s.mins || 30} minutes, every move has a video. You've got this${n ? ', ' + n : ''}.`],
+    (n, s) => [`Today's a workout day`, `Workout ${s.next} is ready when you are. Show up, do what you can, and log it.`],
+    (n, s) => [`Your plan says today`, `Workout ${s.next} is waiting. "They that wait upon the Lord shall renew their strength." Isaiah 40:31`],
+    (n, s) => [`Ready to move${n ? ', ' + n : ''}?`, `Workout ${s.next} today. Short on time? The 10 minute version still counts.`]
+  ],
+  evening: [
+    () => [`Still time today`, `Haven't logged your workout yet. Even 10 minutes keeps the habit alive.`],
+    () => [`Quick check in`, `Today was a workout day. If you got it in, log it. If not, a short version before bed still counts.`],
+    () => [`Your coach is checking on you`, `No pressure, just a reminder. Ten easy minutes is better than zero.`]
+  ],
+  missed: [
+    (n, s, d) => [`It's been ${d} days`, `No guilt, no lectures. Life gets busy. Come back with the 10 minute version today.`],
+    (n, s, d) => [`We miss you${n ? ', ' + n : ''}`, `${d} days since your last workout. One short session gets you back on track.`],
+    (n, s, d) => [`Fresh start today`, `"His compassions fail not. They are new every morning." Lamentations 3:22 to 23. Ten minutes is all it takes.`]
+  ]
+}
+
 export default async function handler(req, res) {
   const url = process.env.SUPABASE_URL
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -78,13 +131,16 @@ export default async function handler(req, res) {
     if (Math.random() < 0.02) await db.from('fit_attempts').delete().lt('created_at', new Date(Date.now() - 864e5).toISOString())
   }
 
+  let authed = null
   async function auth() {
+    if (authed) return authed
     const t = String(req.headers['x-token'] || '')
     if (!/^[a-f0-9]{64}$/.test(t)) throw new Fail('Please sign in.', 401)
-    const row = await run(db.from('fit_tokens').select('user_id, fit_users(id, username, pass, display, share_workouts, share_progress)').eq('token', sha(t)).maybeSingle())
+    const row = await run(db.from('fit_tokens').select(`user_id, fit_users(${COLS})`).eq('token', sha(t)).maybeSingle())
     if (!row || !row.fit_users) throw new Fail('Your session expired. Please sign in again.', 401)
     await db.from('fit_users').update({ last_seen: new Date().toISOString() }).eq('id', row.user_id)
-    return row.fit_users
+    authed = row.fit_users
+    return authed
   }
 
   async function newToken(uid) {
@@ -93,7 +149,7 @@ export default async function handler(req, res) {
     return t
   }
 
-  const publicUser = (u) => ({ id: u.id, username: u.username, display: u.display, share_workouts: u.share_workouts ? 1 : 0, share_progress: u.share_progress ? 1 : 0 })
+  const publicUser = (u) => ({ id: u.id, username: u.username, display: u.display, share_workouts: u.share_workouts ? 1 : 0, share_progress: u.share_progress ? 1 : 0, status: u.status, admin: u.is_admin ? 1 : 0, suspended: u.suspended ? 1 : 0 })
 
   async function memberOf(gid, uid) {
     const m = await run(db.from('fit_members').select('weekly_goal, fit_groups(*)').eq('group_id', gid).eq('user_id', uid).maybeSingle())
@@ -110,11 +166,71 @@ export default async function handler(req, res) {
     }
     throw new Fail('Could not make a group code. Please try again.', 500)
   }
+  // ---------- Push notifications ----------
+  // The signing keys are made once and kept in fit_config, so nothing has to be set up in Vercel.
+  let vapidPub = null
+  async function vapid() {
+    if (vapidPub) return vapidPub
+    let rows = await run(db.from('fit_config').select('key, value').in('key', ['vapid_public', 'vapid_private']))
+    if (rows.length < 2) {
+      const k = webpush.generateVAPIDKeys()
+      await db.from('fit_config').upsert([{ key: 'vapid_public', value: k.publicKey }, { key: 'vapid_private', value: k.privateKey }], { onConflict: 'key', ignoreDuplicates: true })
+      rows = await run(db.from('fit_config').select('key, value').in('key', ['vapid_public', 'vapid_private']))
+    }
+    const get = (k) => rows.find((r) => r.key === k).value
+    webpush.setVapidDetails('https://www.hpcchurch.church/fit/', get('vapid_public'), get('vapid_private'))
+    vapidPub = get('vapid_public')
+    return vapidPub
+  }
+  const PREF_DEFAULTS = { remind: true, hour: 8, evening: true, missed: true, weekly: true, social: true }
+  const prefsOf = (u) => Object.assign({}, PREF_DEFAULTS, u.push_prefs || {})
+
+  // Sends to every device a person turned reminders on for. pref names which switch must be on ('social', 'remind', ...).
+  async function pushTo(uids, payload, pref = 'social') {
+    uids = [...new Set(uids.filter(Boolean))]
+    if (!uids.length) return 0
+    const users = await run(db.from('fit_users').select('id, push_prefs').in('id', uids))
+    const ok = users.filter((u) => pref === 'admin' || prefsOf(u)[pref]).map((u) => u.id)
+    if (!ok.length) return 0
+    const subs = await run(db.from('fit_push').select('id, endpoint, p256dh, auth').in('user_id', ok))
+    if (!subs.length) return 0
+    await vapid()
+    const body = JSON.stringify({ title: payload.title, body: payload.body, url: payload.url || '/fit/', tag: payload.tag || undefined })
+    let sent = 0
+    await Promise.all(subs.map(async (s) => {
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 12 * 3600 }); sent++ }
+      catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await db.from('fit_push').delete().eq('id', s.id) }
+    }))
+    return sent
+  }
+  async function adminIds() { return (await run(db.from('fit_users').select('id').eq('is_admin', true))).map((r) => r.id) }
+
+  // Partners, the forum, and groups are for approved accounts only. Pending accounts can still sync their own plan.
+  function approved(u) {
+    if (u.suspended) throw new Fail('Your community access is paused. If you think that is a mistake, reach out to the church.', 403)
+    if (u.status !== 'approved' && !u.is_admin) throw new Fail('Your account is waiting for approval. You can keep using the app and your plan still syncs. Partners, the forum, and groups open up once you are approved.', 403)
+  }
+  function admin(u) { if (!u.is_admin) throw new Fail('Only admins can do that.', 403) }
+  async function names(ids) {
+    ids = [...new Set(ids.filter(Boolean))]
+    if (!ids.length) return {}
+    const rows = await run(db.from('fit_users').select('id, display, username, is_admin').in('id', ids))
+    return Object.fromEntries(rows.map((r) => [r.id, r]))
+  }
+  async function pairFor(id, uid) {
+    const p = await run(db.from('fit_partners').select('*').eq('id', parseInt(id, 10)).maybeSingle())
+    if (!p || (p.a_id !== uid && p.b_id !== uid)) throw new Fail('That partnership was not found.', 404)
+    return { ...p, other: p.a_id === uid ? p.b_id : p.a_id }
+  }
+  const CATS = ['wins', 'questions', 'struggles', 'ideas', 'food', 'prayer', 'encourage']
+
 
   const a = String(req.query?.a || new URL(req.url, 'http://x').searchParams.get('a') || '')
   const b = await readBody(req)
 
+  const GROUP_ACTIONS = new Set(['create_group', 'join_group', 'leave_group', 'set_goal', 'my_groups', 'group', 'post', 'cheer', 'comment', 'delete_post', 'delete_comment', 'report', 'remove_member', 'nudge'])
   try {
+    if (GROUP_ACTIONS.has(a)) approved(await auth())
     switch (a) {
       case 'register': {
         await throttle('reg', 5, 3600)
@@ -127,12 +243,13 @@ export default async function handler(req, res) {
         if (!display) display = username
         const taken = await run(db.from('fit_users').select('id').eq('username', username).maybeSingle())
         if (taken) throw new Fail('That username is taken.')
-        const u = await run(db.from('fit_users').insert({ username, pass: await hashPassword(pass), display }).select('id, username, pass, display, share_workouts, share_progress').single())
+        const u = await run(db.from('fit_users').insert({ username, pass: await hashPassword(pass), display, signup_note: clean(b.note, 300) || null }).select(COLS).single())
+        await pushTo(await adminIds(), { title: 'New sign up waiting', body: `${display} (@${username}) asked to join Renewed Strength.`, url: '/fit/#/admin', tag: 'signup' }, 'admin').catch(() => {})
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u) })
       }
       case 'login': {
         await throttle('login', 10, 900)
-        const u = await run(db.from('fit_users').select('id, username, pass, display, share_workouts, share_progress').eq('username', clean(b.username, 24).toLowerCase()).maybeSingle())
+        const u = await run(db.from('fit_users').select(COLS).eq('username', clean(b.username, 24).toLowerCase()).maybeSingle())
         if (!u || !(await checkPassword(b.password || '', u.pass))) throw new Fail('That username and password do not match.', 401)
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u) })
       }
@@ -144,7 +261,7 @@ export default async function handler(req, res) {
       case 'update_me': {
         const u = await auth()
         const display = clean(b.display ?? u.display, 40) || u.username
-        const nu = await run(db.from('fit_users').update({ display, share_workouts: !!b.share_workouts, share_progress: !!b.share_progress }).eq('id', u.id).select('id, username, pass, display, share_workouts, share_progress').single())
+        const nu = await run(db.from('fit_users').update({ display, share_workouts: !!b.share_workouts, share_progress: !!b.share_progress }).eq('id', u.id).select(COLS).single())
         return json(res, 200, { user: publicUser(nu) })
       }
       case 'delete_me': {
@@ -176,7 +293,8 @@ export default async function handler(req, res) {
         const serverAt = row.app_data_at ? new Date(row.app_data_at).getTime() : 0
         if (serverAt && Number(b.base || 0) < serverAt) return json(res, 200, { conflict: true, data: row.app_data, at: serverAt })
         const at = new Date()
-        await run(db.from('fit_users').update({ app_data: data, app_data_at: at.toISOString() }).eq('id', u.id))
+        const stats = cleanStats(b.stats)
+        await run(db.from('fit_users').update({ app_data: data, app_data_at: at.toISOString(), ...(stats ? { stats } : {}), ...(b.tz ? { tz: clean(b.tz, 60) } : {}) }).eq('id', u.id))
         return json(res, 200, { ok: true, at: at.getTime() })
       }
       case 'create_group': {
@@ -273,6 +391,8 @@ export default async function handler(req, res) {
         await memberOf(p.group_id, u.id)
         const body = clean(b.body, 300); if (!body) throw new Fail('Write something first.')
         await run(db.from('fit_comments').insert({ post_id: pid, user_id: u.id, body }))
+        const owner = await run(db.from('fit_posts').select('user_id').eq('id', pid).maybeSingle())
+        if (owner && owner.user_id !== u.id) await pushTo([owner.user_id], { title: `${u.display} commented`, body: body.slice(0, 120), url: '/fit/#/community/' + p.group_id, tag: 'gc' + pid })
         return json(res, 200, { ok: true })
       }
       case 'delete_post': {
@@ -310,7 +430,280 @@ export default async function handler(req, res) {
         const { error } = await db.from('fit_nudges').insert({ from_id: u.id, to_id: to, group_id: gid, day })
         if (error) throw new Fail('You already nudged them today. Give it a day.')
         await run(db.from('fit_posts').insert({ group_id: gid, user_id: u.id, kind: 'nudge', body: clean(b.body, 200), meta: { to: t.fit_users?.display || 'a friend', to_id: to } }))
+        await pushTo([to], { title: `${u.display} sent you a nudge`, body: clean(b.body, 200) || 'Your group is thinking about you. You got this.', url: '/fit/#/community/' + gid, tag: 'nudge' })
         return json(res, 200, { ok: true })
+      }
+      // ---------- Accountability partners ----------
+      case 'partners': {
+        const u = await auth(); approved(u)
+        const pairs = await run(db.from('fit_partners').select('*').or(`a_id.eq.${u.id},b_id.eq.${u.id}`).order('id'))
+        const others = pairs.map((p) => (p.a_id === u.id ? p.b_id : p.a_id))
+        const people = others.length ? await run(db.from('fit_users').select('id, display, username, last_seen, share_workouts, share_progress, stats, tz').in('id', others)) : []
+        const byId = Object.fromEntries(people.map((p) => [p.id, p]))
+        const ids = pairs.map((p) => p.id)
+        const msgs = ids.length ? await run(db.from('fit_partner_msgs').select('pair_id, from_id, kind, created_at').in('pair_id', ids).order('id', { ascending: false }).limit(200)) : []
+        const list = pairs.filter((p) => byId[p.a_id === u.id ? p.b_id : p.a_id]).map((p) => {
+          const o = byId[p.a_id === u.id ? p.b_id : p.a_id]
+          const last = msgs.find((m) => m.pair_id === p.id)
+          return { id: p.id, status: p.status, mine: p.requested_by === u.id, user: { id: o.id, display: o.display, username: o.username, last_seen: unix(o.last_seen) },
+            stats: p.status === 'active' && o.share_workouts ? statsView(o) : null, last_msg: last ? { kind: last.kind, from_me: last.from_id === u.id, created: unix(last.created_at) } : null }
+        })
+        return json(res, 200, { partners: list, me: { id: u.id, username: u.username } })
+      }
+      case 'partner_request': {
+        const u = await auth(); approved(u); await throttle('partner', 20, 3600)
+        const name = clean(b.username, 24).toLowerCase().replace(/^@/, '')
+        const o = await run(db.from('fit_users').select('id, display, status, suspended').eq('username', name).maybeSingle())
+        if (!o || o.status !== 'approved' || o.suspended) throw new Fail('No one with that username. Check the spelling with them.')
+        if (o.id === u.id) throw new Fail("That's your own username.")
+        const [a, z] = o.id < u.id ? [o.id, u.id] : [u.id, o.id]
+        const have = await run(db.from('fit_partners').select('id, status').eq('a_id', a).eq('b_id', z).maybeSingle())
+        if (have) throw new Fail(have.status === 'active' ? "You're already partners." : 'There is already a request waiting between you two.')
+        const count = await run(db.from('fit_partners').select('id').or(`a_id.eq.${u.id},b_id.eq.${u.id}`))
+        if (count.length >= 10) throw new Fail('You can have up to 10 partners and requests at a time.')
+        await run(db.from('fit_partners').insert({ a_id: a, b_id: z, requested_by: u.id }))
+        await pushTo([o.id], { title: 'Accountability partner request', body: `${u.display} wants to be your accountability partner.`, url: '/fit/#/partners', tag: 'partner' })
+        return json(res, 200, { ok: true, display: o.display })
+      }
+      case 'partner_respond': {
+        const u = await auth(); approved(u); const p = await pairFor(b.id, u.id)
+        if (p.status !== 'pending' || p.requested_by === u.id) throw new Fail('There is nothing to answer there.')
+        if (b.accept) {
+          await run(db.from('fit_partners').update({ status: 'active' }).eq('id', p.id))
+          await pushTo([p.other], { title: 'You have a new accountability partner', body: `${u.display} said yes. Go cheer them on.`, url: '/fit/#/partners', tag: 'partner' })
+        } else await run(db.from('fit_partners').delete().eq('id', p.id))
+        return json(res, 200, { ok: true })
+      }
+      case 'partner_end': {
+        const u = await auth(); const p = await pairFor(b.id, u.id)
+        await run(db.from('fit_partners').delete().eq('id', p.id))
+        return json(res, 200, { ok: true })
+      }
+      case 'partner_thread': {
+        const u = await auth(); approved(u); const p = await pairFor(b.id, u.id)
+        const msgs = await run(db.from('fit_partner_msgs').select('id, from_id, kind, body, created_at').eq('pair_id', p.id).order('id', { ascending: false }).limit(60))
+        return json(res, 200, { messages: msgs.reverse().map((m) => ({ id: m.id, from_me: m.from_id === u.id, kind: m.kind, body: m.body, created: unix(m.created_at) })) })
+      }
+      case 'partner_send': {
+        const u = await auth(); approved(u); await throttle('pmsg', 80, 3600); const p = await pairFor(b.id, u.id)
+        if (p.status !== 'active') throw new Fail('They have not accepted yet.')
+        const kind = ['cheer', 'nudge', 'note'].includes(b.kind) ? b.kind : 'note'
+        const body = clean(b.body, 500)
+        if (kind === 'note' && !body) throw new Fail('Write something first.')
+        if (kind === 'nudge') {
+          const since = new Date(Date.now() - 20 * 3600 * 1000).toISOString()
+          const had = await run(db.from('fit_partner_msgs').select('id').eq('pair_id', p.id).eq('from_id', u.id).eq('kind', 'nudge').gte('created_at', since).limit(1))
+          if (had.length) throw new Fail('You already nudged them today. Give it a day.')
+        }
+        await run(db.from('fit_partner_msgs').insert({ pair_id: p.id, from_id: u.id, kind, body }))
+        const title = kind === 'cheer' ? `${u.display} is cheering you on` : kind === 'nudge' ? `${u.display} sent you a nudge` : `Message from ${u.display}`
+        const text = body || (kind === 'cheer' ? 'Keep going. Somebody sees the work you are putting in.' : "Haven't seen a workout from you in a bit. You've got this.")
+        await pushTo([p.other], { title, body: text, url: '/fit/#/partners/' + p.id, tag: 'pm' + p.id })
+        return json(res, 200, { ok: true })
+      }
+      case 'share_milestone': {
+        // Shares a badge or a weekly commitment with every partner, and with groups when asked.
+        const u = await auth(); approved(u); await throttle('mile', 20, 3600)
+        const body = clean(b.body, 200); if (!body) throw new Fail('Nothing to share.')
+        const kind = b.kind === 'note' ? 'note' : 'milestone'
+        const pairs = await run(db.from('fit_partners').select('id, a_id, b_id').eq('status', 'active').or(`a_id.eq.${u.id},b_id.eq.${u.id}`))
+        if (pairs.length) await run(db.from('fit_partner_msgs').insert(pairs.map((p) => ({ pair_id: p.id, from_id: u.id, kind, body }))))
+        await pushTo(pairs.map((p) => (p.a_id === u.id ? p.b_id : p.a_id)), { title: `${u.display} ${kind === 'note' ? 'made a commitment' : 'hit a milestone'}`, body, url: '/fit/#/partners', tag: 'mile' })
+        let groups = 0
+        if (b.groups) {
+          const gids = (await run(db.from('fit_members').select('group_id').eq('user_id', u.id))).map((r) => r.group_id)
+          if (gids.length) await run(db.from('fit_posts').insert(gids.map((gid) => ({ group_id: gid, user_id: u.id, kind: 'milestone', body }))))
+          groups = gids.length
+        }
+        return json(res, 200, { ok: true, partners: pairs.length, groups })
+      }
+
+      // ---------- Forum ----------
+      case 'forum_list': {
+        const u = await auth(); approved(u)
+        let q = db.from('fit_topics').select('id, user_id, category, title, body, pinned, hidden, replies, last_at, created_at').order('pinned', { ascending: false }).order('last_at', { ascending: false }).limit(40)
+        if (!u.is_admin) q = q.eq('hidden', false)
+        if (CATS.includes(b.category)) q = q.eq('category', b.category)
+        if (b.mine) q = q.eq('user_id', u.id)
+        if (b.q) q = q.ilike('title', `%${clean(b.q, 60).replace(/[%_,()]/g, ' ')}%`)
+        const topics = await run(q)
+        const who = await names(topics.map((t) => t.user_id))
+        const enc = topics.length ? await run(db.from('fit_encourage').select('user_id, target').eq('kind', 'topic').in('target', topics.map((t) => t.id))) : []
+        return json(res, 200, { me: u.id, admin: u.is_admin ? 1 : 0, topics: topics.map((t) => ({ id: t.id, user_id: t.user_id, display: who[t.user_id]?.display || 'Someone', admin: who[t.user_id]?.is_admin ? 1 : 0,
+          category: t.category, title: t.title, preview: t.body.slice(0, 140), pinned: t.pinned ? 1 : 0, hidden: t.hidden ? 1 : 0, replies: t.replies, last: unix(t.last_at), created: unix(t.created_at),
+          encourage: enc.filter((e) => e.target === t.id).length, encouraged: enc.some((e) => e.target === t.id && e.user_id === u.id) ? 1 : 0 })) })
+      }
+      case 'forum_topic': {
+        const u = await auth(); approved(u); const id = parseInt(b.id, 10)
+        const t = await run(db.from('fit_topics').select('*').eq('id', id).maybeSingle())
+        if (!t || (t.hidden && !u.is_admin)) throw new Fail('That post is not available.', 404)
+        let rq = db.from('fit_replies').select('id, user_id, body, hidden, created_at').eq('topic_id', id).order('id').limit(300)
+        if (!u.is_admin) rq = rq.eq('hidden', false)
+        const replies = await run(rq)
+        const who = await names([t.user_id, ...replies.map((r) => r.user_id)])
+        const tEnc = await run(db.from('fit_encourage').select('user_id').eq('kind', 'topic').eq('target', id))
+        const rEnc = replies.length ? await run(db.from('fit_encourage').select('user_id, target').eq('kind', 'reply').in('target', replies.map((r) => r.id))) : []
+        const person = (uid) => ({ display: who[uid]?.display || 'Someone', admin: who[uid]?.is_admin ? 1 : 0 })
+        return json(res, 200, { me: u.id, admin: u.is_admin ? 1 : 0,
+          topic: { id: t.id, user_id: t.user_id, ...person(t.user_id), category: t.category, title: t.title, body: t.body, pinned: t.pinned ? 1 : 0, hidden: t.hidden ? 1 : 0, created: unix(t.created_at),
+            encourage: tEnc.length, encouraged: tEnc.some((e) => e.user_id === u.id) ? 1 : 0 },
+          replies: replies.map((r) => ({ id: r.id, user_id: r.user_id, ...person(r.user_id), body: r.body, hidden: r.hidden ? 1 : 0, created: unix(r.created_at),
+            encourage: rEnc.filter((e) => e.target === r.id).length, encouraged: rEnc.some((e) => e.target === r.id && e.user_id === u.id) ? 1 : 0 })) })
+      }
+      case 'forum_post': {
+        const u = await auth(); approved(u); await throttle('topic:' + u.id, 8, 86400)
+        const category = CATS.includes(b.category) ? b.category : 'encourage'
+        const title = clean(b.title, 120), body = clean(b.body, 3000)
+        if (title.length < 4) throw new Fail('Give your post a short title.')
+        const t = await run(db.from('fit_topics').insert({ user_id: u.id, category, title, body }).select('id').single())
+        return json(res, 200, { ok: true, id: t.id })
+      }
+      case 'forum_reply': {
+        const u = await auth(); approved(u); await throttle('reply:' + u.id, 60, 3600)
+        const id = parseInt(b.topic_id, 10), body = clean(b.body, 2000)
+        if (!body) throw new Fail('Write something first.')
+        const t = await run(db.from('fit_topics').select('id, user_id, title, replies, hidden').eq('id', id).maybeSingle())
+        if (!t || t.hidden) throw new Fail('That post is not available.', 404)
+        await run(db.from('fit_replies').insert({ topic_id: id, user_id: u.id, body }))
+        await run(db.from('fit_topics').update({ replies: t.replies + 1, last_at: new Date().toISOString() }).eq('id', id))
+        if (t.user_id !== u.id) await pushTo([t.user_id], { title: `${u.display} replied to your post`, body: `"${t.title.slice(0, 60)}": ${body.slice(0, 100)}`, url: '/fit/#/forum/' + id, tag: 'topic' + id })
+        return json(res, 200, { ok: true })
+      }
+      case 'forum_encourage': {
+        const u = await auth(); approved(u)
+        const kind = b.kind === 'reply' ? 'reply' : 'topic', target = parseInt(b.id, 10)
+        const had = await run(db.from('fit_encourage').select('target').eq('user_id', u.id).eq('kind', kind).eq('target', target).maybeSingle())
+        if (had) await run(db.from('fit_encourage').delete().eq('user_id', u.id).eq('kind', kind).eq('target', target))
+        else await run(db.from('fit_encourage').insert({ user_id: u.id, kind, target }))
+        return json(res, 200, { ok: true, on: !had })
+      }
+      case 'forum_delete': {
+        const u = await auth(); const kind = b.kind === 'reply' ? 'reply' : 'topic', id = parseInt(b.id, 10)
+        const table = kind === 'reply' ? 'fit_replies' : 'fit_topics'
+        const row = await run(db.from(table).select('id, user_id' + (kind === 'reply' ? ', topic_id' : '')).eq('id', id).maybeSingle())
+        if (!row) throw new Fail('Already gone.', 404)
+        if (row.user_id !== u.id && !u.is_admin) throw new Fail('Only the author or an admin can remove that.', 403)
+        await run(db.from(table).delete().eq('id', id))
+        await db.from('fit_encourage').delete().eq('kind', kind).eq('target', id)
+        if (kind === 'reply') { const t = await run(db.from('fit_topics').select('replies').eq('id', row.topic_id).maybeSingle()); if (t) await db.from('fit_topics').update({ replies: Math.max(0, t.replies - 1) }).eq('id', row.topic_id) }
+        return json(res, 200, { ok: true })
+      }
+      case 'forum_report': {
+        const u = await auth(); approved(u); await throttle('freport', 20, 3600)
+        const kind = b.kind === 'reply' ? 'reply' : 'topic'
+        await run(db.from('fit_forum_reports').insert({ reporter_id: u.id, kind, target: parseInt(b.id, 10), reason: clean(b.reason, 300) }))
+        await pushTo(await adminIds(), { title: 'A forum post was reported', body: clean(b.reason, 100) || 'Take a look when you can.', url: '/fit/#/admin', tag: 'report' }, 'admin')
+        return json(res, 200, { ok: true })
+      }
+
+      // ---------- Admin ----------
+      case 'admin_overview': {
+        const u = await auth(); admin(u)
+        const pending = await run(db.from('fit_users').select('id, username, display, signup_note, created_at').eq('status', 'pending').order('created_at'))
+        const reports = await run(db.from('fit_forum_reports').select('*').eq('resolved', false).order('id', { ascending: false }).limit(50))
+        const tIds = reports.filter((r) => r.kind === 'topic').map((r) => r.target), rIds = reports.filter((r) => r.kind === 'reply').map((r) => r.target)
+        const ts = tIds.length ? await run(db.from('fit_topics').select('id, user_id, title, body, hidden').in('id', tIds)) : []
+        const rs = rIds.length ? await run(db.from('fit_replies').select('id, user_id, topic_id, body, hidden').in('id', rIds)) : []
+        const who = await names([...reports.map((r) => r.reporter_id), ...ts.map((t) => t.user_id), ...rs.map((r) => r.user_id)])
+        const members = await run(db.from('fit_users').select('id, username, display, status, suspended, is_admin, created_at, last_seen').eq('status', 'approved').order('display').limit(500))
+        return json(res, 200, {
+          pending: pending.map((p) => ({ id: p.id, username: p.username, display: p.display, note: p.signup_note || '', created: unix(p.created_at) })),
+          reports: reports.map((r) => { const c = r.kind === 'topic' ? ts.find((t) => t.id === r.target) : rs.find((x) => x.id === r.target)
+            return { id: r.id, kind: r.kind, target: r.target, reason: r.reason || '', created: unix(r.created_at), reporter: who[r.reporter_id]?.display || 'Someone',
+              content: c ? { text: r.kind === 'topic' ? c.title + '\n' + c.body : c.body, author: who[c.user_id]?.display || 'Someone', author_id: c.user_id, hidden: c.hidden ? 1 : 0, topic_id: r.kind === 'topic' ? c.id : c.topic_id } : null } }),
+          members: members.map((m) => ({ id: m.id, username: m.username, display: m.display, suspended: m.suspended ? 1 : 0, admin: m.is_admin ? 1 : 0, last_seen: unix(m.last_seen) })) })
+      }
+      case 'admin_approve': {
+        const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
+        await run(db.from('fit_users').update({ status: 'approved' }).eq('id', id).eq('status', 'pending'))
+        await pushTo([id], { title: "You're in", body: 'Your Renewed Strength account was approved. Partners, the forum, and groups are open to you now.', url: '/fit/#/partners', tag: 'approved' })
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_deny': {
+        const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
+        await run(db.from('fit_users').delete().eq('id', id).eq('status', 'pending'))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_suspend': {
+        const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
+        if (id === u.id) throw new Fail('You cannot pause your own account.')
+        await run(db.from('fit_users').update({ suspended: !!b.suspended }).eq('id', id))
+        if (b.suspended) await db.from('fit_tokens').delete().eq('user_id', id)
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_hide': {
+        const u = await auth(); admin(u)
+        await run(db.from(b.kind === 'reply' ? 'fit_replies' : 'fit_topics').update({ hidden: !!b.hidden }).eq('id', parseInt(b.id, 10)))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_pin': {
+        const u = await auth(); admin(u)
+        await run(db.from('fit_topics').update({ pinned: !!b.pinned }).eq('id', parseInt(b.id, 10)))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_resolve': {
+        const u = await auth(); admin(u)
+        await run(db.from('fit_forum_reports').update({ resolved: true }).eq('id', parseInt(b.id, 10)))
+        return json(res, 200, { ok: true })
+      }
+
+      // ---------- Reminders ----------
+      case 'push_key': return json(res, 200, { key: await vapid() })
+      case 'push_sub': {
+        const u = await auth(); const s = b.sub || {}
+        const endpoint = String(s.endpoint || ''), p256dh = String(s.keys?.p256dh || ''), key = String(s.keys?.auth || '')
+        if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !key) throw new Fail('That device could not be set up for reminders.')
+        await db.from('fit_push').delete().eq('endpoint', endpoint)
+        await run(db.from('fit_push').insert({ user_id: u.id, endpoint, p256dh: p256dh.slice(0, 200), auth: key.slice(0, 100) }))
+        if (b.tz) await db.from('fit_users').update({ tz: clean(b.tz, 60) }).eq('id', u.id)
+        if (b.test) await pushTo([u.id], { title: 'Reminders are on', body: "This is what a reminder looks like. We'll keep them encouraging, never naggy.", tag: 'test' }, 'admin')
+        return json(res, 200, { ok: true })
+      }
+      case 'push_unsub': {
+        const u = await auth()
+        if (b.endpoint) await db.from('fit_push').delete().eq('endpoint', String(b.endpoint)).eq('user_id', u.id)
+        return json(res, 200, { ok: true })
+      }
+      case 'push_prefs': {
+        const u = await auth(); const p = b.prefs || {}
+        const prefs = { remind: !!p.remind, hour: Math.max(5, Math.min(21, parseInt(p.hour, 10) || 8)), evening: !!p.evening, missed: !!p.missed, weekly: !!p.weekly, social: !!p.social }
+        await run(db.from('fit_users').update({ push_prefs: prefs, ...(b.tz ? { tz: clean(b.tz, 60) } : {}) }).eq('id', u.id))
+        return json(res, 200, { ok: true, prefs })
+      }
+      case 'tick': {
+        // Called about once an hour by a scheduled job. Safe to call more often: each reminder goes out at most once a day.
+        const last = await run(db.from('fit_config').select('value').eq('key', 'last_tick').maybeSingle())
+        if (last && Date.now() - Number(last.value) < 40 * 60 * 1000) return json(res, 200, { ok: true, skipped: 'too soon' })
+        await db.from('fit_config').upsert({ key: 'last_tick', value: String(Date.now()) }, { onConflict: 'key' })
+        const subs = await run(db.from('fit_push').select('user_id'))
+        const ids = [...new Set(subs.map((s) => s.user_id))]
+        if (!ids.length) return json(res, 200, { ok: true, users: 0 })
+        const users = await run(db.from('fit_users').select('id, display, tz, stats, push_prefs').in('id', ids))
+        let sent = 0
+        for (const u of users) {
+          const s = u.stats, pr = prefsOf(u), ln = localNow(u.tz)
+          if (!s || !s.last && !s.week) continue
+          const name = (s.name || '').split(' ')[0]
+          const planned = (s.days || []).includes(ln.dow)
+          const thisWeek = s.week === mondayOf(ln.iso, ln.dow)
+          const done = thisWeek ? s.done || 0 : 0
+          const loggedToday = s.last === ln.iso
+          const gap = s.last ? daysBetween(s.last, ln.iso) : 0
+          const seed = Number(ln.iso.replace(/-/g, '')) + u.id
+          const jobs = []
+          if (pr.remind && ln.hour === pr.hour && planned && !loggedToday && done < (s.goal || 3)) jobs.push(['remind', pickOne(MSG.remind, seed)(name, s)])
+          else if (pr.evening && ln.hour === 19 && planned && !loggedToday && done < (s.goal || 3)) jobs.push(['evening', pickOne(MSG.evening, seed)(name, s)])
+          if (pr.missed && ln.hour === 12 && gap >= 3 && gap % 3 === 0 && gap <= 30) jobs.push(['missed', pickOne(MSG.missed, seed)(name, s, gap)])
+          if (pr.weekly && ln.dow === 0 && ln.hour === 18) jobs.push(['weekly', [done >= (s.goal || 3) ? 'You hit your goal this week' : 'Your week in review',
+            done >= (s.goal || 3) ? `${done} workouts this week. That's faithfulness in small things. Rest up for Monday.` : `${done} of ${s.goal || 3} workouts this week. Every one counts. Set yourself up for a strong Monday.`]])
+          for (const [kind, [title, body]] of jobs) {
+            const { error } = await db.from('fit_push_log').insert({ user_id: u.id, kind, day: ln.iso })
+            if (error) continue
+            sent += await pushTo([u.id], { title, body, url: kind === 'weekly' ? '/fit/#/log' : '/fit/#/today', tag: kind }, kind === 'remind' || kind === 'evening' ? (kind === 'remind' ? 'remind' : 'evening') : kind)
+          }
+        }
+        if (Math.random() < 0.05) await db.from('fit_push_log').delete().lt('day', addDays(localNow().iso, -14))
+        return json(res, 200, { ok: true, users: users.length, sent })
       }
       default: throw new Fail('Unknown action.', 404)
     }

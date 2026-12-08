@@ -48,6 +48,17 @@
     walk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="4.5" r="2"/><path d="M10 21l2.5-6 2.5 2.5V21M8 11l3-3.5 3.5 1L16.5 12l2.5 1M12.5 15l-1-5"/></svg>',
     up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6 4 4 7-7M15 8h6v6"/></svg>',
     shuffle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
+    coach: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9z"/><path d="M15 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="M9 12l2 2 4-4M9 17h6"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+    dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17l-5.7 3.1 1.2-6.3L2.9 9.4l6.3-.8z"/></svg>',
+    flame: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3.5 5.5 6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.4 1.2-4 2.6-5.3.2 1.8 1 3 2.2 3.4C11 8.5 11.5 5 12 2z"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l6 6 4-4 6 6M20 10v5h-5"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-8-4.7-8-10.6A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 8 2.6c0 5.9-8 10.6-8 10.6z"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg>'
   };
 
@@ -184,6 +195,149 @@
     document.body.appendChild(box); setTimeout(() => box.remove(), 4500);
   }
 
+  // ---------- Coach ----------
+  // A trainer's voice on the Today screen. It reads where someone is and says the one thing that helps most right now.
+  const TIPS = [
+    "Drink a glass of water before you start. Most of us walk around a little dry, and it makes workouts feel harder than they are.",
+    "Write down the weight you used. Next time, you'll know exactly where to start instead of guessing.",
+    "Sleep is when your muscles rebuild. Seven or more hours does more for your progress than any extra set.",
+    "Protein at every meal helps you keep muscle while the scale comes down. Eggs, chicken, Greek yogurt, beans, and fish all count.",
+    "Slow down the lowering part of each rep. Three seconds down builds strength and protects your joints.",
+    "Park farther away, take the stairs when you can, pace while you're on the phone. Small movement all day adds up fast.",
+    "If a move hurts in a joint, don't push through it. Tap Hurts? Swap it and pick something gentler.",
+    "Consistency beats intensity. Three steady workouts a week for a year will change your life.",
+    "Soreness a day or two after a new workout is normal. A short walk the next day actually helps it fade faster.",
+    "Lay out your workout clothes the night before. Removing one decision makes it a lot easier to start.",
+    "The scale bounces around with water and salt. Watch the trend over weeks, not the number on any one morning.",
+    "Breathe out on the hard part of every rep. Holding your breath spikes your blood pressure.",
+    "Tell someone your plan for the week. People who say it out loud are far more likely to follow through.",
+    "On a low energy day, do the warm up and one exercise. Most days you'll keep going once you start.",
+    "Good form first, then more weight. Clean reps build strength, and sloppy reps build injuries.",
+    "Celebrate non scale wins: climbing stairs easier, clothes fitting looser, getting off the floor without help.",
+    "Eat slowly. It takes about 20 minutes for your stomach to tell your brain it's full.",
+    "A 10 minute walk after meals helps your body handle blood sugar. It's one of the easiest wins there is.",
+    "Your body is a temple, not a project. Take care of it out of gratitude, not guilt.",
+    "Missed a day? Don't try to make it up by doubling the next one. Just pick up where the plan says."
+  ];
+  const daysAgo = iso => Math.round((new Date(todayISO() + "T12:00:00") - new Date(iso + "T12:00:00")) / 864e5);
+  function coachSays() {
+    const p = P(), st = weekStats(), wk = week(), n = strengthCount();
+    const dates = [...S.sessions, ...S.activities].map(x => x.date).sort();
+    const last = dates[dates.length - 1], gap = last ? daysAgo(last) : null, doneToday = last === todayISO();
+    const y = new Date(); y.setDate(y.getDate() - 1); const yIso = isoOf(y);
+    const missedY = (p.dayList || []).includes(y.getDay()) && !dates.includes(yIso) && S.plan.startDate <= yIso;
+    const name = p.name ? ", " + p.name : "";
+    if (!n && !S.activities.length) return { t: "Let's get your first one in", m: "The first workout is the hardest one to start. Every move has a video and simple cues. You don't have to be good at it yet. You just have to show up." };
+    if (gap >= 7) return { t: "Welcome back" + name, m: `It's been ${gap} days, and that's okay. No lectures here. The best workout is the one you do today, so start small and you're back.`, short: true, why: true };
+    if (gap >= 3 && !doneToday) return { t: "Time to get moving again", m: `${gap} days since your last workout. Momentum fades fast and comes back fast too. Ten minutes today restarts it.`, short: true, why: true };
+    if (missedY && !doneToday) return { t: "Yesterday slipped by", m: "One missed day is a blip, not a pattern. Don't try to make it up. Just do today's and keep the rhythm going.", short: true, why: true };
+    if (st.workouts >= st.tW && st.tW) return { t: "Weekly goal: done", m: doneToday ? "You hit your goal this week. Anything else is a bonus. Rest is part of the plan, so enjoy it." : "You've done everything the plan asked this week. An easy walk is a nice bonus, but you've earned some rest." };
+    if (st.tW - st.workouts === 1 && !doneToday) return { t: "One more and the week is yours", m: `You're ${st.workouts} for ${st.tW} this week. One more workout and you've kept every promise you made yourself.` };
+    if ((wk === 5 || wk === 9) && Planner.phaseFor(wk) !== Planner.phaseFor(wk - 1)) return { t: "New phase unlocked", m: `Week ${wk} starts ${PHASES[Planner.phaseFor(wk) - 1][0].toLowerCase()}. Some exercises step up a level. Watch the new demos and go a little lighter on the first try.` };
+    if (doneToday) return { t: "That's how it's done" + name, m: TIPS[(Faith.dayIndex() + 7) % TIPS.length] };
+    return { t: "Coach's tip", m: TIPS[Faith.dayIndex() % TIPS.length] };
+  }
+  function coachCard() {
+    const c = coachSays(), p = P();
+    return `<div class="card coach"><div class="coach-ic">${I.coach}</div><div class="grow"><div class="vlabel">Your coach</div><h3>${esc(c.t)}</h3><p class="small">${esc(c.m)}</p>
+      ${c.why && p.why ? `<p class="small whyline"><b>Remember your why:</b> ${esc(p.why)}</p>` : ""}
+      ${c.short ? `<button class="btn small primary" data-short>${I.bolt} Do the 10 minute version</button>` : ""}</div></div>`;
+  }
+
+  function whyCard() {
+    const p = P();
+    if (p.why || S.settings.whyLater || strengthCount() < 1) return "";
+    return `<div class="card"><h3>What's your why?</h3><p class="small muted">Trainers ask this first because it's what carries you on the hard days. Playing with your grandkids, being around for your family, honoring God with your body. Write it in your own words.</p>
+      <textarea id="whyIn" maxlength="200" placeholder="I want to..."></textarea><div class="row" style="margin-top:10px"><button class="btn primary grow" id="whySave">Save my why</button><button class="btn ghost" id="whyLater">Later</button></div></div>`;
+  }
+
+  // Monday check in: look back at last week, then commit to this week's days.
+  function lastWeek() {
+    const s = new Date(weekStart()); s.setDate(s.getDate() - 7); const a = isoOf(s), b = isoOf(weekStart());
+    const ss = S.sessions.filter(x => x.date >= a && x.date < b && x.type === "strength"), acts = S.activities.filter(x => x.date >= a && x.date < b);
+    return { done: ss.length, moves: acts.length, mins: ss.reduce((m, x) => m + (x.minutes || 0), 0) + acts.reduce((m, x) => m + (x.minutes || 0), 0) };
+  }
+  function checkinCard() {
+    const thisWeek = isoOf(weekStart());
+    if (S.settings.checkinWeek === thisWeek || !S.plan || S.plan.startDate >= thisWeek || (!S.sessions.length && !S.activities.length)) return "";
+    const lw = lastWeek(), goal = S.plan.strengthDays, p = P();
+    const line = lw.done >= goal ? `You did ${lw.done} of ${goal} workouts last week. That's a full week. Well done.` : lw.done ? `You did ${lw.done} of ${goal} workouts last week. Progress, not perfection.` : "Last week didn't go to plan. That happens to everyone. This is a new one.";
+    const approvedUser = S.community.token && S.community.user && (S.community.user.status === "approved" || S.community.user.admin);
+    return `<div class="card checkin"><div class="vlabel">Weekly check in</div><h3>New week, fresh start</h3><p class="small">${line}${lw.mins ? ` ${lw.mins} active minutes in all.` : ""}</p>
+      <p class="lbl">This week I commit to working out on</p>
+      <div class="daypick">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="${(p.dayList || []).includes(d) ? "on" : ""}" data-cd="${d}">${DAYS[d]}</button>`).join("")}</div>
+      ${approvedUser ? `<label class="check"><input type="checkbox" id="ciShare" checked><span>Let my accountability partners know</span></label>` : ""}
+      <button class="btn primary block" id="ciGo" style="margin-top:8px">I'm in</button></div>`;
+  }
+  function bindCoach() {
+    $$("[data-short]").forEach(b => b.onclick = () => { startSession(S.active && S.active.date === todayISO() ? S.active.label : nextLabel(), 10); go("#/workout"); });
+    if ($("#whySave")) $("#whySave").onclick = () => { const v = $("#whyIn").value.trim(); if (!v) return toast("Write a few words first."); P().why = v; save(); toast("Saved. We'll remind you of it on the hard days."); render(); };
+    if ($("#whyLater")) $("#whyLater").onclick = () => { S.settings.whyLater = true; save(); render(); };
+    $$("[data-cd]").forEach(b => b.onclick = () => b.classList.toggle("on"));
+    if ($("#ciGo")) $("#ciGo").onclick = () => {
+      const days = $$("[data-cd].on").map(b => Number(b.dataset.cd));
+      if (days.length < 2) return toast("Pick at least 2 days. Even 2 short sessions make a real difference.");
+      const p = P(); p.dayList = days; p.days = days.length;
+      S.plan = Object.assign(Planner.build(p, S.plan.startDate), { startDate: S.plan.startDate });
+      S.settings.checkinWeek = isoOf(weekStart()); save();
+      const names = [1, 2, 3, 4, 5, 6, 0].filter(d => days.includes(d)).map(d => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d]);
+      const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+      if ($("#ciShare") && $("#ciShare").checked) api("share_milestone", { kind: "note", body: `This week I'm committing to ${list}. Hold me to it.` }).then(r => r.partners && toast("Your partners know. Now go get it.")).catch(() => {});
+      toast("Committed. " + list + "."); render();
+    };
+  }
+
+  // ---------- Badges ----------
+  const BADGES = [
+    ...[1, 5, 10, 25, 50, 100, 200, 365].map(n => ({ id: "w" + n, kind: "w", n, t: n === 1 ? "First workout" : `${n} workouts`, d: n === 1 ? "You started. That's the hardest part." : `${n} strength workouts logged.` })),
+    ...[1, 4, 12, 26, 52].map(n => ({ id: "p" + n, kind: "p", n, t: n === 1 ? "First full week" : `${n} full weeks`, d: n === 1 ? "Every planned workout in one week." : `${n} weeks where you hit your goal.` })),
+    ...[2, 4, 8, 12, 26, 52].map(n => ({ id: "s" + n, kind: "s", n, t: `${n} week streak`, d: `Active ${n} weeks in a row.` })),
+    ...[10, 25, 50, 75, 100, 150, 200, 250, 300].map(n => ({ id: "l" + n, kind: "l", n, t: `${n} pounds down`, d: `${n} pounds lost since you started tracking.` }))
+  ];
+  const BADGE_LOOK = { w: ["#9be15d", "dumbbell"], p: ["#ffc542", "star"], s: ["#ff8a3d", "flame"], l: ["#3ec7e0", "down"] };
+  function fullWeeks() {
+    const goal = S.plan ? S.plan.strengthDays : 3, m = {};
+    S.sessions.filter(s => s.type === "strength").forEach(s => { const k = isoOf(weekStart(new Date(s.date + "T12:00:00"))); m[k] = (m[k] || 0) + 1; });
+    return Object.values(m).filter(c => c >= goal).length;
+  }
+  function badgeProgress() { return { w: strengthCount(), p: fullWeeks(), s: streakWeeks(), l: lostLb() || 0 }; }
+  function newBadges() {
+    const have = new Set(S.badges || []), pr = badgeProgress();
+    return BADGES.filter(b => pr[b.kind] >= b.n && !have.has(b.id));
+  }
+  const medal = (b, locked) => `<div class="medal${locked ? " locked" : ""}" style="--mc:${BADGE_LOOK[b.kind][0]}">${I[BADGE_LOOK[b.kind][1]]}</div>`;
+  function celebrateBadges() {
+    const fresh = newBadges(); if (!fresh.length) return;
+    S.badges = [...new Set([...(S.badges || []), ...fresh.map(b => b.id)])]; save();
+    const top = fresh[fresh.length - 1], approvedUser = S.community.token && S.community.user && (S.community.user.status === "approved" || S.community.user.admin);
+    confetti();
+    modal(`<div class="badgehero">${medal(top)}</div><h2 style="text-align:center">${esc(top.t)}</h2><p class="muted" style="text-align:center">${esc(top.d)}</p>
+      ${fresh.length > 1 ? `<p class="small" style="text-align:center">Plus ${fresh.length - 1} more: ${fresh.slice(0, -1).map(b => esc(b.t)).join(", ")}.</p>` : ""}
+      ${verseCard(Faith.random("finish"), "Well done")}
+      ${approvedUser ? `<button class="btn block" id="bshare">Share it with my partners and groups</button>` : ""}
+      <button class="btn primary block" data-close style="margin-top:8px">Keep going</button>`, (bg, close) => {
+      if ($("#bshare", bg)) $("#bshare", bg).onclick = async () => { try { await api("share_milestone", { body: `Just earned a badge: ${top.t}.`, groups: true }); toast("Shared. Let them celebrate with you."); close(); } catch (e) { toast(e.message); } };
+    });
+  }
+  function badgeShelf() {
+    const pr = badgeProgress(), have = new Set(S.badges || []);
+    const kinds = [["w", "Workouts"], ["p", "Full weeks"], ["s", "Streaks"], ["l", "Weight"]];
+    return kinds.map(([k, label]) => {
+      const list = BADGES.filter(b => b.kind === k); const next = list.find(b => !have.has(b.id) && pr[k] < b.n);
+      if (k === "l" && !P().startLb) return "";
+      return `<div class="shelf"><div class="row between"><b class="small">${label}</b>${next ? `<span class="tiny muted">Next: ${esc(next.t)}, ${Math.max(0, Math.ceil(next.n - pr[k]))} to go</span>` : `<span class="tiny" style="color:var(--green)">All earned</span>`}</div>
+        <div class="medals">${list.map(b => `<div class="mwrap" title="${esc(b.t)}">${medal(b, !have.has(b.id))}<span>${esc(b.t.replace(" workouts", "").replace(" pounds down", " lb").replace(" week streak", " wk").replace(" full weeks", " wk"))}</span></div>`).join("")}</div></div>`;
+    }).join("");
+  }
+
+  // ---------- What partners see ----------
+  function statsForServer() {
+    if (!S.profile || !S.plan) return null;
+    const st = weekStats(), dates = [...S.sessions, ...S.activities].map(x => x.date).sort();
+    return { week: isoOf(weekStart()), done: st.workouts, goal: st.tW, moves: S.activities.filter(a => inThisWeek(a.date)).length, last: dates[dates.length - 1] || null,
+      streak: streakWeeks(), lost: lostLb() || 0, days: P().dayList || [], next: nextLabel(), mins: S.plan.minutes, name: P().name || "" };
+  }
+
   function thumbStack(ids) { return `<div class="tstack">${ids.slice(0, 3).map(id => `<img loading="lazy" src="${thumb(EX[id].videos[0].id)}" alt="">`).join("")}</div>`; }
 
   function weekStats() {
@@ -222,16 +376,17 @@
     const [name, arg] = h.split("/");
     if (!S.accepted && !["welcome", "legal", "disclaimer", "account"].includes(name)) return go("#/welcome");
     if (S.accepted && !S.profile && !["setup", "legal", "account"].includes(name)) return go("#/setup");
+    if (S.accepted && S.profile && ["welcome", "disclaimer"].includes(name)) return go("#/today");
     const fn = routes[name] || routes.today;
     const showTabs = !["welcome", "disclaimer", "setup", "workout"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
-    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings")));
+    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (["forum", "community", "admin"].includes(name) && a.dataset.r === "partners")));
     window.scrollTo(0, 0);
     fn(arg);
   }
   window.addEventListener("hashchange", render);
 
-  tabs.innerHTML = `<div class="navbrand"><img src="icons/icon-192.png" alt="">${APP}</div>` + [["today", "Today", I.today], ["plan", "Plan", I.plan], ["log", "Progress", I.log], ["library", "Library", I.lib], ["community", "Community", I.group], ["settings", "Settings", I.gear, "deskonly"]]
+  tabs.innerHTML = `<div class="navbrand"><img src="icons/icon-192.png" alt="">${APP}</div>` + [["today", "Today", I.today], ["plan", "Plan", I.plan], ["log", "Progress", I.log], ["library", "Library", I.lib], ["partners", "Community", I.group], ["settings", "Settings", I.gear, "deskonly"]]
     .map(([r, l, i, c]) => `<a href="#/${r}" data-r="${r}" class="${c || ""}">${i}<span>${l}</span></a>`).join("");
 
   const header = (title, sub, opts = {}) => `<div class="top">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Back">${I.back}</a>` : ""}<div class="grow"><div class="date">${esc(sub || new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</div><h1 style="margin:0">${esc(title)}</h1></div>${opts.noGear ? "" : `<a class="iconbtn" href="#/settings" aria-label="Settings">${I.gear}</a>`}</div>`;
@@ -410,7 +565,7 @@
         <div class="small muted">${ids.length} exercises${w.cardio ? " plus a cardio finisher" : ""}, about ${S.plan.minutes} min</div></div></div>
         <ul class="mini">${w.items.map(i => `<li style="--pc:${pat(EX[i.id])[1]}"><span class="grow">${esc(EX[i.id].name)}</span><span class="muted">${i.sets} x ${esc(repsTxt(i))}</span></li>`).join("")}</ul>
         <a class="btn primary block" href="#/workout">${going ? "Pick up where you left off" : "Start workout"}</a>
-        <button class="btn ghost block quick" style="margin-top:8px">Already did it? Log it as done</button></div>`;
+        <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? "" : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div></div>`;
     app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""))}
       ${screeningFlags(p).length ? `<div class="banner warn"><b>Doctor first.</b> Your health check flagged something worth asking about. Please get clearance before you push hard. <a href="#/legal">Safety info</a></div>` : ""}
       <div class="cols">
@@ -426,7 +581,11 @@
       ${!doneToday && !going && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
           <div class="row"><button class="btn grow" id="logmove">Log a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div></div>` : ""}
       </div></div>
+      ${checkinCard()}
+      ${coachCard()}
+      <div id="ptoday"></div>
       ${readyBanner()}
+      ${whyCard()}
       <div class="cols">
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${st.workouts} of ${st.tW} workouts</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a day to log a workout you already did.</p></div>
       ${verseCard(v)}</div>
@@ -436,7 +595,8 @@
     if ($("#logmove")) $("#logmove").onclick = () => logActivity();
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
-    bindTracker(); bindReady();
+    bindTracker(); bindReady(); bindCoach(); partnersToday();
+    setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
   let deferredInstall = null;
@@ -449,9 +609,9 @@
   }
 
   // ---------- Workout session ----------
-  function startSession(label) {
-    const w = Planner.workout(P(), S.plan, label, week());
-    S.active = { id: uid(), date: todayISO(), label, week: week(), startedAt: Date.now(), warm: [], w,
+  function startSession(label, minutes) {
+    const w = Planner.workout(P(), minutes ? Object.assign({}, S.plan, { minutes }) : S.plan, label, week());
+    S.active = { id: uid(), date: todayISO(), label, week: week(), startedAt: Date.now(), warm: [], w, short: minutes || 0,
       items: w.items.concat(w.pullup ? [w.pullup] : []).map(it => ({ id: it.id, sets: Array.from({ length: it.sets }, () => ({ reps: "", lb: "", done: false })) })) };
     save();
   }
@@ -496,7 +656,7 @@
     const all = w.items.concat(w.pullup ? [w.pullup] : []);
     const v = Faith.pick("workout", Faith.dayIndex() + 3);
     const seated = (p.limits || []).includes("seated");
-    app.innerHTML = `${header("Workout " + A.label, "Week " + A.week + ", phase " + Planner.phaseFor(A.week), { back: "#/today", noGear: true })}
+    app.innerHTML = `${header("Workout " + A.label, (A.short ? A.short + " minute version, " : "") + "Week " + A.week + ", phase " + Planner.phaseFor(A.week), { back: "#/today", noGear: true })}
       <div class="wprog" id="wprog"></div>
       ${S.settings.faith ? `<div class="card"><h3>Before you start</h3><p class="small" style="font-style:italic;margin:0">${esc(PRAYERS.before)}</p></div>` : ""}
       <div class="banner stop small"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</div>
@@ -707,6 +867,8 @@
       ${rec.effort >= 9 ? `<div class="banner warn small">That felt very hard. Next time, try lighter weights or fewer reps. Building up slowly keeps you safe and consistent.</div>` : ""}
       ${verseCard(v, "A word for you")}
       ${S.settings.faith ? `<p class="small" style="font-style:italic">${esc(rec.feel === "Rough" ? PRAYERS.hard : PRAYERS.after)}</p>` : ""}
+      ${S.community.token && isApproved() ? `<p class="small muted" style="text-align:center">Your accountability partners will see this workout.</p>` : ""}
+      ${!S.settings.pushOn ? `<a class="btn block" href="#/settings" data-close style="margin-bottom:8px">${I.bell} Get workout day reminders</a>` : ""}
       <button class="btn primary block" data-close>Done</button>`);
     go("#/today");
   }
@@ -843,6 +1005,7 @@
       <div class="card"><div class="row between"><h3 style="margin:0">Weight</h3><button class="btn small" id="addw">Log weight</button></div>
         ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:var(--green)">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b></div>` : ""}${p.goalLb ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
         ${ws.length > 1 ? chart(ws) : `<p class="small muted" style="margin:10px 0 0">Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.</p>`}</div>
+      <div class="card"><h3>Badges</h3>${badgeShelf()}</div>
       <div class="card"><div class="row between"><h3 style="margin:0">History</h3><button class="btn small" id="adda">Log activity</button></div>
         <ul class="list">${hist.length ? hist.map(h => `<li><div class="row between"><div><b>${h.k === "s" ? "Workout " + esc(h.label) : esc(h.kind)}</b><div class="small muted">${fmtDate(h.date)}, ${h.minutes || 0} min${h.effort ? ", effort " + h.effort + "/10" : ""}${h.feel ? ", felt " + esc(h.feel.toLowerCase()) : ""}${h.quick ? ", logged as done" : ""}</div>${h.notes ? `<div class="small" style="margin-top:4px">${esc(h.notes)}</div>` : ""}${h.pain ? `<div class="small" style="color:var(--red)">Noted pain</div>` : ""}</div>
           <button class="btn small ghost" data-del="${h.k}:${h.id}" aria-label="Delete entry">Delete</button></div>${h.k === "s" ? `<details class="tips" style="margin-top:8px"><summary>Details</summary><div class="in small">${(h.items || []).map(it => `<div><b>${esc(EX[it.id] ? EX[it.id].name : it.id)}</b>: ${it.sets.map(s => s.reps + (s.lb ? " x " + s.lb + " lb" : "")).join(", ") || "no sets logged"}</div>`).join("")}</div></details>` : ""}</li>`).join("") : `<li class="muted small">Your workouts will show up here.</li>`}</ul></div>`;
@@ -878,15 +1041,12 @@
   async function checkApi() { if (apiOk !== null) return apiOk; try { const r = await fetch(API, { cache: "no-store" }); const j = await r.json(); apiOk = !!j.ok; } catch (e) { apiOk = false; } return apiOk; }
 
   routes.community = async gid => {
-    app.innerHTML = `${header("Community", "Iron sharpens iron")}<div class="card muted">Loading...</div>`;
-    if (!navigator.onLine) { app.innerHTML = `${header("Community", "Offline")}<div class="card">You're offline. The community needs an internet connection. Your workouts still log on your phone.</div>`; return; }
-    if (!(await checkApi())) { app.innerHTML = `${header("Community", "Not set up")}<div class="card"><h3>The community isn't turned on for this site yet</h3><p class="muted small">Whoever hosts this copy of ${APP} needs to finish setting up the server side. Everything else works without it.</p></div>`; return; }
-    if (!S.community.token) return communityIntro();
+    if (!(await communityReady("Groups", "community"))) return;
     if (gid) return groupView(Number(gid));
     try {
       const { groups } = await api("my_groups");
       if (groups.length === 1 && !sessionStorage.getItem("stayList")) return go("#/community/" + groups[0].id);
-      app.innerHTML = `${header("Community", "Signed in as " + S.community.user.display)}
+      app.innerHTML = `${header("Groups", "Signed in as " + S.community.user.display)}${commTabs("community")}
         ${verseCard(Faith.pick("community"), "Better together")}
         <div class="card"><h3>Your groups</h3><ul class="list">${groups.length ? groups.map(g => `<li><a class="row between" style="color:inherit;text-decoration:none" href="#/community/${g.id}"><div><b>${esc(g.name)}</b><div class="small muted">${g.members} member${g.members > 1 ? "s" : ""}</div></div><span class="muted">Open</span></a></li>`).join("") : `<li class="small muted">You're not in a group yet. Start one and invite a friend, your small group, or your spouse, or join one with an invite code.</li>`}</ul></div>
         <div class="row"><button class="btn primary grow" id="cg">Start a group</button><button class="btn grow" id="jg">Join with code</button></div>`;
@@ -907,6 +1067,8 @@
     app.innerHTML = `${header("Community", "Totally optional")}
       ${verseCard(VERSES.find(v => v.ref.startsWith("Ecclesiastes")), "Better together")}
       <div class="card"><h3>Accountability, your way</h3><ul class="small" style="padding-left:20px">
+        <li>Pick accountability partners. You'll see each other's week and can cheer, nudge, and message.</li>
+        <li>Join the forum to ask questions, share wins, swap ideas, and encourage each other.</li>
         <li>Make a private group with friends, family, or your church small group. Invite only.</li>
         <li>Check in when you finish a workout, so your people see you showed up.</li>
         <li>Cheer each other on, comment, and send a friendly nudge when someone's been quiet.</li>
@@ -914,7 +1076,7 @@
         <li>You control what's shared. Your weight is never shared. Pounds lost is shared only if you turn it on.</li></ul>
         <p class="small muted" style="margin:0">Want to keep it to yourself? That's fine. The app works fully without this.</p></div>
       <div class="card" id="authbox"></div>`;
-    authForm($("#authbox"), "up", () => { toast("You're in."); render(); });
+    authForm($("#authbox"), "up", m => { toast(m === "up" ? "Account created. Community access opens once you're approved." : "You're in."); render(); });
   }
 
   async function groupView(gid) {
@@ -978,6 +1140,8 @@
     app.innerHTML = `${header("Settings", APP, { back: "#/today", noGear: true })}
       <div class="card"><h3>Your plan</h3><p class="small muted">Changed equipment, schedule, or goals? Update your info and the plan rebuilds around it. Your history stays.</p><a class="btn block" href="#/setup/1">Update my info</a>
         <button class="btn ghost block" id="restart" style="margin-top:8px">Restart plan at week 1</button></div>
+      <div class="card"><h3>Your why</h3><p class="small muted">Shown to you on the hard days.</p><textarea id="whyEdit" maxlength="200" placeholder="I want to...">${esc(P().why || "")}</textarea><button class="btn block" id="whySave2" style="margin-top:10px">Save</button></div>
+      <div class="card" id="remcard"></div>
       <div class="card"><h3>Display</h3>
         <label class="check"><input type="checkbox" id="th" ${S.settings.theme === "light" ? "checked" : ""}><span>Light mode</span></label>
         <label class="check"><input type="checkbox" id="fa" ${S.settings.faith ? "checked" : ""}><span>Show daily scripture and prayers</span></label></div>
@@ -993,6 +1157,8 @@
         <div class="row"><button class="btn grow" id="exp">Back up</button><button class="btn grow" id="imp">Restore</button></div>
         <button class="btn danger block" id="wipe" style="margin-top:8px">Erase everything on this device</button></div>
       <div class="card"><a href="#/legal">Disclaimer, terms, and privacy</a><p class="tiny muted" style="margin:8px 0 0">${APP} is free. We are not medical providers. Always check with your doctor.</p></div>`;
+    $("#whySave2").onclick = () => { P().why = $("#whyEdit").value.trim(); save(); toast("Saved."); };
+    drawReminders($("#remcard"));
     $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); };
     $("#fa").onchange = e => { S.settings.faith = e.target.checked; save(); };
     $("#restart").onclick = () => { if (confirm("Start your plan over at week 1? Your history stays.")) { S.plan.startDate = todayISO(); save(); toast("Back to week 1."); } };
@@ -1011,10 +1177,221 @@
     }
   };
 
+  // ---------- Community hub: partners, forum, groups, admin ----------
+  const isApproved = () => S.community.user && (S.community.user.status === "approved" || S.community.user.admin);
+  const commTabs = on => `<div class="seg commtabs">${[["partners", "Partners"], ["forum", "Forum"], ["community", "Groups"]].concat(S.community.user && S.community.user.admin ? [["admin", "Admin"]] : [])
+    .map(([r, l]) => `<a href="#/${r}" class="${r === on ? "on" : ""}">${l}</a>`).join("")}</div>`;
+  let meAt = 0;
+  async function communityReady(title, tab) {
+    app.innerHTML = `${header(title, "Better together")}<div class="card muted">Loading...</div>`;
+    if (!navigator.onLine) { app.innerHTML = `${header(title, "Offline")}<div class="card">You're offline. The community needs an internet connection. Your workouts still log on this device.</div>`; return false; }
+    if (!(await checkApi())) { app.innerHTML = `${header(title, "Not set up")}<div class="card"><h3>The community isn't turned on yet</h3><p class="muted small">Everything else in the app works without it.</p></div>`; return false; }
+    if (!S.community.token) { communityIntro(); return false; }
+    if (Date.now() - meAt > 60000 || !isApproved()) { try { const r = await api("me"); S.community.user = r.user; meAt = Date.now(); save(false); } catch (e) { if (!S.community.token) { communityIntro(); return false; } } }
+    const u = S.community.user;
+    if (u.suspended) { app.innerHTML = `${header(title)}<div class="card"><h3>Community access is paused</h3><p class="small muted">Your workouts, plan, and sync still work. If you think this is a mistake, please reach out to the church.</p></div>`; return false; }
+    if (!isApproved()) {
+      app.innerHTML = `${header(title, "Almost there")}<div class="card glow"><div class="bigcheck" style="background:var(--gold)">${I.clock}</div><h2 style="text-align:center">Waiting for approval</h2>
+        <p class="small" style="text-align:center">Thanks for signing up, ${esc(u.display)}. Someone will look at your account soon. Partners, the forum, and groups open up as soon as you're approved.</p>
+        <p class="small muted" style="text-align:center;margin:0">In the meantime, everything else works, and your plan already syncs to your account.</p></div>
+        <button class="btn block" id="recheck">Check again</button>`;
+      $("#recheck").onclick = () => { meAt = 0; render(); };
+      return false;
+    }
+    return true;
+  }
+
+  // Partners
+  let partnersCache = null, partnersAt = 0;
+  async function loadPartners(force) {
+    if (!force && partnersCache && Date.now() - partnersAt < 120000) return partnersCache;
+    partnersCache = await api("partners"); partnersAt = Date.now(); return partnersCache;
+  }
+  const miniRing = (done, goal, c = "var(--green)") => { const L = 2 * Math.PI * 16, f = Math.min(1, done / Math.max(1, goal));
+    return `<svg class="miniring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="${c}" stroke-opacity=".2" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${L * f} ${L}" transform="rotate(-90 20 20)"/><text x="20" y="24" text-anchor="middle" font-size="11" font-weight="800" fill="currentColor">${done}</text></svg>`; };
+  const avatar = (name, key) => `<div class="avatar" style="background:${colorFor(key || name)}">${esc((name || "?")[0].toUpperCase())}</div>`;
+  function lastWorkoutText(st) {
+    if (!st) return "Keeps workouts private";
+    if (!st.last) return "No workouts logged yet";
+    const d = Math.round((new Date(st.today + "T12:00:00") - new Date(st.last + "T12:00:00")) / 864e5);
+    return d <= 0 ? "Worked out today" : d === 1 ? "Last workout yesterday" : `Last workout ${d} days ago`;
+  }
+  function partnerRow(pt, compact) {
+    const st = pt.stats;
+    return `<div class="partner"><div class="row">${avatar(pt.user.display, pt.user.username)}<div class="grow"><b>${esc(pt.user.display)}</b><div class="tiny muted">${esc(lastWorkoutText(st))}${st && st.streak > 1 ? `, ${st.streak} week streak` : ""}${st && st.lost ? `, ${st.lost} lb down` : ""}</div></div>
+      ${st ? `<div class="pring">${miniRing(st.done, st.goal)}<span class="tiny muted">of ${st.goal}</span></div>` : ""}</div>
+      <div class="row" style="margin-top:10px"><button class="btn small grow" data-pcheer="${pt.id}">${I.heart} Cheer</button><button class="btn small grow" data-pnudge="${pt.id}">${I.bell} Nudge</button>${compact ? "" : `<a class="btn small grow" href="#/partners/${pt.id}">${I.chat} Talk</a>`}</div></div>`;
+  }
+  function bindPartnerButtons(root = document) {
+    $$("[data-pcheer]", root).forEach(b => b.onclick = async () => { b.disabled = true; try { await api("partner_send", { id: b.dataset.pcheer, kind: "cheer" }); toast("Cheer sent."); } catch (e) { toast(e.message); } b.disabled = false; });
+    $$("[data-pnudge]", root).forEach(b => b.onclick = () => modal(`<h2>Send a nudge</h2><p class="small muted">A friendly push, not a guilt trip. Add a line if you want, or send it as is.</p>
+      <textarea id="nbody" maxlength="200" placeholder="Haven't seen you in a few days. Want to get one in today?"></textarea><button class="btn primary block" id="nsend" style="margin-top:10px">Send nudge</button>`, (bg, close) => {
+      $("#nsend", bg).onclick = async () => { try { await api("partner_send", { id: b.dataset.pnudge, kind: "nudge", body: $("#nbody", bg).value }); close(); toast("Nudge sent."); } catch (e) { toast(e.message); } };
+    }));
+  }
+  async function partnersToday() {
+    const box = $("#ptoday"); if (!box || !S.community.token || !isApproved() || !navigator.onLine) return;
+    try {
+      const d = await loadPartners(); const active = d.partners.filter(p => p.status === "active"), asks = d.partners.filter(p => p.status === "pending" && !p.mine);
+      if (!$("#ptoday")) return;
+      box.innerHTML = (asks.length ? `<a class="banner info small" style="display:block;text-decoration:none;color:inherit" href="#/partners"><b>${esc(asks[0].user.display)}</b> wants to be your accountability partner. Tap to answer.</a>` : "")
+        + (active.length ? `<div class="card"><div class="row between"><h3 style="margin:0">Your partners</h3><a class="small" href="#/partners">See all</a></div>${active.slice(0, 3).map(p => partnerRow(p, true)).join("")}</div>` : "");
+      bindPartnerButtons(box);
+    } catch (e) { /* quiet on Today */ }
+  }
+
+  routes.partners = async arg => {
+    if (!(await communityReady("Partners", "partners"))) return;
+    if (arg) return partnerThread(Number(arg));
+    let d; try { d = await loadPartners(true); } catch (e) { app.innerHTML = `${header("Partners")}${commTabs("partners")}<div class="card">${esc(e.message)}</div>`; return; }
+    const active = d.partners.filter(p => p.status === "active"), incoming = d.partners.filter(p => p.status === "pending" && !p.mine), outgoing = d.partners.filter(p => p.status === "pending" && p.mine);
+    app.innerHTML = `${header("Partners", "Iron sharpens iron")}${commTabs("partners")}
+      ${incoming.map(p => `<div class="card ready"><div class="ready-ic">${I.group}</div><div class="grow"><h3>${esc(p.user.display)} wants you as an accountability partner</h3><p class="small">You'll see each other's weekly workouts and can cheer, nudge, and message each other.</p>
+        <div class="row"><button class="btn small primary" data-acc="${p.id}">Accept</button><button class="btn small ghost" data-dec="${p.id}">Decline</button></div></div></div>`).join("")}
+      ${active.length ? `<div class="cols">${active.map(p => `<div class="card">${partnerRow(p)}</div>`).join("")}</div>` : `<div class="card"><h3>Why have a partner?</h3><p class="small muted" style="margin:0">People who check in with someone are far more likely to stick with it. Pick one or two people you trust: a spouse, a friend from church, a coworker. You'll see each other's week, cheer each other on, and send a nudge when someone goes quiet.</p></div>`}
+      <div class="card"><h3>Add a partner</h3><p class="small muted">Ask them for their username, or share yours: <b class="copyme">@${esc(d.me.username)}</b></p>
+        <div class="row"><input type="text" id="pu" maxlength="25" autocapitalize="none" placeholder="their username" aria-label="Partner username"><button class="btn primary" id="padd">Send</button></div>
+        ${outgoing.length ? `<ul class="list" style="margin-top:10px">${outgoing.map(p => `<li class="row between"><span class="small">Waiting on ${esc(p.user.display)} (@${esc(p.user.username)})</span><button class="btn small ghost" data-cancel="${p.id}">Cancel</button></li>`).join("")}</ul>` : ""}</div>
+      <div class="card"><h3>Being a good partner</h3><ul class="small" style="padding-left:20px;margin:0"><li>Cheer every workout you see. It takes two seconds and it matters.</li><li>Nudge when someone's been quiet for a few days. Keep it kind.</li><li>Share your week's plan so they can hold you to it.</li><li>Pray for each other. Some weeks that's the biggest help.</li></ul></div>`;
+    bindPartnerButtons();
+    $("#padd").onclick = async () => { const n = $("#pu").value.trim(); if (!n) return toast("Enter their username."); try { const r = await api("partner_request", { username: n }); toast("Request sent to " + r.display + "."); partnersAt = 0; render(); } catch (e) { toast(e.message); } };
+    $$("[data-acc]").forEach(b => b.onclick = async () => { try { await api("partner_respond", { id: b.dataset.acc, accept: true }); toast("You're partners now."); partnersAt = 0; render(); } catch (e) { toast(e.message); } });
+    $$("[data-dec]").forEach(b => b.onclick = async () => { try { await api("partner_respond", { id: b.dataset.dec, accept: false }); partnersAt = 0; render(); } catch (e) { toast(e.message); } });
+    $$("[data-cancel]").forEach(b => b.onclick = async () => { try { await api("partner_end", { id: b.dataset.cancel }); partnersAt = 0; render(); } catch (e) { toast(e.message); } });
+  };
+
+  async function partnerThread(id) {
+    let d, t; try { [d, t] = await Promise.all([loadPartners(true), api("partner_thread", { id })]); } catch (e) { app.innerHTML = `${header("Partner", "", { back: "#/partners" })}<div class="card">${esc(e.message)}</div>`; return; }
+    const pt = d.partners.find(p => p.id === id); if (!pt) return go("#/partners");
+    const label = { cheer: "sent a cheer", nudge: "sent a nudge", milestone: "hit a milestone", note: "" };
+    app.innerHTML = `${header(pt.user.display, "@" + pt.user.username, { back: "#/partners" })}
+      <div class="card">${partnerRow(pt, true)}</div>
+      <div class="card"><div class="thread">${t.messages.length ? t.messages.map(m => `<div class="msg ${m.from_me ? "me" : ""} ${m.kind}">${m.kind !== "note" ? `<div class="tiny mk">${m.from_me ? "You" : esc(pt.user.display)} ${label[m.kind]}</div>` : ""}${m.body ? `<div>${esc(m.body)}</div>` : ""}<div class="tiny muted">${ago(m.created)}</div></div>`).join("") : `<p class="small muted" style="margin:0">No messages yet. Say hello, share your plan for the week, or ask how you can pray for them.</p>`}</div>
+        <div class="row" style="margin-top:12px"><textarea id="pm" maxlength="500" placeholder="Write ${esc(pt.user.display.split(" ")[0])} a message" style="min-height:48px"></textarea><button class="btn primary" id="pmsend">Send</button></div></div>
+      <button class="btn ghost block" id="pend">End partnership</button>`;
+    bindPartnerButtons();
+    const th = $(".thread"); th.scrollTop = th.scrollHeight;
+    $("#pmsend").onclick = async () => { const body = $("#pm").value.trim(); if (!body) return; try { await api("partner_send", { id, kind: "note", body }); render(); } catch (e) { toast(e.message); } };
+    $("#pend").onclick = async () => { if (!confirm(`End your partnership with ${pt.user.display}? You can always add each other again.`)) return; try { await api("partner_end", { id }); partnersAt = 0; go("#/partners"); } catch (e) { toast(e.message); } };
+  }
+
+  // Forum
+  const CATS = [["encourage", "Encouragement", "#9be15d"], ["wins", "Wins", "#ffc542"], ["questions", "Questions", "#3ec7e0"], ["struggles", "Struggles", "#ff8a3d"], ["ideas", "Tips and ideas", "#a98bff"], ["food", "Food", "#ff8ad8"], ["prayer", "Prayer", "#5ee0c0"]];
+  const catChip = k => { const c = CATS.find(x => x[0] === k) || CATS[0]; return `<span class="chip" style="--pc:${c[2]}">${c[1]}</span>`; };
+  const byline = (x) => `${esc(x.display)}${x.admin ? ` <span class="pill gold">Admin</span>` : ""}`;
+  routes.forum = async arg => {
+    if (!(await communityReady("Forum", "forum"))) return;
+    if (arg) return forumTopic(Number(arg));
+    let cat = sessionStorage.getItem("fcat") || "";
+    app.innerHTML = `${header("Forum", "Ask, share, encourage")}${commTabs("forum")}
+      <div class="row" style="margin-bottom:10px"><input type="text" id="fq" placeholder="Search titles" aria-label="Search the forum"><button class="btn primary" id="fnew">${I.plus} New post</button></div>
+      <div class="row wrap" style="gap:6px;margin-bottom:12px" id="fcats"><button class="btn small ${cat ? "ghost" : "primary"}" data-c="">All</button>${CATS.map(c => `<button class="btn small ${cat === c[0] ? "primary" : "ghost"}" data-c="${c[0]}">${c[1]}</button>`).join("")}</div>
+      <div id="flist"><div class="card muted">Loading...</div></div>
+      <details class="tips"><summary>Forum guidelines</summary><div class="in small"><ul style="padding-left:20px;margin:0"><li>Be kind. Everyone here is starting somewhere.</li><li>Share what worked for you, but nobody here is a doctor. For pain, injuries, or medications, ask a professional.</li><li>No selling, no politics, no shaming bodies, including your own.</li><li>Keep private things private. Don't share other people's information.</li><li>See something wrong? Tap Report and an admin will look at it.</li></ul></div></details>`;
+    let qv = "";
+    const draw = async () => {
+      try {
+        const d = await api("forum_list", { category: cat, q: qv });
+        $("#flist").innerHTML = d.topics.length ? d.topics.map(t => `<a class="card topic${t.hidden ? " hiddenpost" : ""}" href="#/forum/${t.id}"><div class="row between">${catChip(t.category)}${t.pinned ? `<span class="pill gold">Pinned</span>` : ""}${t.hidden ? `<span class="pill red">Hidden</span>` : ""}</div>
+          <h3 style="margin:8px 0 4px">${esc(t.title)}</h3>${t.preview ? `<p class="small muted" style="margin:0 0 8px">${esc(t.preview)}${t.preview.length >= 140 ? "..." : ""}</p>` : ""}
+          <div class="row between tiny muted"><span>${byline(t)}, ${ago(t.created)}</span><span class="row" style="gap:12px"><span class="ic">${I.chat} ${t.replies}</span><span class="ic${t.encouraged ? " on" : ""}">${I.heart} ${t.encourage}</span></span></div></a>`).join("")
+          : `<div class="card"><p class="muted" style="margin:0">${qv || cat ? "Nothing here yet." : "No posts yet. Be the first. Share a win, ask a question, or encourage someone."}</p></div>`;
+      } catch (e) { $("#flist").innerHTML = `<div class="card">${esc(e.message)}</div>`; }
+    };
+    $$("#fcats [data-c]").forEach(b => b.onclick = () => { cat = b.dataset.c; sessionStorage.setItem("fcat", cat); $$("#fcats [data-c]").forEach(x => x.className = "btn small " + (x.dataset.c === cat ? "primary" : "ghost")); draw(); });
+    let qt; $("#fq").oninput = e => { clearTimeout(qt); qt = setTimeout(() => { qv = e.target.value.trim(); draw(); }, 350); };
+    $("#fnew").onclick = () => modal(`<h2>New post</h2>
+      <label class="field"><span>Category</span><select id="nc">${CATS.map(c => `<option value="${c[0]}" ${c[0] === (cat || "encourage") ? "selected" : ""}>${c[1]}</option>`).join("")}</select></label>
+      <label class="field"><span>Title</span><input type="text" id="nt" maxlength="120" placeholder="What's on your mind?"></label>
+      <label class="field"><span>Details (optional)</span><textarea id="nb" maxlength="3000" style="min-height:130px"></textarea></label>
+      <p class="tiny muted">Everyone with an approved account can read this. Members share experience, not medical advice.</p>
+      <button class="btn primary block" id="npost">Post</button>`, (bg, close) => {
+      $("#npost", bg).onclick = async () => { try { const r = await api("forum_post", { category: $("#nc", bg).value, title: $("#nt", bg).value, body: $("#nb", bg).value }); close(); go("#/forum/" + r.id); } catch (e) { toast(e.message); } };
+    });
+    draw();
+  };
+
+  async function forumTopic(id) {
+    let d; try { d = await api("forum_topic", { id }); } catch (e) { app.innerHTML = `${header("Forum", "", { back: "#/forum" })}<div class="card">${esc(e.message)}</div>`; return; }
+    const t = d.topic, mine = x => x.user_id === d.me;
+    const tools = (kind, x) => `<div class="row wrap tools"><button class="btn small ${x.encouraged ? "primary" : "ghost"}" data-enc="${kind}:${x.id}">${I.heart} ${x.encouraged ? "Encouraged" : "Encourage"}${x.encourage ? " " + x.encourage : ""}</button>
+      ${!mine(x) ? `<button class="btn small ghost" data-rep="${kind}:${x.id}">Report</button>` : ""}${mine(x) || d.admin ? `<button class="btn small ghost" data-del="${kind}:${x.id}">Delete</button>` : ""}
+      ${d.admin ? `<button class="btn small ghost" data-hide="${kind}:${x.id}:${x.hidden ? 0 : 1}">${x.hidden ? "Unhide" : "Hide"}</button>${kind === "topic" ? `<button class="btn small ghost" data-pin="${x.pinned ? 0 : 1}">${x.pinned ? "Unpin" : "Pin"}</button>` : ""}` : ""}</div>`;
+    app.innerHTML = `${header("Forum", "", { back: "#/forum" })}
+      <div class="card${t.hidden ? " hiddenpost" : ""}"><div class="row between">${catChip(t.category)}${t.hidden ? `<span class="pill red">Hidden</span>` : ""}</div><h2 style="margin:10px 0 4px">${esc(t.title)}</h2><div class="tiny muted">${byline(t)}, ${ago(t.created)}</div>
+        ${t.body ? `<p class="postbody">${esc(t.body)}</p>` : ""}${tools("topic", t)}</div>
+      <h3 style="margin:18px 4px 10px">${d.replies.length} ${d.replies.length === 1 ? "reply" : "replies"}</h3>
+      ${d.replies.map(r => `<div class="card reply${r.hidden ? " hiddenpost" : ""}"><div class="row">${avatar(r.display, r.display + r.user_id)}<div class="grow"><b class="small">${byline(r)}</b><div class="tiny muted">${ago(r.created)}${r.hidden ? ", hidden" : ""}</div></div></div><p class="postbody">${esc(r.body)}</p>${tools("reply", r)}</div>`).join("")}
+      <div class="card"><textarea id="rb" maxlength="2000" placeholder="Write a reply. Encourage, share what worked, or ask a follow up."></textarea><button class="btn primary block" id="rsend" style="margin-top:10px">Reply</button></div>`;
+    $("#rsend").onclick = async () => { const body = $("#rb").value.trim(); if (!body) return toast("Write something first."); try { await api("forum_reply", { topic_id: id, body }); forumTopic(id); } catch (e) { toast(e.message); } };
+    $$("[data-enc]").forEach(b => b.onclick = async () => { const [k, x] = b.dataset.enc.split(":"); try { await api("forum_encourage", { kind: k, id: x }); forumTopic(id); } catch (e) { toast(e.message); } });
+    $$("[data-rep]").forEach(b => b.onclick = () => { const [k, x] = b.dataset.rep.split(":"); const why = prompt("What's wrong with this post? An admin will take a look."); if (why === null) return; api("forum_report", { kind: k, id: x, reason: why }).then(() => toast("Thanks. An admin will review it.")).catch(e => toast(e.message)); });
+    $$("[data-del]").forEach(b => b.onclick = async () => { const [k, x] = b.dataset.del.split(":"); if (!confirm("Delete this for good?")) return; try { await api("forum_delete", { kind: k, id: x }); k === "topic" ? go("#/forum") : forumTopic(id); } catch (e) { toast(e.message); } });
+    $$("[data-hide]").forEach(b => b.onclick = async () => { const [k, x, h] = b.dataset.hide.split(":"); try { await api("admin_hide", { kind: k, id: x, hidden: h === "1" }); forumTopic(id); } catch (e) { toast(e.message); } });
+    $$("[data-pin]").forEach(b => b.onclick = async () => { try { await api("admin_pin", { id, pinned: b.dataset.pin === "1" }); forumTopic(id); } catch (e) { toast(e.message); } });
+  }
+
+  // Admin: approve sign ups, handle reports, pause accounts
+  routes.admin = async () => {
+    if (!(await communityReady("Admin", "admin"))) return;
+    if (!S.community.user.admin) return go("#/partners");
+    let d; try { d = await api("admin_overview"); } catch (e) { app.innerHTML = `${header("Admin")}${commTabs("admin")}<div class="card">${esc(e.message)}</div>`; return; }
+    app.innerHTML = `${header("Admin", "Keep it safe and kind")}${commTabs("admin")}
+      <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
+        <div class="row"><button class="btn small primary" data-appr="${p.id}">Approve</button><button class="btn small danger" data-deny="${p.id}" data-name="${esc(p.display)}">Deny</button></div></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody waiting right now.</p>`}</div>
+      <div class="card"><h3>Reports (${d.reports.length})</h3>${d.reports.length ? `<ul class="list">${d.reports.map(r => `<li><div class="small muted">${esc(r.reporter)} reported a ${r.kind}, ${ago(r.created)}${r.reason ? `: "${esc(r.reason)}"` : ""}</div>
+        ${r.content ? `<div class="quote small"><b>${esc(r.content.author)}:</b> ${esc(r.content.text.slice(0, 400))}</div><div class="row wrap tools"><a class="btn small ghost" href="#/forum/${r.content.topic_id}">Open</a><button class="btn small ghost" data-hide2="${r.kind}:${r.target}:${r.content.hidden ? 0 : 1}">${r.content.hidden ? "Unhide" : "Hide it"}</button><button class="btn small ghost" data-pause="${r.content.author_id}" data-name="${esc(r.content.author)}">Pause author</button><button class="btn small" data-res="${r.id}">Done</button></div>` : `<div class="row tools"><span class="small muted grow">Already deleted.</span><button class="btn small" data-res="${r.id}">Done</button></div>`}</li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">No open reports.</p>`}</div>
+      <div class="card"><h3>Members (${d.members.length})</h3><ul class="list">${d.members.map(m => `<li class="row between"><div><b class="small">${esc(m.display)}</b> <span class="tiny muted">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</span></div>${m.admin ? "" : `<button class="btn small ghost" data-pause="${m.id}" data-un="${m.suspended}" data-name="${esc(m.display)}">${m.suspended ? "Unpause" : "Pause"}</button>`}</li>`).join("")}</ul></div>`;
+    const again = () => routes.admin();
+    $$("[data-appr]").forEach(b => b.onclick = async () => { try { await api("admin_approve", { user_id: b.dataset.appr }); toast("Approved."); again(); } catch (e) { toast(e.message); } });
+    $$("[data-deny]").forEach(b => b.onclick = async () => { if (!confirm(`Deny ${b.dataset.name}? Their account will be removed.`)) return; try { await api("admin_deny", { user_id: b.dataset.deny }); toast("Removed."); again(); } catch (e) { toast(e.message); } });
+    $$("[data-hide2]").forEach(b => b.onclick = async () => { const [k, x, h] = b.dataset.hide2.split(":"); try { await api("admin_hide", { kind: k, id: x, hidden: h === "1" }); again(); } catch (e) { toast(e.message); } });
+    $$("[data-res]").forEach(b => b.onclick = async () => { try { await api("admin_resolve", { id: b.dataset.res }); again(); } catch (e) { toast(e.message); } });
+    $$("[data-pause]").forEach(b => b.onclick = async () => { const un = b.dataset.un === "1"; if (!un && !confirm(`Pause ${b.dataset.name}? They'll lose access to partners, the forum, and groups until you unpause them.`)) return; try { await api("admin_suspend", { user_id: b.dataset.pause, suspended: !un }); again(); } catch (e) { toast(e.message); } });
+  };
+
+  // ---------- Reminders ----------
+  const PUSH_DEFAULTS = { remind: true, hour: 8, evening: true, missed: true, weekly: true, social: true };
+  const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } };
+  const b64 = s => { const p = "=".repeat((4 - s.length % 4) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map(c => c.charCodeAt(0))); };
+  async function drawReminders(box) {
+    if (!box) return;
+    const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    const head = `<h3>Reminders</h3><p class="small muted">Like a trainer checking in: a heads up on workout days, a gentle nudge if you haven't logged, and word when a partner cheers you on.</p>`;
+    if (!S.community.token) { box.innerHTML = head + `<p class="small">Reminders need a free account so we know when to send them.</p><a class="btn block" href="#/account">Set up an account</a>`; return; }
+    if (!ok) { box.innerHTML = head + `<p class="small">${ios && !standalone ? "On iPhone, add this app to your home screen first, then open it from the home screen and turn reminders on here." : "This browser can't do reminders. Try Chrome, Edge, Safari, or the installed app."}</p>`; return; }
+    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+    const pr = Object.assign({}, PUSH_DEFAULTS, S.settings.push || {});
+    if (!sub || Notification.permission !== "granted") {
+      box.innerHTML = head + (Notification.permission === "denied" ? `<div class="banner warn small">Notifications are blocked for this site. Turn them on in your phone or browser settings, then come back here.</div>` : `<button class="btn primary block" id="pon">${I.bell} Turn on reminders</button>`);
+      if ($("#pon", box)) $("#pon", box).onclick = async () => {
+        try {
+          if ((await Notification.requestPermission()) !== "granted") return drawReminders(box);
+          const { key } = await api("push_key");
+          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+          await api("push_sub", { sub: s.toJSON(), tz: tz(), test: true });
+          await api("push_prefs", { prefs: pr, tz: tz() });
+          S.settings.push = pr; S.settings.pushOn = true; save(); toast("Reminders are on. A test one is on its way."); drawReminders(box);
+        } catch (e) { toast(e.message || "Couldn't turn on reminders on this device."); }
+      };
+      return;
+    }
+    const tog = (k, l) => `<label class="check"><input type="checkbox" data-pk="${k}" ${pr[k] ? "checked" : ""}><span>${l}</span></label>`;
+    box.innerHTML = head + `${tog("remind", "Workout day reminder")}
+      <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
+      ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div>`;
+    const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
+    $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
+    $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
+    $("#poff", box).onclick = async () => { try { await api("push_unsub", { endpoint: sub.endpoint }); } catch (e) {} await sub.unsubscribe(); S.settings.pushOn = false; save(); drawReminders(box); };
+  }
+
   // ---------- Account and sync ----------
   // One account does two jobs: it runs the accountability groups, and it keeps the same plan and history
   // on every device you sign in on (the website on a computer and the app on a phone).
-  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted"];
+  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges"];
   let syncReady = false, syncing = false, pushTimer = null, lastPull = 0;
   const pack = () => { const o = {}; SYNC_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = S[k]; }); return o; };
   function schedulePush() { if (!S.community.token || !syncReady) return; clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncPush(); }, 2500); }
@@ -1032,6 +1409,7 @@
     S.activities = union(o.activities, n.activities, "id", true);
     S.weights = union(o.weights, n.weights, "date", false);
     S.deleted = [...del].slice(-1000);
+    S.badges = [...new Set([...(S.badges || []), ...(remote.badges || [])])];
     ["profile", "plan", "accepted", "settings"].forEach(k => { if (n[k] != null) S[k] = n[k]; else if (S[k] == null && o[k] != null) S[k] = o[k]; });
     S.settings = Object.assign(blank().settings, S.settings || {});
     if (newer) S.changedAt = remoteAt;
@@ -1056,7 +1434,7 @@
   async function syncPush(depth = 0) {
     if (!S.community.token || !syncReady || depth > 2) return;
     try {
-      const r = await api("sync_put", { data: pack(), base: S.serverAt || 0 });
+      const r = await api("sync_put", { data: pack(), base: S.serverAt || 0, stats: statsForServer(), tz: tz() });
       if (r.conflict) { merge(r.data, r.at); S.serverAt = r.at; save(false); return syncPush(depth + 1); }
       S.serverAt = r.at; S.syncedAt = Date.now(); save(false);
     } catch (e) { /* Offline or the server hiccuped. The next save or app open tries again. */ }
@@ -1067,13 +1445,14 @@
   window.addEventListener("pagehide", () => {
     if (!pushTimer || !S.community.token) return;
     clearTimeout(pushTimer); pushTimer = null;
-    try { fetch(API + "?a=sync_put", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Token": S.community.token }, body: JSON.stringify({ data: pack(), base: S.serverAt || 0 }) }); } catch (e) {}
+    try { fetch(API + "?a=sync_put", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Token": S.community.token }, body: JSON.stringify({ data: pack(), base: S.serverAt || 0, stats: statsForServer(), tz: tz() }) }); } catch (e) {}
   });
 
   function authForm(box, mode, onDone) {
     box.innerHTML = `<div class="seg" style="margin-bottom:14px"><button data-m="up" class="${mode === "up" ? "on" : ""}">Create account</button><button data-m="in" class="${mode === "in" ? "on" : ""}">Sign in</button></div>
       ${mode === "up" ? `<label class="field"><span>Display name (what your group sees if you join one)</span><input type="text" id="cd" maxlength="40" value="${esc(P().name || "")}"></label>` : ""}
       <label class="field"><span>Username</span><input type="text" id="cu" maxlength="24" autocapitalize="none" autocomplete="username" placeholder="letters, numbers, underscores"></label>
+      ${mode === "up" ? `<label class="field"><span>A little about you (helps us approve your account)</span><input type="text" id="cnote" maxlength="300" placeholder="Your name, your church, or how you heard about us"></label>` : ""}
       <label class="field"><span>Password</span><input type="password" id="cp" autocomplete="${mode === "up" ? "new-password" : "current-password"}" placeholder="at least 8 characters"></label>
       ${mode === "up" ? `<label class="check"><input type="checkbox" id="cadult"><span>I'm 18 or older and agree to the <a href="#/legal">terms, community rules, and privacy policy</a>.</span></label><p class="tiny muted">There's no email recovery, so write your username and password down somewhere safe.</p>` : ""}
       <button class="btn primary block" id="cgo">${mode === "up" ? "Create account" : "Sign in"}</button>`;
@@ -1082,7 +1461,7 @@
       const btn = $("#cgo", box);
       try {
         const body = { username: $("#cu", box).value.trim(), password: $("#cp", box).value };
-        if (mode === "up") { body.display = $("#cd", box).value.trim(); body.adult = $("#cadult", box).checked; if (!body.adult) return toast("Please confirm you're 18 or older."); }
+        if (mode === "up") { body.display = $("#cd", box).value.trim(); body.note = $("#cnote", box).value.trim(); body.adult = $("#cadult", box).checked; if (!body.adult) return toast("Please confirm you're 18 or older."); }
         btn.disabled = true;
         const r = await api(mode === "up" ? "register" : "login", body);
         S.community = { token: r.token, user: r.user, group: null }; save(false);
@@ -1113,7 +1492,7 @@
       <div class="card" id="authbox"></div>
       <p class="tiny muted" style="text-align:center">Prefer to keep everything on this device only? That works too. You don't need an account.</p>`;
     authForm($("#authbox"), S.profile ? "up" : "in", mode => {
-      toast(mode === "up" ? "Account created. You're synced." : "Signed in. Your plan is here.");
+      toast(mode === "up" ? "Account created and synced. Community access opens once you're approved." : "Signed in. Your plan is here.");
       go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : "#/today");
     });
   };
