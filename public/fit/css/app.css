@@ -392,3 +392,33 @@ a.card.topic:hover { background: var(--card2); }
 .steps { padding-left: 22px; margin: 6px 0 0; }
 .steps li { margin-bottom: 6px; }
 .devo .small svg, .devo span svg { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* Share cards */
+.sharecard { width: 100%; border-radius: 14px; display: block; margin: 6px 0 12px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.mwrap[data-sharebadge] { cursor: pointer; }
+
+/* Member stories */
+.tstory { border-left: 4px solid var(--green); }
+.tstory .postbody p { margin: 0 0 10px; line-height: 1.6; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Measurements */
+.mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 10px; }
+.mrow { display: flex; align-items: baseline; gap: 8px; padding: 8px 10px; background: var(--card2); border-radius: 10px; font-size: .9rem; }
+.mrow > span:first-child { flex: 1; color: var(--muted); }
+.mrow .good { color: var(--green); font-weight: 700; }
+
+/* Progress photos */
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.compare figure { margin: 0; }
+.compare img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; display: block; background: var(--card2); }
+.compare figcaption { font-size: .78rem; color: var(--muted); text-align: center; margin-top: 4px; }
+.pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pgrid button { padding: 0; border: 0; background: var(--card2); border-radius: 8px; overflow: hidden; cursor: pointer; aspect-ratio: 1; }
+.pgrid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photoview { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; display: block; margin-bottom: 10px; }
+
+/* Comeback week */
+.comeback { border: 1px solid color-mix(in srgb, var(--blue) 40%, transparent); }
+.comeback h3 { margin: 4px 0 6px; }
+#photos .tiny svg { width: 12px; height: 12px; vertical-align: -1px; color: var(--green); }

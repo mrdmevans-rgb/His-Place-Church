@@ -758,6 +758,51 @@ export default async function handler(req, res) {
         return json(res, 200, { ok: true })
       }
 
+      // ---------- Member stories ----------
+      case 'stories': {
+        // Public: anyone can read approved stories, even before signing up.
+        await throttle('stories', 60, 60)
+        const rows = await run(db.from('fit_testimonies').select('id, user_id, body, lost, show_name, approved_at').eq('status', 'approved').order('approved_at', { ascending: false }).limit(parseInt(b.limit, 10) === 1 ? 1 : 60))
+        const who = await names(rows.filter((r) => r.show_name).map((r) => r.user_id))
+        return json(res, 200, { stories: rows.map((r) => ({ id: r.id, body: r.body, lost: r.lost || null, name: r.show_name ? who[r.user_id]?.display || '' : '', created: unix(r.approved_at) })) })
+      }
+      case 'story_mine': {
+        const u = await auth()
+        const rows = await run(db.from('fit_testimonies').select('id, body, lost, show_name, status, created_at').eq('user_id', u.id).order('id', { ascending: false }).limit(10))
+        return json(res, 200, { stories: rows.map((r) => ({ id: r.id, body: r.body, lost: r.lost || null, show_name: r.show_name ? 1 : 0, status: r.status, created: unix(r.created_at) })) })
+      }
+      case 'story_submit': {
+        const u = await auth(); approved(u); await throttle('storysub', 5, 86400)
+        const body = clean(b.body, 2000), lost = parseInt(b.lost, 10)
+        if (body.length < 20) throw new Fail('Tell a little more of your story, at least a couple of sentences.')
+        const open = await run(db.from('fit_testimonies').select('id').eq('user_id', u.id).eq('status', 'pending'))
+        if (open.length >= 2) throw new Fail('You already have stories waiting for review. Hang tight.')
+        await run(db.from('fit_testimonies').insert({ user_id: u.id, body, lost: lost > 0 && lost < 1000 ? lost : null, show_name: b.show_name !== false && b.show_name !== 0 }))
+        await pushTo(await adminIds(), { title: 'A new story to review', body: `${u.display} shared their story.`, url: '/fit/#/admin', tag: 'story' }, 'admin').catch(() => {})
+        return json(res, 200, { ok: true })
+      }
+      case 'story_delete': {
+        const u = await auth()
+        await run(db.from('fit_testimonies').delete().eq('id', parseInt(b.id, 10)).eq('user_id', u.id))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_stories': {
+        const u = await auth(); admin(u)
+        const rows = await run(db.from('fit_testimonies').select('id, user_id, body, lost, show_name, status, created_at').in('status', ['pending', 'approved']).order('id', { ascending: false }).limit(100))
+        const who = await names(rows.map((r) => r.user_id))
+        return json(res, 200, { stories: rows.map((r) => ({ id: r.id, body: r.body, lost: r.lost || null, show_name: r.show_name ? 1 : 0, status: r.status, name: who[r.user_id]?.display || 'Someone', created: unix(r.created_at) })) })
+      }
+      case 'admin_story_set': {
+        const u = await auth(); admin(u); const id = parseInt(b.id, 10)
+        if (b.status === 'delete') { await run(db.from('fit_testimonies').delete().eq('id', id)); return json(res, 200, { ok: true }) }
+        const status = b.status === 'approved' ? 'approved' : 'hidden'
+        const row = await run(db.from('fit_testimonies').select('user_id, status').eq('id', id).maybeSingle())
+        if (!row) throw new Fail('That story was not found.', 404)
+        await run(db.from('fit_testimonies').update({ status, ...(status === 'approved' ? { approved_at: new Date().toISOString() } : {}) }).eq('id', id))
+        if (status === 'approved' && row.status !== 'approved') await pushTo([row.user_id], { title: 'Your story is up', body: 'Thank you for sharing it. Someone who needs it is going to read it.', url: '/fit/#/stories', tag: 'story' }, 'church').catch(() => {})
+        return json(res, 200, { ok: true })
+      }
+
       // ---------- Reminders ----------
       case 'push_key': return json(res, 200, { key: await vapid() })
       case 'push_sub': {
