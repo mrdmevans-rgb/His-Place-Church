@@ -5,10 +5,13 @@
 // Needs the same Vercel environment variables as api/admin.js:
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 import { createClient } from '@supabase/supabase-js'
-import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'crypto'
+import { createHash, createHmac, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'crypto'
 import { promisify } from 'util'
 import webpush from 'web-push'
 import { sendEmails, fromAddress } from './_email.js'
+// The coach's message library is shared with the app, so reminders and in-app notes sound like one voice.
+import '../public/fit/js/coach.js'
+const Coach = globalThis.Coach
 
 const scrypt = promisify(scryptCb)
 const COLS = 'id, username, pass, display, share_workouts, share_progress, status, is_admin, suspended, push_prefs, tz'
@@ -66,7 +69,6 @@ function localNow(tz, d = new Date()) {
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 const mondayOf = (iso, dow) => addDays(iso, -((dow + 6) % 7))
 const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5)
-const pickOne = (arr, seed) => arr[Math.abs(seed) % arr.length]
 
 // What a partner sees: this week's count, goal, last workout, streak, and pounds lost only if they chose to share it.
 function statsView(u) {
@@ -83,27 +85,9 @@ function cleanStats(s) {
   const n = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)))
   return { week: date(s.week), done: n(s.done, 14), goal: n(s.goal, 7) || 3, moves: n(s.moves, 14), last: date(s.last), streak: n(s.streak, 520),
     lost: Math.max(-999, Math.min(999, Math.round((Number(s.lost) || 0) * 10) / 10)), days: Array.isArray(s.days) ? s.days.map(Number).filter((d) => d >= 0 && d <= 6).slice(0, 7) : [],
-    next: /^[ABC]$/.test(s.next) ? s.next : 'A', mins: n(s.mins, 120), name: clean(s.name, 30) }
-}
-
-// Reminder wording rotates so it never reads like the same canned line every time.
-const MSG = {
-  remind: [
-    (n, s) => [`Workout ${s.next} is on for today`, `About ${s.mins || 30} minutes, every move has a video. You've got this${n ? ', ' + n : ''}.`],
-    (n, s) => [`Today's a workout day`, `Workout ${s.next} is ready when you are. Show up, do what you can, and log it.`],
-    (n, s) => [`Your plan says today`, `Workout ${s.next} is waiting. "They that wait upon the Lord shall renew their strength." Isaiah 40:31`],
-    (n, s) => [`Ready to move${n ? ', ' + n : ''}?`, `Workout ${s.next} today. Short on time? The 10 minute version still counts.`]
-  ],
-  evening: [
-    () => [`Still time today`, `Haven't logged your workout yet. Even 10 minutes keeps the habit alive.`],
-    () => [`Quick check in`, `Today was a workout day. If you got it in, log it. If not, a short version before bed still counts.`],
-    () => [`Your coach is checking on you`, `No pressure, just a reminder. Ten easy minutes is better than zero.`]
-  ],
-  missed: [
-    (n, s, d) => [`It's been ${d} days`, `No guilt, no lectures. Life gets busy. Come back with the 10 minute version today.`],
-    (n, s, d) => [`We miss you${n ? ', ' + n : ''}`, `${d} days since your last workout. One short session gets you back on track.`],
-    (n, s, d) => [`Fresh start today`, `"His compassions fail not. They are new every morning." Lamentations 3:22 to 23. Ten minutes is all it takes.`]
-  ]
+    next: /^[ABC]$/.test(s.next) ? s.next : 'A', mins: n(s.mins, 120), name: clean(s.name, 30),
+    total: n(s.total, 10000), wins: n(s.wins, 10000), why: clean(s.why, 160), start: date(s.start), hard: date(s.hard),
+    faith: s.faith === 0 ? 0 : 1, plateau: s.plateau ? 1 : 0, ready: s.ready ? 1 : 0 }
 }
 
 export default async function handler(req, res) {
@@ -115,6 +99,24 @@ export default async function handler(req, res) {
   // Helpers that throw on database errors so every action can stay short.
   const run = async (p) => { const { data, error } = await p; if (error) throw error; return data }
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown'
+
+  const mailKey = (id) => createHmac('sha256', serviceKey).update('mail_off:' + id).digest('hex').slice(0, 32)
+  async function mailOff(q) {
+    const id = parseInt(q.get('u'), 10), k = String(q.get('k') || '')
+    if (!id || k.length !== 32 || !timingSafeEqual(Buffer.from(k), Buffer.from(mailKey(id)))) return false
+    const { data: u } = await db.from('fit_users').select('push_prefs').eq('id', id).maybeSingle()
+    if (!u) return false
+    await db.from('fit_users').update({ push_prefs: { ...(u.push_prefs || {}), mail: false } }).eq('id', id)
+    return true
+  }
+  const query = new URL(req.url || '/', 'http://x').searchParams
+  if (query.get('a') === 'mail_off') {
+    const ok = await mailOff(query)
+    if (req.method === 'POST') return json(res, ok ? 200 : 400, { ok })
+    res.statusCode = ok ? 200 : 400
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Renewed Strength</title><body style="font-family:Arial,Helvetica,sans-serif;background:#111;color:#eee;padding:40px 20px;text-align:center"><h2>${ok ? "You won't get encouragement emails anymore" : 'That link did not work'}</h2><p style="color:#aaa">${ok ? 'Sign-in links still come by email when you ask for one. You can turn encouragement emails back on in the app under Settings, then My account.' : 'Open the app, go to Settings, then My account, to change your email settings.'}</p><p><a href="/fit/" style="color:#9be15d">Open Renewed Strength</a></p></body>`)
+  }
 
   if (req.method === 'GET') {
     // Health check the app uses to decide whether to show the Community tab.
@@ -183,7 +185,7 @@ export default async function handler(req, res) {
     vapidPub = get('vapid_public')
     return vapidPub
   }
-  const PREF_DEFAULTS = { remind: true, hour: 8, evening: true, missed: true, weekly: true, social: true, church: true }
+  const PREF_DEFAULTS = { remind: true, hour: 8, evening: true, missed: true, weekly: true, social: true, church: true, coach: true, mail: true }
   const prefsOf = (u) => Object.assign({}, PREF_DEFAULTS, u.push_prefs || {})
 
   // Sends to every device a person turned reminders on for. pref names which switch must be on ('social', 'remind', ...).
@@ -306,6 +308,20 @@ export default async function handler(req, res) {
   // ---------- Activity log for the admin dashboard ----------
   // One row per person per day per kind, so it counts people, not clicks. Never blocks the real request.
   const ACT_KINDS = new Set(['open', 'devo', 'share', 'install'])
+  // An encouragement email in the app's colors, with a one tap way to stop them.
+  function coachEmail(t, title, body, personal) {
+    const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
+    const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+    const off = `${SITE}/api/fit?a=mail_off&u=${t.id}&k=${mailKey(t.id)}`
+    const why = personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
+    return {
+      from: `Renewed Strength <${addr}>`, to: [t.email], subject: title,
+      headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+      html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:20px;color:#222"><h2 style="margin:0 0 12px">${e(title)}</h2><p style="font-size:16px;line-height:1.5">${e(body)}</p><p style="margin:22px 0"><a href="${SITE}/fit/" style="background:#9be15d;color:#111;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Open Renewed Strength</a></p><p style="color:#777;font-size:12px;line-height:1.5">${why} <a href="${off}" style="color:#777">Stop encouragement emails</a>.</p></div>`,
+      text: `${title}\n\n${body}\n\nOpen Renewed Strength: ${SITE}/fit/\n\n${why}\nStop encouragement emails: ${off}`
+    }
+  }
+
   async function logActivity(uid, kind) {
     if (!ACT_KINDS.has(kind)) return
     try { await db.from('fit_activity').upsert({ user_id: uid, day: new Date().toISOString().slice(0, 10), kind }, { onConflict: 'user_id,day,kind', ignoreDuplicates: true }) } catch (e) { /* table not there yet */ }
@@ -881,8 +897,34 @@ export default async function handler(req, res) {
       }
       case 'my_email': {
         const u = await auth()
-        const r = await run(db.from('fit_users').select('email').eq('id', u.id).single())
-        return json(res, 200, { email: r.email || '', ready: process.env.RESEND_API_KEY ? 1 : 0 })
+        const r = await run(db.from('fit_users').select('email, push_prefs').eq('id', u.id).single())
+        return json(res, 200, { email: r.email || '', ready: process.env.RESEND_API_KEY ? 1 : 0, mail: prefsOf(r).mail ? 1 : 0 })
+      }
+      case 'mail_pref': {
+        const u = await auth()
+        await run(db.from('fit_users').update({ push_prefs: { ...prefsOf(u), mail: !!b.on } }).eq('id', u.id))
+        return json(res, 200, { ok: true, mail: b.on ? 1 : 0 })
+      }
+      case 'admin_checkin': {
+        // A personal note from an admin to someone who's gone quiet. Push first, email if that's all they have.
+        const u = await auth(); admin(u)
+        const id = parseInt(b.id, 10), body = clean(b.body, 400)
+        if (!id || body.length < 2) throw new Fail('Write a short note first.')
+        const t = await run(db.from('fit_users').select('id, display, email, push_prefs').eq('id', id).maybeSingle())
+        if (!t) throw new Fail('That member was not found.', 404)
+        const day = new Date().toISOString().slice(0, 10)
+        const { error } = await db.from('fit_push_log').insert({ user_id: id, kind: 'checkin', day })
+        if (error) throw new Fail('You already sent them a note today. Give it a day.')
+        let via = null
+        try {
+          if (await pushTo([id], { title: `A note from ${u.display}`, body, url: '/fit/#/today', tag: 'checkin' }, 'admin')) via = 'push'
+          else if (t.email && prefsOf(t).mail && process.env.RESEND_API_KEY) { await sendEmails([coachEmail(t, `A note from ${u.display}`, body, true)]); via = 'email' }
+        } catch (e) { console.error('checkin:', e?.message || e) }
+        if (!via) {
+          await db.from('fit_push_log').delete().eq('user_id', id).eq('kind', 'checkin').eq('day', day)
+          throw new Fail("There's no way to reach them yet. They don't have reminders turned on or an email saved.")
+        }
+        return json(res, 200, { ok: true, via })
       }
       case 'set_email': {
         const u = await auth(); await throttle('setemail', 10, 3600)
@@ -910,7 +952,7 @@ export default async function handler(req, res) {
         // Supabase returns at most 1000 rows per request, so read big lists a page at a time.
         const all = async (mk) => { const out = []; for (let i = 0; i < 50; i++) { const rows = await run(mk().range(i * 1000, i * 1000 + 999)); out.push(...rows); if (rows.length < 1000) break } return out }
         const head = (t) => db.from(t).select('*', { count: 'exact', head: true })
-        const users = await all(() => db.from('fit_users').select('id, display, username, status, created_at, last_seen, sessions:app_data->sessions, activities:app_data->activities, weights:app_data->weights').order('id'))
+        const users = await all(() => db.from('fit_users').select('id, display, username, email, status, created_at, last_seen, sessions:app_data->sessions, activities:app_data->activities, weights:app_data->weights').order('id'))
         const approved = users.filter((x) => x.status === 'approved')
         // Workouts, walks, and weigh ins come from each person's synced log.
         const perDay = Object.fromEntries(list.map((d) => [d, { workouts: 0, moves: 0, active: 0 }]))
@@ -928,7 +970,7 @@ export default async function handler(req, res) {
         try { const first = await run(db.from('fit_activity').select('day').order('day').limit(1)); tracking = first[0]?.day || null } catch (e) { tracking = null }
         const quiet = approved.filter((x) => Date.now() - new Date(x.last_seen).getTime() > 14 * 864e5)
           .sort((p, q) => new Date(p.last_seen) - new Date(q.last_seen)).slice(0, 25)
-          .map((x) => ({ id: x.id, display: x.display, username: x.username, last_seen: unix(x.last_seen) }))
+          .map((x) => ({ id: x.id, display: x.display, username: x.username, last_seen: unix(x.last_seen), email: x.email ? 1 : 0 }))
         const [signins, topics, replies, posts, comments, msgs, joined, stories, devoPosts, pushRows] = await Promise.all([
           count(head('fit_tokens').gte('created_at', sinceIso)),
           count(head('fit_topics').gte('created_at', sinceIso)),
@@ -941,6 +983,8 @@ export default async function handler(req, res) {
           count(head('fit_devotions').gte('created_at', sinceIso)),
           all(() => db.from('fit_push').select('user_id').order('id'))
         ])
+        const pushSet = new Set(pushRows.map((r) => r.user_id))
+        quiet.forEach((q) => { q.push = pushSet.has(q.id) ? 1 : 0 })
         return json(res, 200, {
           days, start, today, tracking,
           people: {
@@ -1029,7 +1073,9 @@ export default async function handler(req, res) {
       }
       case 'push_prefs': {
         const u = await auth(); const p = b.prefs || {}
-        const prefs = { remind: !!p.remind, hour: Math.max(5, Math.min(21, parseInt(p.hour, 10) || 8)), evening: !!p.evening, missed: !!p.missed, weekly: !!p.weekly, social: !!p.social }
+        const had = prefsOf(u), keep = (k) => (k in p ? !!p[k] : had[k])
+        const prefs = { remind: !!p.remind, hour: Math.max(5, Math.min(21, parseInt(p.hour, 10) || 8)), evening: !!p.evening, missed: !!p.missed, weekly: !!p.weekly, social: !!p.social,
+          church: keep('church'), coach: keep('coach'), mail: had.mail }
         await run(db.from('fit_users').update({ push_prefs: prefs, ...(b.tz ? { tz: clean(b.tz, 60) } : {}) }).eq('id', u.id))
         return json(res, 200, { ok: true, prefs })
       }
@@ -1041,34 +1087,66 @@ export default async function handler(req, res) {
         if (last && last.value === slot) return json(res, 200, { ok: true, skipped: 'already ran this hour' })
         await db.from('fit_config').upsert({ key: 'last_tick', value: slot }, { onConflict: 'key' })
         const subs = await run(db.from('fit_push').select('user_id'))
-        const ids = [...new Set(subs.map((s) => s.user_id))]
+        const pushIds = new Set(subs.map((r) => r.user_id))
+        // People without reminders on any device still hear from the coach now and then by email, unless they turn it off.
+        let mailers = []
+        if (process.env.RESEND_API_KEY) { try { mailers = await run(db.from('fit_users').select('id').not('email', 'is', null).eq('status', 'approved').eq('suspended', false)) } catch (e) { mailers = [] } }
+        const ids = [...new Set([...pushIds, ...mailers.map((m) => m.id)])]
         if (!ids.length) return json(res, 200, { ok: true, users: 0 })
-        const users = await run(db.from('fit_users').select('id, display, tz, stats, push_prefs').in('id', ids))
-        let sent = 0
+        const users = []
+        for (let i = 0; i < ids.length; i += 200) users.push(...await run(db.from('fit_users').select('id, display, email, tz, stats, push_prefs').in('id', ids.slice(i, i + 200))))
+        // What the coach already said in the last few weeks, so occasional notes don't repeat and nobody gets more than two a day.
+        const log = new Map(), since = addDays(new Date().toISOString().slice(0, 10), -21)
+        for (let i = 0; i < 50; i++) {
+          const rows = await run(db.from('fit_push_log').select('user_id, kind, day').gte('day', since).order('user_id').order('day').order('kind').range(i * 1000, i * 1000 + 999))
+          for (const r of rows) { if (!log.has(r.user_id)) log.set(r.user_id, []); log.get(r.user_id).push(r) }
+          if (rows.length < 1000) break
+        }
+        let sent = 0, mailed = 0; const mails = []
         for (const u of users) {
           const s = u.stats, pr = prefsOf(u), ln = localNow(u.tz)
           if (!s || !s.last && !s.week) continue
-          const name = (s.name || '').split(' ')[0]
+          const viaPush = pushIds.has(u.id), viaMail = !viaPush && !!u.email && pr.mail !== false
+          if (!viaPush && !viaMail) continue
+          const goal = s.goal || 3
           const planned = (s.days || []).includes(ln.dow)
-          const thisWeek = s.week === mondayOf(ln.iso, ln.dow)
-          const done = thisWeek ? s.done || 0 : 0
+          const done = s.week === mondayOf(ln.iso, ln.dow) ? s.done || 0 : 0
           const loggedToday = s.last === ln.iso
           const gap = s.last ? daysBetween(s.last, ln.iso) : 0
           const seed = Number(ln.iso.replace(/-/g, '')) + u.id
+          const f = { name: (s.name || '').split(' ')[0], why: s.why, lost: s.lost, streak: s.streak, total: s.total || 0, done, goal, next: s.next, mins: s.mins, gap, faith: s.faith !== 0, wins: s.wins || 0 }
+          const mine = log.get(u.id) || []
+          const said = (k, days) => mine.some((r) => r.kind === k && daysBetween(r.day, ln.iso) < days)
+          const daysIn = s.start ? daysBetween(s.start, ln.iso) : -1
+          // [kind, message, the switch that must be on, can it go by email]
           const jobs = []
-          if (pr.remind && ln.hour === pr.hour && planned && !loggedToday && done < (s.goal || 3)) jobs.push(['remind', pickOne(MSG.remind, seed)(name, s)])
-          else if (pr.evening && ln.hour === 19 && planned && !loggedToday && done < (s.goal || 3)) jobs.push(['evening', pickOne(MSG.evening, seed)(name, s)])
-          if (pr.missed && ln.hour === 12 && gap >= 3 && gap % 3 === 0 && gap <= 30) jobs.push(['missed', pickOne(MSG.missed, seed)(name, s, gap)])
-          if (pr.weekly && ln.dow === 0 && ln.hour === 18) jobs.push(['weekly', [done >= (s.goal || 3) ? 'You hit your goal this week' : 'Your week in review',
-            done >= (s.goal || 3) ? `${done} workouts this week. That's faithfulness in small things. Rest up for Monday.` : `${done} of ${s.goal || 3} workouts this week. Every one counts. Set yourself up for a strong Monday.`]])
-          for (const [kind, [title, body]] of jobs) {
+          if (ln.hour === pr.hour) {
+            if (Coach.DAYS_IN.includes(daysIn) && f.total >= 1) jobs.push(['days' + daysIn, Coach.daysIn({ ...f, n: daysIn }, seed), 'coach', true])
+            if (!jobs.length && s.hard && s.hard === addDays(ln.iso, -1) && !said('tough', 7)) jobs.push(['tough', Coach.tough(f, seed), 'coach', false])
+            if (!jobs.length && planned && !loggedToday && done < goal && !(gap >= 3 && gap % 3 === 0)) jobs.push(['remind', Coach.remind(f, seed), 'remind', false])
+          }
+          if (ln.hour === 12) {
+            if (gap >= 3 && gap <= 30 && (viaPush ? gap % 3 === 0 : [5, 12, 25].includes(gap))) jobs.push(['missed', Coach.missed(f, seed), 'missed', true])
+            else if (s.plateau && ln.dow === 3 && gap < 10 && !said('plateau', 14)) jobs.push(['plateau', Coach.plateau(f, seed), 'coach', true])
+            else if (s.ready && gap < 4 && !loggedToday && !said('ready', 14)) jobs.push(['ready', Coach.ready(f, seed), 'coach', false])
+          }
+          if (ln.hour === 19 && planned && !loggedToday && done < goal && gap < 3) jobs.push(['evening', Coach.evening(f, seed), 'evening', false])
+          if (ln.dow === 0 && ln.hour === 18 && (viaPush || gap <= 14)) jobs.push(['weekly', Coach.weekly(f, seed), 'weekly', true])
+          let today = mine.filter((r) => r.day === ln.iso).length
+          for (const [kind, msg, pref, byMail] of jobs) {
+            if (!msg || today >= (viaPush ? 2 : 1)) continue
+            if (viaPush ? !pr[pref] : !byMail) continue
             const { error } = await db.from('fit_push_log').insert({ user_id: u.id, kind, day: ln.iso })
             if (error) continue
-            sent += await pushTo([u.id], { title, body, url: kind === 'weekly' ? '/fit/#/log' : '/fit/#/today', tag: kind }, kind === 'remind' || kind === 'evening' ? (kind === 'remind' ? 'remind' : 'evening') : kind)
+            today++
+            const [title, body] = msg
+            if (viaPush) sent += await pushTo([u.id], { title, body, url: kind === 'weekly' ? '/fit/#/log' : '/fit/#/today', tag: kind }, 'admin')
+            else mails.push(coachEmail(u, title, body, false))
           }
         }
-        if (Math.random() < 0.05) await db.from('fit_push_log').delete().lt('day', addDays(localNow().iso, -14))
-        return json(res, 200, { ok: true, users: users.length, sent })
+        if (mails.length) { try { mailed = (await sendEmails(mails)).sent || 0 } catch (e) { console.error('coach email:', e?.message || e) } }
+        if (Math.random() < 0.05) await db.from('fit_push_log').delete().lt('day', addDays(localNow().iso, -40))
+        return json(res, 200, { ok: true, users: users.length, sent, mailed })
       }
       default: throw new Fail('Unknown action.', 404)
     }

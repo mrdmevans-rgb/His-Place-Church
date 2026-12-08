@@ -248,6 +248,29 @@
     "Missed a day? Don't try to make it up by doubling the next one. Just pick up where the plan says."
   ];
   const daysAgo = iso => Math.round((new Date(todayISO() + "T12:00:00") - new Date(iso + "T12:00:00")) / 864e5);
+  function coachFacts(extra) {
+    const p = P(), st = weekStats(), dates = [...S.sessions, ...S.activities].map(x => x.date).sort(), last = dates[dates.length - 1];
+    return Object.assign({ name: (p.name || "").trim().split(/\s+/)[0], why: p.why || "", lost: lostLb() || 0, streak: streakWeeks(), total: strengthCount(), done: st.workouts, goal: st.tW,
+      next: nextLabel(), mins: S.plan ? S.plan.minutes : 30, gap: last ? daysAgo(last) : 0, faith: S.settings.faith !== false, wins: winsList().length }, extra || {});
+  }
+  // The scale hasn't hit a new low in 3 weeks, for someone who's been weighing in for at least a month and recently.
+  function plateauNow() {
+    const w = S.weights.filter(x => x && x.lb).sort((a, b) => a.date < b.date ? -1 : 1);
+    if (w.length < 3 || daysAgo(w[0].date) < 28 || daysAgo(w[w.length - 1].date) > 10 || w.filter(x => daysAgo(x.date) <= 21).length < 2) return false;
+    let low = w[0]; w.forEach(x => { if (x.lb < low.lb - 0.2) low = x; });
+    return daysAgo(low.date) >= 21;
+  }
+  // The date of the latest strength workout if it felt very hard or rough (pain gets its own advice).
+  function hardDay() {
+    const s = S.sessions.filter(x => x.type === "strength").slice(-1)[0];
+    return s && !s.pain && (s.effort >= 9 || s.feel === "Rough") ? s.date : null;
+  }
+  // Within a few days of a 30, 60, 90 day (and so on) mark since the plan started.
+  function daysInMark() {
+    if (!S.plan || !strengthCount()) return 0;
+    const d = daysAgo(S.plan.startDate);
+    return Coach.DAYS_IN.find(n => d >= n && d - n <= 3) || 0;
+  }
   function coachSays() {
     const p = P(), st = weekStats(), wk = week(), n = strengthCount();
     const dates = [...S.sessions, ...S.activities].map(x => x.date).sort();
@@ -255,9 +278,13 @@
     const y = new Date(); y.setDate(y.getDate() - 1); const yIso = isoOf(y);
     const missedY = (p.dayList || []).includes(y.getDay()) && !dates.includes(yIso) && S.plan.startDate <= yIso;
     const name = p.name ? ", " + p.name : "";
+    const cf = coachFacts(), seed = Faith.dayIndex(), mark = daysInMark();
+    if (mark && n) { const [t, m] = Coach.daysIn(Object.assign({}, cf, { n: mark, days: daysAgo(S.plan.startDate) }), seed); return { t, m }; }
     if (!n && !S.activities.length) return { t: "Let's get your first one in", m: "The first workout is the hardest one to start. Every move has a video and simple cues. You don't have to be good at it yet. You just have to show up." };
     if (gap >= 7) return { t: "Welcome back" + name, m: `It's been ${gap} days, and that's okay. No lectures here. The best workout is the one you do today, so start small and you're back.`, short: true, why: true };
     if (gap >= 3 && !doneToday) return { t: "Time to get moving again", m: `${gap} days since your last workout. Momentum fades fast and comes back fast too. Ten minutes today restarts it.`, short: true, why: true };
+    if (hardDay() === yIso && !doneToday) { const [t, m] = Coach.tough(cf, seed); return { t, m }; }
+    if (plateauNow() && !doneToday) { const [t, m] = Coach.plateau(cf, seed); return { t, m, why: true }; }
     if (missedY && !doneToday) return { t: "Yesterday slipped by", m: "One missed day is a blip, not a pattern. Don't try to make it up. Just do today's and keep the rhythm going.", short: true, why: true };
     if (st.workouts >= st.tW && st.tW) return { t: "Weekly goal: done", m: doneToday ? "You hit your goal this week. Anything else is a bonus. Rest is part of the plan, so enjoy it." : "You've done everything the plan asked this week. An easy walk is a nice bonus, but you've earned some rest." };
     if (st.tW - st.workouts === 1 && !doneToday) return { t: "One more and the week is yours", m: `You're ${st.workouts} for ${st.tW} this week. One more workout and you've kept every promise you made yourself.` };
@@ -340,7 +367,7 @@
     S.badges = [...new Set([...(S.badges || []), ...fresh.map(b => b.id)])]; save();
     const top = fresh[fresh.length - 1], approvedUser = S.community.token && S.community.user && (S.community.user.status === "approved" || S.community.user.admin);
     confetti();
-    modal(`<div class="badgehero">${medal(top)}</div><h2 style="text-align:center">${esc(top.t)}</h2><p class="muted" style="text-align:center">${esc(top.d)}</p>
+    modal(`<div class="badgehero">${medal(top)}</div><h2 style="text-align:center">${esc(top.t)}</h2><p class="muted" style="text-align:center">${esc(top.d)}</p><p class="small" style="text-align:center">${esc(Coach.badge(top, coachFacts(), Date.now() / 6e4 | 0))}</p>
       ${fresh.length > 1 ? `<p class="small" style="text-align:center">Plus ${fresh.length - 1} more: ${fresh.slice(0, -1).map(b => esc(b.t)).join(", ")}.</p>` : ""}
       ${verseCard(Faith.random("finish"), "Well done")}
       <button class="btn block" id="bpic">${I.up} Make a picture to share</button>
@@ -366,7 +393,9 @@
     if (!S.profile || !S.plan) return null;
     const st = weekStats(), dates = [...S.sessions, ...S.activities].map(x => x.date).sort();
     return { week: isoOf(weekStart()), done: st.workouts, goal: st.tW, moves: S.activities.filter(a => inThisWeek(a.date)).length, last: dates[dates.length - 1] || null,
-      streak: streakWeeks(), lost: lostLb() || 0, days: P().dayList || [], next: nextLabel(), mins: S.plan.minutes, name: P().name || "" };
+      streak: streakWeeks(), lost: lostLb() || 0, days: P().dayList || [], next: nextLabel(), mins: S.plan.minutes, name: P().name || "",
+      total: strengthCount(), wins: winsList().length, why: P().why || "", start: S.plan.startDate, hard: hardDay(), faith: S.settings.faith === false ? 0 : 1,
+      plateau: plateauNow() ? 1 : 0, ready: readyForMore() === "step" ? 1 : 0 };
   }
 
   function thumbStack(ids) { return `<div class="tstack">${ids.slice(0, 3).map(id => `<img loading="lazy" src="${thumb(EX[id].videos[0].id)}" alt="">`).join("")}</div>`; }
@@ -515,7 +544,7 @@
       <h3>Terms of use</h3>
       <ul><li>You must be 18 or older to use ${APP}.</li><li>Use the community with kindness. No harassment, shaming, hate, sexual content, spam, selling, or medical claims. Group owners can remove posts and members, and anyone can report a post.</li><li>Don't share anything you wouldn't want your group to see. Never post private medical details about someone else.</li><li>We can remove content or accounts that break these rules.</li><li>These terms may be updated. Continuing to use the app means you accept the current version.</li></ul>
       <h3>Privacy</h3>
-      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. No email is collected.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
+      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. An email is optional. If you add one, it's used for sign-in links and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
       <p class="tiny">Last updated ${new Date(2026, 11, 8).toLocaleDateString()}</p></div>`;
   };
 
@@ -914,7 +943,7 @@
     const v = rec.feel === "Rough" || rec.pain ? Faith.random("struggle") : Faith.random("finish");
     const n = strengthCount();
     if (!rec.pain && rec.feel !== "Rough") confetti();
-    modal(`<div class="bigcheck">${I.check}</div><h2 style="text-align:center">Logged. Well done.</h2><p class="muted" style="text-align:center">That's workout number ${n}. Every one of them counts.</p>
+    modal(`<div class="bigcheck">${I.check}</div><h2 style="text-align:center">Logged. Well done.</h2><p class="muted" style="text-align:center">${esc(Coach.after(coachFacts({ total: n, rough: rec.feel === "Rough" }), Date.now() / 6e4 | 0))}</p>
       ${rec.pain ? `<div class="banner stop small">You noted pain. Skip or swap that exercise next time, and if it's sharp, swelling, or sticks around more than a couple of days, check with your doctor or a physical therapist.</div>` : ""}
       ${rec.effort >= 9 ? `<div class="banner warn small">That felt very hard. Next time, try lighter weights or fewer reps. Building up slowly keeps you safe and consistent.</div>` : ""}
       ${verseCard(v, "A word for you")}
@@ -1675,6 +1704,22 @@
       <svg viewBox="0 0 ${W} ${H + 2}" preserveAspectRatio="none" role="img" aria-label="${esc(label)} per day"><line x1="0" y1="${H + 1}" x2="${W}" y2="${H + 1}" stroke="var(--line)" stroke-width="1"/>${bars}</svg>
       <div class="row between tiny muted"><span>${fmt(series[0].day)}</span><span>${fmt(series[n - 1].day)}</span></div></div>`;
   }
+  function checkIn(btn) {
+    const id = Number(btn.dataset.checkin), full = btn.dataset.name || "", first = full.trim().split(/\s+/)[0] || "friend";
+    const notes = Coach.checkins(first, true);
+    modal(`<h2>Check in with ${esc(full)}</h2><p class="small muted">Pick one to start from, then make it yours. It'll come from you by name.</p>
+      <div class="ckpick">${notes.map((t, i) => `<button class="btn small ghost block" data-ck="${i}" style="text-align:left;white-space:normal;margin-bottom:6px">${esc(t)}</button>`).join("")}</div>
+      <label class="field"><span>Your note</span><textarea id="ckbody" maxlength="400">${esc(notes[0])}</textarea></label>
+      <button class="btn primary block" id="cksend">Send</button>`, (bg, close) => {
+      $$("[data-ck]", bg).forEach(b => b.onclick = () => { $("#ckbody", bg).value = notes[+b.dataset.ck]; $("#ckbody", bg).focus(); });
+      $("#cksend", bg).onclick = async () => {
+        const body = $("#ckbody", bg).value.trim(); if (body.length < 2) return toast("Write a short note first.");
+        $("#cksend", bg).disabled = true;
+        try { const r = await api("admin_checkin", { id, body }); close(); toast(r.via === "push" ? "Sent. It'll pop up on their phone." : "Sent by email."); btn.disabled = true; btn.textContent = "Sent"; }
+        catch (e) { $("#cksend", bg).disabled = false; toast(e.message); }
+      };
+    });
+  }
   routes.activity = async arg => {
     if (!(await communityReady("Activity", "admin"))) return;
     if (!S.community.user.admin) return go("#/partners");
@@ -1706,8 +1751,9 @@
         ${tile(r.community.comments, "group comments")}${tile(r.community.msgs, "partner messages")}${tile(r.community.joined, "challenge sign ups")}
         ${tile(r.community.stories, "stories shared")}${tile(r.install, "people viewed install steps")}</div></div>
       <div class="card"><h3>Haven't been on in 2 weeks (${r.quiet.length})</h3>
-        ${r.quiet.length ? `<p class="small muted" style="margin-top:-4px">A quick text or a sign-in link might be all they need.</p><ul class="list">${r.quiet.map(q => `<li class="row between"><div><b class="small">${esc(q.display)}</b> <span class="tiny muted">@${esc(q.username)}</span></div><span class="tiny muted">${esc(ago(q.last_seen))}</span></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Everyone's been on in the last two weeks.</p>`}</div>
+        ${r.quiet.length ? `<p class="small muted" style="margin-top:-4px">A short note from you can mean a lot. Check in sends it as a notification, or by email if that's all they have.</p><ul class="list">${r.quiet.map(q => `<li class="row between" style="gap:10px"><div class="grow"><b class="small">${esc(q.display)}</b> <span class="tiny muted">@${esc(q.username)}</span><div class="tiny muted">Last on ${esc(ago(q.last_seen))}</div></div>${q.push || q.email ? `<button class="btn small" data-checkin="${q.id}" data-name="${esc(q.display)}">Check in</button>` : `<span class="tiny muted" style="text-align:right;max-width:120px">No reminders or email yet</span>`}</li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Everyone's been on in the last two weeks.</p>`}</div>
       <p class="tiny muted">Counts are people and totals only. Nobody's weight, posts, or devotional reading is tracked by name here.</p>`;
+    $$("[data-checkin]").forEach(b => b.onclick = () => checkIn(b));
     $$(".chart").forEach(c => { const tip = $(".ctip", c); $$(".bhit", c).forEach(g => { const show = () => { tip.textContent = g.dataset.tip; $$(".bhit.on", c).forEach(x => x.classList.remove("on")); g.classList.add("on"); }; g.addEventListener("mouseenter", show); g.addEventListener("click", show); }); });
   };
 
@@ -2110,7 +2156,7 @@
   }
 
   // ---------- Reminders ----------
-  const PUSH_DEFAULTS = { remind: true, hour: 8, evening: true, missed: true, weekly: true, social: true, church: true };
+  const PUSH_DEFAULTS = { remind: true, hour: 8, evening: true, missed: true, weekly: true, social: true, church: true, coach: true };
   const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } };
   const b64 = s => { const p = "=".repeat((4 - s.length % 4) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map(c => c.charCodeAt(0))); };
   async function drawReminders(box) {
@@ -2139,8 +2185,8 @@
     const tog = (k, l) => `<label class="check"><input type="checkbox" data-pk="${k}" ${pr[k] ? "checked" : ""}><span>${l}</span></label>`;
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
-      ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 15</p>`;
+      ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 16</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -2314,12 +2360,14 @@
           <label class="field"><span>New password again</span><input type="password" id="pwn2" autocomplete="new-password"></label>
           <button class="btn block" id="pwgo">Change password</button>
           <p class="tiny muted" style="margin:8px 0 0">Got a temporary password from the church? Put it in as your current password, then choose your own.</p></div></details>
-        <details class="card tips" id="emcard"><summary><b>Email for password help</b> <span class="tiny muted" id="emstate"></span></summary><div class="in">
-          <p class="small" style="margin-top:0">If you ever forget your password, we'll send a sign-in link here. It's never shown to anyone and we won't send anything else.</p>
+        <details class="card tips" id="emcard"><summary><b>Email</b> <span class="tiny muted" id="emstate"></span></summary><div class="in">
+          <p class="small" style="margin-top:0">If you ever forget your password, we'll send a sign-in link here. It's never shown to anyone.</p>
           <label class="field"><span>Email</span><input type="email" id="emv" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>
-          <button class="btn block" id="emgo">Save email</button></div></details>
+          <button class="btn block" id="emgo">Save email</button>
+          <label class="check" style="margin-top:12px"><input type="checkbox" id="emcoach" checked><span>When reminders aren't on, email me a note of encouragement now and then. Usually about once a week, never more than once a day.</span></label></div></details>
         ${setupDone ? `<a class="btn block" href="#/today" style="margin-top:10px">Go to today</a>` : `<a class="btn block" href="#/disclaimer" style="margin-top:10px">Continue setting up</a>`}`;
-      api("my_email").then(r => { if (!$("#emv")) return; $("#emv").value = r.email || ""; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; if (!r.email) $("#emcard").open = true; }).catch(() => {});
+      api("my_email").then(r => { if (!$("#emv")) return; $("#emv").value = r.email || ""; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; $("#emcoach").checked = r.mail !== 0; if (!r.email) $("#emcard").open = true; }).catch(() => {});
+      $("#emcoach").onchange = async e => { try { await api("mail_pref", { on: e.target.checked }); toast(e.target.checked ? "Encouragement emails are on." : "No more encouragement emails. Sign-in links still work."); } catch (x) { e.target.checked = !e.target.checked; toast(x.message); } };
       $("#emgo").onclick = async () => {
         try { const r = await api("set_email", { email: $("#emv").value.trim() }); $("#emv").value = r.email; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; toast(r.email ? "Saved. You can now get a sign-in link if you forget your password." : "Email removed."); } catch (e) { toast(e.message); }
       };
