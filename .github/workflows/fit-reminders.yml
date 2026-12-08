@@ -1,0 +1,14 @@
+# Wakes up the Renewed Strength reminder check once an hour.
+# The API decides who is due (by each person's own time zone and settings) and never sends the same reminder twice in a day.
+name: Fitness app reminders
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run reminder check
+        run: curl -fsS -m 90 -X POST "https://www.hpcchurch.church/api/fit?a=tick" -H "Content-Type: application/json" -d "{}"
