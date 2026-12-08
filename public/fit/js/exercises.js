@@ -381,6 +381,15 @@ const EXERCISES = [
     watch: ["Never go to failure. Stop with a rep or two in the tank."],
     easier: "scap_pull", harder: null },
 
+  { id: "band_pullup", name: "Band Assisted Pull Up", pattern: "pullup", lvl: 3, eq: [["pullupbar", "bands"]], stress: ["shoulders"],
+    dose: { reps: "3 to 5" },
+    start: "Loop a thick band over the bar and put one foot or knee in it. Move to a thinner band as you get stronger.",
+    videos: [V("Y2mBEsLHTi0", "Progressions to help you GET YOUR FIRST PULL UP (4 Exercises)", "Amanda Bisk"), V("r-3lDm5L_zA", "Negative pull up plus scap pull up", "PowerMonkeyFitness")],
+    cues: ["Loop the band over the bar and pull it through itself so it's snug.", "Step a foot or knee into the band from a stool.", "Pull your shoulder blades down first, then drive your elbows down until your chin clears the bar.", "Lower under control."],
+    mistakes: ["Bouncing off the band at the bottom.", "Kicking or swinging to get up."],
+    watch: ["Never go to failure. Stop with a rep or two in the tank.", "Check the band for nicks or tears before every session."],
+    easier: "negative_pullup", harder: null },
+
   // ---------- CARDIO ----------
   { id: "walking", name: "Walking", pattern: "cardio", lvl: 1, eq: [[]], stress: [],
     dose: { time: "10 minutes" },
@@ -417,6 +426,24 @@ const EXERCISES = [
     mistakes: ["Leaning on the rails.", "Going on your toes."],
     watch: ["Low impact, joint friendly."],
     easier: "bike", harder: null },
+
+  { id: "rope_double", name: "Battle Rope Double Arm Waves", pattern: "cardio", lvl: 2, eq: [["battlerope"]], stress: ["shoulders"],
+    dose: { time: "4 rounds of 15 seconds on, 45 seconds off" },
+    start: "Moderate effort. Rope anchored low and secure.",
+    videos: [V("CzxBf5jM3M4", "Battle Ropes Tutorial (3 Beginner Exercises)", "KevTheTrainer"), V("DfuvSn73Up4", "Battle Ropes Basics", "Testosterone Nation")],
+    cues: ["Feet shoulder width, knees slightly bent, hips back like a half squat.", "Hold one end in each hand.", "Raise and lower both arms together so both ropes make the same wave.", "Keep breathing the whole round."],
+    mistakes: ["Standing straight up.", "Using only your wrists instead of your whole arms."],
+    watch: ["Anchor must not slide or tip. Tug it hard first.", "Add 5 seconds of work per week if you feel good."],
+    easier: "battle_waves", harder: "rope_slam" },
+
+  { id: "rope_slam", name: "Battle Rope Power Slams", pattern: "cardio", lvl: 3, eq: [["battlerope"]], stress: ["shoulders", "back"],
+    dose: { time: "4 rounds of 15 seconds on, 45 seconds off" },
+    start: "Once waves feel comfortable. Rope anchored low and secure.",
+    videos: [V("CzxBf5jM3M4", "Battle Ropes Tutorial (3 Beginner Exercises)", "KevTheTrainer"), V("DfuvSn73Up4", "Battle Ropes Basics", "Testosterone Nation")],
+    cues: ["Lift both ends overhead.", "Slam them down hard with a small squat behind it.", "Breathe out on every slam.", "Reset and go again."],
+    mistakes: ["Rounding your back as you slam.", "Locking your knees."],
+    watch: ["Anchor must not slide or tip. Tug it hard first.", "Add 5 seconds of work per week if you feel good."],
+    easier: "rope_double", harder: null },
 
   { id: "battle_waves", name: "Battle Rope Waves", pattern: "cardio", lvl: 2, eq: [["battlerope"]], stress: ["shoulders"],
     dose: { time: "4 rounds of 15 seconds on, 45 seconds off" },
