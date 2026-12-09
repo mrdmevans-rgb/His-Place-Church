@@ -1382,7 +1382,12 @@
     try {
       const d = await loadPartners(); const active = d.partners.filter(p => p.status === "active"), asks = d.partners.filter(p => p.status === "pending" && !p.mine);
       if (!$("#ptoday")) return;
-      box.innerHTML = (asks.length ? `<a class="banner info small" style="display:block;text-decoration:none;color:inherit" href="#/partners"><b>${esc(asks[0].user.display)}</b> wants to be your accountability partner. Tap to answer.</a>` : "")
+      const away = st => st && st.last ? Math.round((new Date(st.today + "T12:00:00") - new Date(st.last + "T12:00:00")) / 864e5) : 0;
+      const quiet = active.filter(p => away(p.stats) >= 4).sort((a, b) => away(b.stats) - away(a.stats))[0];
+      box.innerHTML = (quiet ? `<div class="card quietp"><div class="row">${avatar(quiet.user.display, quiet.user.username)}<div class="grow"><b>${esc(quiet.user.display)} has been quiet</b><div class="tiny muted">${esc(lastWorkoutText(quiet.stats))}</div></div></div>
+        <p class="small" style="margin:10px 0">A word from you could be just what gets them moving again. Keep it kind. Everybody has weeks like this.</p>
+        <div class="row"><button class="btn small primary grow" data-pnudge="${quiet.id}">${I.bell} Send a nudge</button><button class="btn small grow" data-pcheer="${quiet.id}">${I.heart} Cheer</button></div></div>` : "")
+        + (asks.length ? `<a class="banner info small" style="display:block;text-decoration:none;color:inherit" href="#/partners"><b>${esc(asks[0].user.display)}</b> wants to be your accountability partner. Tap to answer.</a>` : "")
         + (active.length ? `<div class="card"><div class="row between"><h3 style="margin:0">Your partners</h3><a class="small" href="#/partners">See all</a></div>${active.slice(0, 3).map(p => partnerRow(p, true)).join("")}</div>` : "");
       bindPartnerButtons(box);
     } catch (e) { /* quiet on Today */ }
@@ -2211,7 +2216,7 @@
     }
     const gap = daysAway();
     const lastDay = [...S.sessions, ...S.activities].map(x => x.date).sort().pop();
-    if (gap < 14 || !S.plan || (S.comeback && S.comeback.declined === lastDay)) return "";
+    if (gap < 7 || !S.plan || (S.comeback && S.comeback.declined === lastDay)) return "";
     return `<div class="card comeback glow"><div class="vlabel">Welcome back</div><h3>It's been ${gap} days. Let's ease in.</h3><p class="small">Jumping right back to where you left off is how people get sore, discouraged, or hurt. A comeback week gives you 2 sets of everything and easier versions, then you're back on your full plan.</p>
       <div class="row"><button class="btn primary grow" id="cbgo">Start my comeback week</button><button class="btn ghost" id="cbno">No thanks</button></div></div>`;
   }
@@ -2252,7 +2257,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 20</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 21</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
