@@ -952,7 +952,7 @@
       <div class="banner stop small"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</div>
       ${p.limitNote ? `<div class="banner info small"><b>Your note:</b> ${esc(p.limitNote)}</div>` : ""}
       ${w.comeback ? `<div class="banner info small"><b>Comeback week.</b> 2 sets of everything, lighter than usual. Finish feeling like you could do more.</div>` : ""}
-      ${canSpeak ? `<div class="card tight"><label class="check" style="margin:0"><input type="checkbox" id="vcoach" ${S.settings.voice ? "checked" : ""}><span><b>Voice coach</b><span class="small muted" style="display:block">Calls out each exercise and your rest so you can keep your phone down. Your screen stays on while it's running.</span></span></label></div>` : ""}
+      ${canSpeak ? `<div class="card tight"><label class="check" style="margin:0"><input type="checkbox" id="vcoach" ${S.settings.voice ? "checked" : ""}><span><b>Voice coach</b><span class="small muted" style="display:block">Calls out each exercise and your rest so you can keep your phone down. Your screen stays on while it's running.</span></span></label><button class="btn small ghost" id="vtest" style="margin-top:8px">Test voice</button></div>` : ""}
       <div class="card"><h3>Warm up, about ${w.warmupMinutes} minutes</h3>${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).map((x, i) => `<label class="check"><input type="checkbox" data-warm="${i}" ${A.warm.includes(i) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</div>
       ${all.map((it, idx) => exCard(it, idx, it.pull || (idx === w.items.length && w.pullup))).join("")}
       ${w.cardio ? `<div class="ex" id="cardioCard"><button class="ex-hero" data-vid="${EX[w.cardio.id].videos[0].id}" data-ex="${w.cardio.id}" style="--pc:${pat(EX[w.cardio.id])[1]}"><img loading="lazy" src="${thumbHQ(EX[w.cardio.id].videos[0].id)}" alt=""><span class="play">${I.play}</span><span class="num">Finisher</span></button>
@@ -1036,6 +1036,7 @@
     $("#finish").onclick = () => { keepAwake(false); finishFlow(); };
     if ($("#vcoach")) $("#vcoach").onchange = e => { S.settings.voice = e.target.checked; save(); if (S.settings.voice) { keepAwake(true); sayItem(nextOpen(0), "Voice coach is on."); } else { try { speechSynthesis.cancel(); } catch (x) {} keepAwake(false); } };
     if (S.settings.voice) keepAwake(true);
+    if ($("#vtest")) $("#vtest").onclick = testVoice;
     updateProgress();
   }
 
@@ -2439,7 +2440,33 @@
 
   // ---------- Voice coach ----------
   const canSpeak = "speechSynthesis" in window;
-  function say(text) { if (!S.settings.voice || !canSpeak) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1; u.pitch = 1; speechSynthesis.speak(u); } catch (e) { } }
+  let voices = [];
+  function loadVoices() { try { voices = speechSynthesis.getVoices() || []; } catch (e) { } }
+  if (canSpeak) { loadVoices(); try { speechSynthesis.addEventListener("voiceschanged", loadVoices); } catch (e) { } }
+  // Phones (iPhones most of all) can drop a line that starts right after cancel(), so only cancel when something is playing and give it a beat.
+  function speakNow(text, hooks) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = 1; u.pitch = 1; u.volume = 1;
+    const v = voices.find(x => /^en[-_]US/i.test(x.lang) && x.localService) || voices.find(x => /^en/i.test(x.lang));
+    if (v) u.voice = v;
+    if (hooks) { u.onstart = hooks.start; u.onerror = e => { if (!/interrupted|canceled/.test(e.error || "")) hooks.fail(e.error); }; }
+    try { speechSynthesis.resume(); } catch (e) { }
+    speechSynthesis.speak(u);
+  }
+  function say(text, force, hooks) {
+    if ((!S.settings.voice && !force) || !canSpeak) return;
+    try {
+      if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(() => { try { speakNow(text, hooks); } catch (e) { } }, 150); }
+      else speakNow(text, hooks);
+    } catch (e) { if (hooks) hooks.fail("blocked"); }
+  }
+  function testVoice() {
+    if (!canSpeak) { toast("This browser can't speak out loud. Try Safari on iPhone or Chrome on Android."); return; }
+    let heard = false;
+    const fail = () => { if (heard) return; heard = true; toast("Your phone didn't play the voice. On iPhone, flip the silent switch off and turn the volume up, then try again."); };
+    say("This is your voice coach. If you can hear me, you're all set.", true, { start: () => { heard = true; }, fail });
+    setTimeout(fail, 3000);
+  }
   let wakeLock = null;
   async function keepAwake(on) { try { if (on && "wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; } } catch (e) { } }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.settings.voice && location.hash.startsWith("#/workout")) keepAwake(true); });
@@ -2513,7 +2540,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 24</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 25</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
