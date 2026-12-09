@@ -76,7 +76,7 @@ function statsView(u) {
   const ln = localNow(u.tz)
   const thisWeek = s.week === mondayOf(ln.iso, ln.dow)
   return { done: thisWeek ? s.done || 0 : 0, goal: s.goal || 3, moves: thisWeek ? s.moves || 0 : 0, last: s.last || null, streak: s.streak || 0,
-    lost: u.share_progress && s.lost > 0 ? s.lost : null, today: ln.iso }
+    lost: u.share_progress && s.lost > 0 ? s.lost : null, today: ln.iso, away: s.pause && s.pause >= ln.iso ? 1 : 0 }
 }
 
 function cleanStats(s) {
@@ -87,7 +87,7 @@ function cleanStats(s) {
     lost: Math.max(-999, Math.min(999, Math.round((Number(s.lost) || 0) * 10) / 10)), days: Array.isArray(s.days) ? s.days.map(Number).filter((d) => d >= 0 && d <= 6).slice(0, 7) : [],
     next: /^[ABC]$/.test(s.next) ? s.next : 'A', mins: n(s.mins, 120), name: clean(s.name, 30),
     total: n(s.total, 10000), wins: n(s.wins, 10000), why: clean(s.why, 160), start: date(s.start), hard: date(s.hard),
-    faith: s.faith === 0 ? 0 : 1, plateau: s.plateau ? 1 : 0, ready: s.ready ? 1 : 0 }
+    faith: s.faith === 0 ? 0 : 1, plateau: s.plateau ? 1 : 0, ready: s.ready ? 1 : 0, pause: date(s.pause) }
 }
 
 export default async function handler(req, res) {
@@ -562,7 +562,9 @@ export default async function handler(req, res) {
           return { id: p.id, status: p.status, mine: p.requested_by === u.id, user: { id: o.id, display: o.display, username: o.username, last_seen: unix(o.last_seen) },
             stats: p.status === 'active' && o.share_workouts ? statsView(o) : null, last_msg: last ? { kind: last.kind, from_me: last.from_id === u.id, created: unix(last.created_at) } : null }
         })
-        return json(res, 200, { partners: list, me: { id: u.id, username: u.username } })
+        const ask = await run(db.from('fit_config').select('value').eq('key', 'match:' + u.id).maybeSingle())
+        let match = null; try { match = ask ? JSON.parse(ask.value).at || null : null } catch (e) { match = null }
+        return json(res, 200, { partners: list, me: { id: u.id, username: u.username }, match })
       }
       case 'partner_request': {
         const u = await auth(); approved(u); await throttle('partner', 20, 3600)
@@ -578,6 +580,59 @@ export default async function handler(req, res) {
         await run(db.from('fit_partners').insert({ a_id: a, b_id: z, requested_by: u.id }))
         await pushTo([o.id], { title: 'Accountability partner request', body: `${u.display} wants to be your accountability partner.`, url: '/fit/#/partners', tag: 'partner' })
         return json(res, 200, { ok: true, display: o.display })
+      }
+      // Asking the church to pair you with someone. The request sits in fit_config as match:<user id> until an admin pairs you or you cancel.
+      case 'match_ask': {
+        const u = await auth(); approved(u); await throttle('match', 6, 86400)
+        await run(db.from('fit_config').upsert({ key: 'match:' + u.id, value: JSON.stringify({ at: Math.floor(Date.now() / 1000), note: clean(b.note, 200) }) }, { onConflict: 'key' }))
+        await pushTo(await adminIds(), { title: 'Someone would like a partner', body: `${u.display} asked to be paired with an accountability partner.`, url: '/fit/#/admin', tag: 'match' }, 'admin')
+        return json(res, 200, { ok: true })
+      }
+      case 'match_cancel': {
+        const u = await auth()
+        await run(db.from('fit_config').delete().eq('key', 'match:' + u.id))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_matches': {
+        const u = await auth(); admin(u)
+        const rows = await run(db.from('fit_config').select('key, value').like('key', 'match:%'))
+        const asks = rows.map((r) => { let v = {}; try { v = JSON.parse(r.value) } catch (e) { v = {} } return { id: parseInt(r.key.slice(6), 10), at: v.at || 0, note: v.note || '' } }).filter((r) => r.id)
+        if (!asks.length) return json(res, 200, { list: [] })
+        const ids = asks.map((r) => r.id)
+        const people = await run(db.from('fit_users').select('id, display, username, stats, status, suspended').in('id', ids))
+        const pa = await run(db.from('fit_partners').select('a_id, b_id').eq('status', 'active').in('a_id', ids))
+        const pb = await run(db.from('fit_partners').select('a_id, b_id').eq('status', 'active').in('b_id', ids))
+        const count = (id) => [...pa, ...pb].filter((p, i, all) => (p.a_id === id || p.b_id === id) && all.findIndex((q) => q.a_id === p.a_id && q.b_id === p.b_id) === i).length
+        const byId = Object.fromEntries(people.filter((p) => p.status === 'approved' && !p.suspended).map((p) => [p.id, p]))
+        const list = asks.filter((r) => byId[r.id]).sort((x, y) => x.at - y.at).map((r) => {
+          const p = byId[r.id], st = p.stats || {}
+          return { id: p.id, display: p.display, username: p.username, note: r.note, at: r.at, partners: count(p.id), start: st.start || null, last: st.last || null, days: (st.days || []).length, mins: st.mins || 0 }
+        })
+        return json(res, 200, { list })
+      }
+      // Pairs someone who asked for a partner with another member. If both asked, they're partners right away.
+      // Otherwise the other person gets a regular partner request they can accept or decline.
+      case 'admin_pair': {
+        const u = await auth(); admin(u)
+        const cols = 'id, display, status, suspended'
+        const one = await run(db.from('fit_users').select(cols).eq('id', parseInt(b.id, 10)).maybeSingle())
+        const two = await run(db.from('fit_users').select(cols).eq('username', clean(b.username, 24).toLowerCase().replace(/^@/, '')).maybeSingle())
+        if (!one || !two) throw new Fail('No one with that username.')
+        if (one.status !== 'approved' || two.status !== 'approved' || one.suspended || two.suspended) throw new Fail('Both people need approved accounts.')
+        if (one.id === two.id) throw new Fail('Pick two different people.')
+        const [lo, hi] = one.id < two.id ? [one.id, two.id] : [two.id, one.id]
+        const have = await run(db.from('fit_partners').select('id, status').eq('a_id', lo).eq('b_id', hi).maybeSingle())
+        if (have) throw new Fail(have.status === 'active' ? "They're already partners." : 'There is already a request waiting between them.')
+        const asked = await run(db.from('fit_config').select('key').in('key', ['match:' + one.id, 'match:' + two.id]))
+        const both = asked.length === 2
+        await run(db.from('fit_partners').insert({ a_id: lo, b_id: hi, requested_by: one.id, ...(both ? { status: 'active' } : {}) }))
+        await run(db.from('fit_config').delete().in('key', both ? ['match:' + one.id, 'match:' + two.id] : ['match:' + one.id]))
+        if (both) await pushTo([one.id, two.id], { title: 'You have an accountability partner', body: 'The church paired you up. Go say hello.', url: '/fit/#/partners', tag: 'partner' })
+        else {
+          await pushTo([two.id], { title: 'Accountability partner request', body: `${one.display} is looking for a partner, and the church thought of you.`, url: '/fit/#/partners', tag: 'partner' })
+          await pushTo([one.id], { title: 'We found you a partner', body: `We asked ${two.display}. You'll hear as soon as they answer.`, url: '/fit/#/partners', tag: 'partner' })
+        }
+        return json(res, 200, { ok: true, active: both, display: two.display })
       }
       case 'partner_respond': {
         const u = await auth(); approved(u); const p = await pairFor(b.id, u.id)
@@ -1135,7 +1190,9 @@ export default async function handler(req, res) {
           const planned = (s.days || []).includes(ln.dow)
           const done = s.week === mondayOf(ln.iso, ln.dow) ? s.done || 0 : 0
           const loggedToday = s.last === ln.iso
-          const gap = s.last ? daysBetween(s.last, ln.iso) : 0
+          if (s.pause && s.pause >= ln.iso) continue
+          const base = s.pause && (!s.last || s.pause > s.last) ? s.pause : s.last
+          const gap = base ? daysBetween(base, ln.iso) : 0
           const seed = Number(ln.iso.replace(/-/g, '')) + u.id
           const f = { name: (s.name || '').split(' ')[0], why: s.why, lost: s.lost, streak: s.streak, total: s.total || 0, done, goal, next: s.next, mins: s.mins, gap, faith: s.faith !== 0, wins: s.wins || 0 }
           const mine = log.get(u.id) || []
