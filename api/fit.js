@@ -335,6 +335,12 @@ export default async function handler(req, res) {
   try {
     if (GROUP_ACTIONS.has(a)) approved(await auth())
     switch (a) {
+      case 'invite_info': {
+        await throttle('invite', 60, 3600)
+        const name = clean(b.username, 24).toLowerCase().replace(/^@/, '')
+        const o = /^[a-z0-9_]{3,24}$/.test(name) ? await run(db.from('fit_users').select('display').eq('username', name).eq('status', 'approved').eq('suspended', false).maybeSingle()) : null
+        return json(res, 200, { display: o ? o.display : null })
+      }
       case 'register': {
         await throttle('reg', 5, 3600)
         const username = clean(b.username, 24).toLowerCase()
@@ -350,7 +356,10 @@ export default async function handler(req, res) {
         if (email && !emailOk(email)) throw new Fail('That email address does not look right.')
         if (email && await run(db.from('fit_users').select('id').eq('email', email).maybeSingle())) throw new Fail('That email is already on another account. Try Sign in instead.')
         const u = await run(db.from('fit_users').insert({ username, pass: await hashPassword(pass), display, signup_note: clean(b.note, 300) || null, ...(email ? { email } : {}) }).select(COLS).single())
-        await pushTo(await adminIds(), { title: 'New sign up waiting', body: `${display} (@${username}) asked to join Renewed Strength.`, url: '/fit/#/admin', tag: 'signup' }, 'admin').catch(() => {})
+        const ref = clean(b.ref, 24).toLowerCase().replace(/^@/, '')
+        const inviter = ref && ref !== username ? await run(db.from('fit_users').select('id, display').eq('username', ref).eq('status', 'approved').eq('suspended', false).maybeSingle()) : null
+        if (inviter) await db.from('fit_config').upsert({ key: 'invite:' + u.id, value: String(inviter.id) }, { onConflict: 'key' })
+        await pushTo(await adminIds(), { title: 'New sign up waiting', body: `${display} (@${username}) asked to join Renewed Strength.${inviter ? ` ${inviter.display} invited them.` : ''}`, url: '/fit/#/admin', tag: 'signup' }, 'admin').catch(() => {})
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u) })
       }
       case 'login': {
@@ -564,7 +573,8 @@ export default async function handler(req, res) {
         })
         const ask = await run(db.from('fit_config').select('value').eq('key', 'match:' + u.id).maybeSingle())
         let match = null; try { match = ask ? JSON.parse(ask.value).at || null : null } catch (e) { match = null }
-        return json(res, 200, { partners: list, me: { id: u.id, username: u.username }, match })
+        const invited = await run(db.from('fit_config').select('key').like('key', 'invite:%').eq('value', String(u.id)))
+        return json(res, 200, { partners: list, me: { id: u.id, username: u.username }, match, invited: invited.length })
       }
       case 'partner_request': {
         const u = await auth(); approved(u); await throttle('partner', 20, 3600)
@@ -769,6 +779,9 @@ export default async function handler(req, res) {
       case 'admin_overview': {
         const u = await auth(); admin(u)
         const pending = await run(db.from('fit_users').select('id, username, display, signup_note, created_at').eq('status', 'pending').order('created_at'))
+        const invs = pending.length ? await run(db.from('fit_config').select('key, value').in('key', pending.map((p) => 'invite:' + p.id))) : []
+        const invBy = Object.fromEntries(invs.map((r) => [parseInt(r.key.slice(7), 10), parseInt(r.value, 10)]))
+        const invNames = await names(Object.values(invBy))
         const reports = await run(db.from('fit_forum_reports').select('*').eq('resolved', false).order('id', { ascending: false }).limit(50))
         const tIds = reports.filter((r) => r.kind === 'topic').map((r) => r.target), rIds = reports.filter((r) => r.kind === 'reply').map((r) => r.target)
         const ts = tIds.length ? await run(db.from('fit_topics').select('id, user_id, title, body, hidden').in('id', tIds)) : []
@@ -776,7 +789,7 @@ export default async function handler(req, res) {
         const who = await names([...reports.map((r) => r.reporter_id), ...ts.map((t) => t.user_id), ...rs.map((r) => r.user_id)])
         const members = await run(db.from('fit_users').select('id, username, display, status, suspended, is_admin, created_at, last_seen').eq('status', 'approved').order('display').limit(500))
         return json(res, 200, {
-          pending: pending.map((p) => ({ id: p.id, username: p.username, display: p.display, note: p.signup_note || '', created: unix(p.created_at) })),
+          pending: pending.map((p) => ({ id: p.id, username: p.username, display: p.display, note: p.signup_note || '', created: unix(p.created_at), invited_by: invNames[invBy[p.id]]?.display || null })),
           reports: reports.map((r) => { const c = r.kind === 'topic' ? ts.find((t) => t.id === r.target) : rs.find((x) => x.id === r.target)
             return { id: r.id, kind: r.kind, target: r.target, reason: r.reason || '', created: unix(r.created_at), reporter: who[r.reporter_id]?.display || 'Someone',
               content: c ? { text: r.kind === 'topic' ? c.title + '\n' + c.body : c.body, author: who[c.user_id]?.display || 'Someone', author_id: c.user_id, hidden: c.hidden ? 1 : 0, topic_id: r.kind === 'topic' ? c.id : c.topic_id } : null } }),
@@ -786,6 +799,11 @@ export default async function handler(req, res) {
         const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
         await run(db.from('fit_users').update({ status: 'approved' }).eq('id', id).eq('status', 'pending'))
         await pushTo([id], { title: "You're in", body: 'Your Renewed Strength account was approved. Partners, the forum, and groups are open to you now.', url: '/fit/#/partners', tag: 'approved' })
+        const inv = await run(db.from('fit_config').select('value').eq('key', 'invite:' + id).maybeSingle())
+        if (inv) {
+          const who = await run(db.from('fit_users').select('display, username').eq('id', id).maybeSingle())
+          if (who) await pushTo([parseInt(inv.value, 10)], { title: `${who.display} is in`, body: `Your invite worked. Want to be accountability partners? Their username is @${who.username}.`, url: '/fit/#/partners', tag: 'invite' })
+        }
         return json(res, 200, { ok: true })
       }
       case 'admin_deny': {
