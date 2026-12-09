@@ -1,13 +1,26 @@
-const CACHE = "renewed-v29";
-const SHELL = ["./", "index.html", "css/app.css?v=29", "js/config.js?v=29", "js/exercises.js?v=29", "js/faith.js?v=29", "js/devotions.js?v=29", "js/planner.js?v=29", "js/coach.js?v=29", "js/app.js?v=29", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+const CACHE = "renewed-v30";
+const SHELL = ["./", "index.html", "css/app.css?v=30", "js/config.js?v=30", "js/exercises.js?v=30", "js/faith.js?v=30", "js/devotions.js?v=30", "js/planner.js?v=30", "js/coach.js?v=30", "js/app.js?v=30", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "renewed-notice").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/")) return;
-  // Network first so updates arrive, cache fallback for offline.
-  e.respondWith(fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return r; })
-    .catch(() => caches.match(e.request, { ignoreSearch: false }).then(r => r || caches.match("index.html"))));
+  const keep = r => { if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return r; };
+  // Scripts, styles, and icons carry a version number, so the saved copy is always right. Serve it at once.
+  if (url.search.includes("v=") || url.pathname.includes("/icons/")) {
+    e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(keep)));
+    return;
+  }
+  // Pages: try the network for a fresh copy, but don't keep someone staring at a blank screen on a weak signal.
+  // After 2.5 seconds, show the saved copy and let the fresh one finish in the background for next time.
+  const net = fetch(e.request).then(keep);
+  const saved = () => caches.match(e.request).then(r => r || caches.match("index.html"));
+  e.respondWith(new Promise(resolve => {
+    let done = false; const finish = r => { if (!done && r) { done = true; resolve(r); } };
+    const t = setTimeout(() => saved().then(r => { if (r) finish(r); }), 2500);
+    net.then(r => { clearTimeout(t); finish(r); }).catch(() => { clearTimeout(t); saved().then(r => finish(r || Response.error())); });
+  }));
+  e.waitUntil(net.catch(() => {}));
 });
 
 // Reminders and partner messages from the server.
