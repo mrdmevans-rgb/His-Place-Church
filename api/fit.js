@@ -87,7 +87,8 @@ function cleanStats(s) {
     lost: Math.max(-999, Math.min(999, Math.round((Number(s.lost) || 0) * 10) / 10)), days: Array.isArray(s.days) ? s.days.map(Number).filter((d) => d >= 0 && d <= 6).slice(0, 7) : [],
     next: /^[ABC]$/.test(s.next) ? s.next : 'A', mins: n(s.mins, 120), name: clean(s.name, 30),
     total: n(s.total, 10000), wins: n(s.wins, 10000), why: clean(s.why, 160), start: date(s.start), hard: date(s.hard),
-    faith: s.faith === 0 ? 0 : 1, plateau: s.plateau ? 1 : 0, ready: s.ready ? 1 : 0, pause: date(s.pause) }
+    faith: s.faith === 0 ? 0 : 1, plateau: s.plateau ? 1 : 0, ready: s.ready ? 1 : 0, pause: date(s.pause),
+    vc: n(s.vc, 100), vo: s.vo ? 1 : 0, tired: n(s.tired, 100) }
 }
 
 export default async function handler(req, res) {
@@ -810,12 +811,14 @@ export default async function handler(req, res) {
         const ts = tIds.length ? await run(db.from('fit_topics').select('id, user_id, title, body, hidden').in('id', tIds)) : []
         const rs = rIds.length ? await run(db.from('fit_replies').select('id, user_id, topic_id, body, hidden').in('id', rIds)) : []
         const who = await names([...reports.map((r) => r.reporter_id), ...ts.map((t) => t.user_id), ...rs.map((r) => r.user_id)])
-        const members = await run(db.from('fit_users').select('id, username, display, status, suspended, is_admin, created_at, last_seen').eq('status', 'approved').order('display').limit(500))
+        const members = await run(db.from('fit_users').select('id, username, display, status, suspended, is_admin, created_at, last_seen, stats').eq('status', 'approved').order('display').limit(500))
+        const vcUsed = members.filter((m) => (m.stats?.vc || 0) > 0).length, vcOn = members.filter((m) => m.stats?.vo).length, worn = members.filter((m) => (m.stats?.tired || 0) > 0).length
         return json(res, 200, {
           pending: pending.map((p) => ({ id: p.id, username: p.username, display: p.display, note: p.signup_note || '', created: unix(p.created_at), invited_by: invNames[invBy[p.id]]?.display || null })),
           reports: reports.map((r) => { const c = r.kind === 'topic' ? ts.find((t) => t.id === r.target) : rs.find((x) => x.id === r.target)
             return { id: r.id, kind: r.kind, target: r.target, reason: r.reason || '', created: unix(r.created_at), reporter: who[r.reporter_id]?.display || 'Someone',
               content: c ? { text: r.kind === 'topic' ? c.title + '\n' + c.body : c.body, author: who[c.user_id]?.display || 'Someone', author_id: c.user_id, hidden: c.hidden ? 1 : 0, topic_id: r.kind === 'topic' ? c.id : c.topic_id } : null } }),
+          voice: { used: vcUsed, on: vcOn, total: members.length }, worn,
           members: members.map((m) => ({ id: m.id, username: m.username, display: m.display, suspended: m.suspended ? 1 : 0, admin: m.is_admin ? 1 : 0, last_seen: unix(m.last_seen) })) })
       }
       case 'admin_approve': {
