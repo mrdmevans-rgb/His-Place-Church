@@ -7,10 +7,13 @@
   const lb = v => (Math.round(v * 10) / 10).toLocaleString("en-US");
   // Someone's why, trimmed to a short phrase that still reads naturally inside a sentence.
   const why = f => {
-    let w = String(f.why || "").replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "");
-    if (w.length < 3) return "";
-    if (w.length > 80) w = w.slice(0, 80).replace(/\s+\S*$/, "");
-    return w;
+    const all = String(f.why || "").replace(/\s+/g, " ").trim();
+    const tidy = t => t.trim().replace(/[.!?,;:]+$/, "");
+    if (all.length <= 80) return tidy(all).length >= 3 ? tidy(all) : "";
+    // Too long to quote whole: use the sentence that best says what they want, if one fits.
+    const parts = all.split(/(?<=[.!?])\s*(?=[A-Z])/).map(tidy).filter(t => t.length >= 8 && t.length <= 80);
+    const best = parts.find(t => /\b(want|to be|so I can|for my|be able)\b/i.test(t) && !/\breasons?\b/i.test(t)) || parts.find(t => !/\breasons?\b/i.test(t));
+    return best || "";
   };
   const hi = f => (f.name ? ", " + f.name : "");
   const plural = (n, one, many) => (n === 1 ? one : many);

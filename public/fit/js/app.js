@@ -47,6 +47,7 @@
   const colorFor = s => ["#9be15d", "#3ec7e0", "#ff4f5e", "#ffc542", "#a98bff", "#ff8ad8"][[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % 6];
 
   const I = {
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.6-3.4 8.4-8 9-4.6-.6-8-4.4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
     today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>',
     plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
     log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>',
@@ -443,7 +444,7 @@
     const fn = routes[name] || routes.today;
     const showTabs = !["welcome", "disclaimer", "setup", "workout", "story", "install"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
-    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (["forum", "community", "admin", "activity", "challenges", "devotions"].includes(name) && a.dataset.r === "partners")));
+    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (["forum", "community", "challenges", "devotions"].includes(name) && a.dataset.r === "partners")));
     window.scrollTo(0, 0);
     fn(arg);
   }
@@ -452,7 +453,7 @@
   tabs.innerHTML = `<div class="navbrand"><img src="icons/icon-192.png" alt="">${APP}</div>` + [["today", "Today", I.today], ["plan", "Plan", I.plan], ["log", "Progress", I.log], ["library", "Library", I.lib], ["partners", "Community", I.group], ["settings", "Settings", I.gear, "deskonly"]]
     .map(([r, l, i, c]) => `<a href="#/${r}" data-r="${r}" class="${c || ""}">${i}<span>${l}</span></a>`).join("");
 
-  const header = (title, sub, opts = {}) => `<div class="top">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Back">${I.back}</a>` : ""}<div class="grow"><div class="date">${esc(sub || new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</div><h1 style="margin:0">${esc(title)}</h1></div>${opts.noGear ? "" : `<a class="iconbtn" href="#/settings" aria-label="Settings">${I.gear}</a>`}</div>`;
+  const header = (title, sub, opts = {}) => `<div class="top">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Back">${I.back}</a>` : ""}<div class="grow"><div class="date">${esc(sub || new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</div><h1 style="margin:0">${esc(title)}</h1></div>${S.community.user && S.community.user.admin && !opts.noAdmin ? `<a class="iconbtn admbtn" href="#/admin" aria-label="Admin">${I.shield}</a>` : ""}${opts.noGear ? "" : `<a class="iconbtn" href="#/settings" aria-label="Settings">${I.gear}</a>`}</div>`;
 
   // ---------- Welcome & legal ----------
   const SUNRISE = `<svg class="sunrise" viewBox="0 0 400 170" role="img" aria-label="An eagle over mountains at sunrise">
@@ -1076,7 +1077,12 @@
   routes.library = () => {
     const groups = [["all", "All"], ["mine", "Fits me"], ["squat", "Legs"], ["hinge", "Hips"], ["push", "Push"], ["pull", "Pull"], ["core", "Core"], ["cardio", "Cardio"], ["mobility", "Stretch"], ["pullup", "Pull up"]];
     let f = sessionStorage.getItem("libf") || "mine", qy = "";
-    app.innerHTML = `${header("Exercise library", EXERCISES.length + " moves with videos")}
+    app.innerHTML = `${header("Library", EXERCISES.length + " exercise videos and more")}
+      <div class="card tight"><div class="vlabel" style="margin-bottom:8px">More for the journey</div><div class="row wrap" style="gap:8px">
+        <a class="btn small" href="#/devotions">${I.heart} Devotionals</a><a class="btn small" href="#/food">Food habits and health notes</a>
+        <a class="btn small" href="#/stories">Member stories</a><a class="btn small" href="#/story">Why this app exists</a>
+        ${matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "" : `<a class="btn small" href="#/install">Install the app</a>`}</div></div>
+      <h3 style="margin:18px 0 10px">Exercises</h3>
       <input type="text" id="lq" placeholder="Search exercises" aria-label="Search exercises" style="margin-bottom:10px">
       <div class="row wrap" id="lf" style="margin-bottom:12px;gap:6px">${groups.map(([k, l]) => `<button class="btn small ${k === f ? "primary" : "ghost"}" data-f="${k}">${l}</button>`).join("")}</div>
       <div class="libgrid" id="ll"></div>`;
@@ -1247,7 +1253,6 @@
       <div class="card"><h3>Your plan</h3><p class="small muted">Changed equipment, schedule, or goals? Update your info and the plan rebuilds around it. Your history stays.</p><a class="btn block" href="#/setup/1">Update my info</a>
         <button class="btn ghost block" id="restart" style="margin-top:8px">Restart plan at week 1</button></div>
       <div class="card"><h3>Your why</h3><p class="small muted">Shown to you on the hard days.</p><textarea id="whyEdit" maxlength="200" placeholder="I want to...">${esc(P().why || "")}</textarea><button class="btn block" id="whySave2" style="margin-top:10px">Save</button></div>
-      <div class="card"><h3>More for the journey</h3><div class="list linklist"><a href="#/food">Food habits and health notes</a><a href="#/devotions">Devotionals</a><a href="#/install">Install the app on your phone</a><a href="#/challenges">Church challenges</a><a href="#/stories">Member stories</a><a href="#/story">Why this app exists</a></div></div>
       <div class="card" id="remcard"></div>
       <div class="card"><h3>Display</h3>
         <label class="check"><input type="checkbox" id="th" ${S.settings.theme === "light" ? "checked" : ""}><span>Light mode</span></label>
@@ -1286,7 +1291,7 @@
 
   // ---------- Community hub: partners, forum, groups, admin ----------
   const isApproved = () => S.community.user && (S.community.user.status === "approved" || S.community.user.admin);
-  const commTabs = on => `<div class="seg commtabs">${[["partners", "Partners"], ["challenges", "Challenges"], ["forum", "Forum"], ["community", "Groups"]].concat(S.community.user && S.community.user.admin ? [["admin", "Admin"]] : [])
+  const commTabs = on => `<div class="seg commtabs">${[["partners", "Partners"], ["challenges", "Challenges"], ["forum", "Forum"], ["community", "Groups"]]
     .map(([r, l]) => `<a href="#/${r}" class="${r === on ? "on" : ""}">${l}</a>`).join("")}</div>`;
   let meAt = 0;
   async function communityReady(title, tab) {
@@ -1447,8 +1452,8 @@
   routes.admin = async () => {
     if (!(await communityReady("Admin", "admin"))) return;
     if (!S.community.user.admin) return go("#/partners");
-    let d, st = { stories: [] }; try { [d, st] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] }))]); } catch (e) { app.innerHTML = `${header("Admin")}${commTabs("admin")}<div class="card">${esc(e.message)}</div>`; return; }
-    app.innerHTML = `${header("Admin", "Keep it safe and kind")}${commTabs("admin")}
+    let d, st = { stories: [] }; try { [d, st] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] }))]); } catch (e) { app.innerHTML = `${header("Admin", "", { back: "#/today", noAdmin: true })}<div class="card">${esc(e.message)}</div>`; return; }
+    app.innerHTML = `${header("Admin", "Keep it safe and kind", { back: "#/today", noAdmin: true })}
       <div class="row" style="gap:10px;margin-bottom:14px"><a class="btn grow" href="#/challenges">${I.star} Church challenges</a><a class="btn grow" href="#/devotions">${I.heart} Devotionals</a></div>
       <a class="btn primary block" href="#/activity" style="margin:-4px 0 14px">${I.log} Activity dashboard</a>
       <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
@@ -2186,7 +2191,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 16</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 17</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
