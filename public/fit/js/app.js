@@ -2537,7 +2537,7 @@
       <label class="field"><span>Voice</span><select id="vname"></select></label>
       <label class="field"><span>Speed</span><select id="vrate">${[["0.85", "Slower"], ["0.95", "Normal"], ["1.08", "A little faster"]].map(([v, t]) => `<option value="${v}" ${v === r ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="check"><input type="checkbox" id="vcheer" ${cheerOn() ? "checked" : ""}><span><b>Encouragement along the way</b><span class="small muted" style="display:block">Cheers you on between sets, at halfway, and on your last exercise${S.settings.faith !== false ? ", with a Bible verse now and then during rest" : ""}.</span></span></label>
-      <button class="btn small ghost" id="vprev">Hear it</button>
+      <div class="row" style="align-items:center"><button class="btn small ghost" id="vprev">Hear it</button><a class="small" href="#/voicetest">Not working? Run a voice check</a></div>
       <details style="margin-top:10px"><summary class="small">Want a more natural voice?</summary><p class="small muted">On iPhone, open Settings, then Accessibility, Spoken Content, Voices, and English. Download a voice marked Enhanced or Premium, like Ava or Zoe. Close and reopen this app, and it'll usually show up at the top of the list here.</p><p class="small muted">On Android, open your phone's Settings and search for Text to speech. Pick Speech Services by Google and download the English voice you like best.</p></details></div>`;
   }
   function bindVoiceCard() {
@@ -2560,6 +2560,43 @@
       if (!S.active || !S.settings.voice || !location.hash.startsWith("#/workout") || $(".timer")) return;
       say(pickCheer(it.time ? "hold" : "during"));
     }, (it.time ? Math.max(8, delay - 10) : delay) * 1000);
+  }
+  // Voice check page. Each button plays speech a different way so we can learn which one a phone allows.
+  const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+  let vtCtx = null;
+  routes.voicetest = () => {
+    const standalone = !!(window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
+    const ios = (navigator.userAgent.match(/OS (\d+)_(\d+)/) || []).slice(1).join(".");
+    const tests = [["beep", "A beep (not a voice)"], ["plain", "Voice, plain"], ["wav", "Voice after a silent sound"], ["ctx", "Voice after waking the speaker"], ["app", "Voice the way the coach does it"]];
+    app.innerHTML = `${header("Voice check", "Settings", { back: "#/settings/voice" })}
+      <div class="card"><p class="small">Tap each button one at a time and listen. Then take a screenshot of this page and send it over.</p>
+      <p class="tiny muted">Home screen app: ${standalone ? "yes" : "no"}. iPhone software: ${ios || "not an iPhone"}. Voices found: <span id="vtn">${canSpeak ? speechSynthesis.getVoices().length : "none"}</span>.</p></div>
+      ${tests.map(([k, t]) => `<div class="card tight"><button class="btn block" data-vt="${k}">${t}</button><p class="small muted" id="vt-${k}" style="margin:8px 0 0">Not tried yet</p></div>`).join("")}`;
+    $$("[data-vt]").forEach(b => b.onclick = () => runVoiceTest(b.dataset.vt));
+  };
+  function runVoiceTest(k) {
+    const out = $("#vt-" + k), log = [], show = () => { if (out) out.textContent = log.join(", ") || "Nothing happened"; };
+    const text = "Testing, one, two, three.";
+    const watch = u => {
+      u.onstart = () => { log.push("started"); show(); };
+      u.onend = () => { log.push("finished"); show(); };
+      u.onerror = e => { log.push("error " + (e.error || "unknown")); show(); };
+      setTimeout(() => { if (!log.length) log.push(`no start after 3 seconds (speaking ${speechSynthesis.speaking ? "yes" : "no"}, waiting ${speechSynthesis.pending ? "yes" : "no"})`); show(); }, 3000);
+    };
+    try {
+      if (k === "beep") {
+        const C = window.AudioContext || window.webkitAudioContext; if (!C) { log.push("no audio support"); return show(); }
+        vtCtx = vtCtx || new C(); vtCtx.resume();
+        const o = vtCtx.createOscillator(), g = vtCtx.createGain(); o.frequency.value = 660; g.gain.value = 0.2; o.connect(g); g.connect(vtCtx.destination);
+        o.start(); o.stop(vtCtx.currentTime + 0.4); log.push("played, state " + vtCtx.state); return show();
+      }
+      if (!canSpeak) { log.push("speech not available"); return show(); }
+      if (k === "wav") { const a = new Audio(SILENT_WAV); a.play().then(() => {}).catch(e => { log.push("sound blocked " + e.name); show(); }); }
+      if (k === "ctx") { const C = window.AudioContext || window.webkitAudioContext; if (C) { vtCtx = vtCtx || new C(); vtCtx.resume(); const b = vtCtx.createBuffer(1, 1, 22050), src = vtCtx.createBufferSource(); src.buffer = b; src.connect(vtCtx.destination); src.start(0); } }
+      if (k === "app") { const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = Number(S.settings.voiceRate) || 0.95; const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } watch(u); speechSynthesis.cancel(); speechSynthesis.resume(); speechSynthesis.speak(u); }
+      else { const u = new SpeechSynthesisUtterance(text); watch(u); speechSynthesis.speak(u); }
+      log.push("sent"); show();
+    } catch (e) { log.push("crashed " + e.message); show(); }
   }
   const doneLead = () => cheerOn() ? pickCheer("exdone") : "Nice work.";
   function nextOpen(from) { const A = S.active; for (let i = from; i < A.items.length; i++) if (!A.items[i].skip && !itemDone(A.items[i])) return i; return A.items.length; }
@@ -2626,7 +2663,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 26</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 27</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
