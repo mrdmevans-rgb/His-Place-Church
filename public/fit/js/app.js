@@ -2490,15 +2490,16 @@
     u.lang = "en-US"; u.rate = Number(S.settings.voiceRate) || 0.95; u.pitch = 1; u.volume = 1;
     const v = pickVoice();
     if (v) { u.voice = v; u.lang = v.lang; }
-    if (hooks) { u.onstart = hooks.start; u.onerror = e => { if (!/interrupted|canceled/.test(e.error || "")) hooks.fail(e.error); }; }
+    if (hooks) { u.onstart = hooks.start; u.onend = hooks.start; u.onerror = e => { if (!/interrupted|canceled/.test(e.error || "")) hooks.fail(e.error); }; }
     try { speechSynthesis.resume(); } catch (e) { }
     speechSynthesis.speak(u);
   }
   function say(text, force, hooks) {
     if ((!S.settings.voice && !force) || !canSpeak) return;
     try {
-      if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(() => { try { speakNow(text, hooks); } catch (e) { } }, 150); }
-      else speakNow(text, hooks);
+      // iPhone home screen apps play this fine when it's sent right away. A delay can lose the tap that allowed sound.
+      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+      speakNow(text, hooks);
     } catch (e) { if (hooks) hooks.fail("blocked"); }
   }
   function testVoice(line) {
@@ -2506,7 +2507,8 @@
     let heard = false;
     const fail = () => { if (heard) return; heard = true; toast("Your phone didn't play the voice. On iPhone, flip the silent switch off and turn the volume up, then try again."); };
     say(typeof line === "string" ? line : "This is your voice coach. If you can hear me, you're all set.", true, { start: () => { heard = true; }, fail });
-    setTimeout(fail, 3000);
+    // Some iPhones never send the start signal, so also count it as working if the phone says it's still talking.
+    setTimeout(() => { if (!heard && canSpeak && (speechSynthesis.speaking || speechSynthesis.pending)) heard = true; fail(); }, 6000);
   }
   let wakeLock = null;
   async function keepAwake(on) { try { if (on && "wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; } } catch (e) { } }
@@ -2663,7 +2665,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 27</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 28</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
