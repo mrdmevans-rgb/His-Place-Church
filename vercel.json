@@ -93,5 +93,10 @@
       "path": "/api/backup",
       "schedule": "15 7 * * 1"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "claude/**": false
+    }
+  }
 }

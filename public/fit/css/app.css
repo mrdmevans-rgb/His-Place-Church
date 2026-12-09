@@ -458,3 +458,13 @@ a.card.topic:hover { background: var(--card2); }
 .chart .bhit.on path { opacity: .7; }
 .chart .ctip { color: var(--text); font-weight: 700; }
 @media (max-width: 360px) { .stiles { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- Get set up list ---------- */
+.setlist { list-style: none; margin: 10px 0 6px; padding: 0; }
+.setlist li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.setlist li:first-child { border-top: 0; }
+.setlist li p { margin: 4px 0 8px; }
+.setlist .sdot { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; margin-top: 1px; }
+.setlist li.done .sdot { background: var(--green); border-color: var(--green); color: #111; }
+.setlist li.done b { color: var(--muted); text-decoration: line-through; font-weight: 600; }
+.setlist .sdot svg { width: 15px; height: 15px; }

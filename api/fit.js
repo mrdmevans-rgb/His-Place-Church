@@ -313,7 +313,7 @@ export default async function handler(req, res) {
     const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
     const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
     const off = `${SITE}/api/fit?a=mail_off&u=${t.id}&k=${mailKey(t.id)}`
-    const why = personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
+    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
     return {
       from: `Renewed Strength <${addr}>`, to: [t.email], subject: title,
       headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
@@ -363,7 +363,11 @@ export default async function handler(req, res) {
         await db.from('fit_tokens').delete().eq('token', sha(String(req.headers['x-token'] || '')))
         return json(res, 200, { ok: true })
       }
-      case 'me': return json(res, 200, { user: publicUser(await auth()) })
+      case 'me': {
+        const u = await auth()
+        const r = await run(db.from('fit_users').select('email').eq('id', u.id).maybeSingle())
+        return json(res, 200, { user: publicUser(u), has_email: r && r.email ? 1 : 0 })
+      }
       case 'update_me': {
         const u = await auth()
         const display = clean(b.display ?? u.display, 40) || u.username
@@ -904,6 +908,25 @@ export default async function handler(req, res) {
         const u = await auth()
         await run(db.from('fit_users').update({ push_prefs: { ...prefsOf(u), mail: !!b.on } }).eq('id', u.id))
         return json(res, 200, { ok: true, mail: b.on ? 1 : 0 })
+      }
+      case 'admin_broadcast': {
+        const u = await auth(); admin(u)
+        const title = clean(b.title, 80), body = clean(b.body, 300)
+        if (title.length < 2 || body.length < 2) throw new Fail('Add a title and a message.')
+        const people = (await run(db.from('fit_users').select('id, email, push_prefs, suspended').eq('status', 'approved'))).filter((x) => !x.suspended)
+        const withPush = new Set((await run(db.from('fit_push').select('user_id'))).map((r) => r.user_id))
+        const byPush = people.filter((x) => withPush.has(x.id) && prefsOf(x).church)
+        const byMail = process.env.RESEND_API_KEY ? people.filter((x) => !withPush.has(x.id) && x.email && prefsOf(x).mail) : []
+        const counts = { everyone: people.length, push: byPush.length, email: byMail.length, none: people.length - byPush.length - byMail.length }
+        if (b.preview) return json(res, 200, { ok: true, ...counts })
+        // One message to everyone per day, so a double tap can't send it twice.
+        const day = new Date().toISOString().slice(0, 10)
+        const { error } = await db.from('fit_push_log').insert({ user_id: u.id, kind: 'broadcast', day })
+        if (error) throw new Fail('A message already went to everyone today. Try again tomorrow.')
+        let devices = 0, emailed = 0
+        try { devices = await pushTo(byPush.map((x) => x.id), { title, body, url: '/fit/#/today', tag: 'broadcast' }, 'admin') } catch (e) { console.error('broadcast push:', e?.message || e) }
+        try { if (byMail.length) emailed = (await sendEmails(byMail.map((x) => coachEmail(x, title, body, 'all')))).sent || 0 } catch (e) { console.error('broadcast email:', e?.message || e) }
+        return json(res, 200, { ok: true, ...counts, devices, emailed })
       }
       case 'admin_checkin': {
         // A personal note from an admin to someone who's gone quiet. Push first, email if that's all they have.
