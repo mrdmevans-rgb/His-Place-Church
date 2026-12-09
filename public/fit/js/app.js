@@ -931,13 +931,14 @@
   }
 
   let timerInt = null;
-  function restTimer(secs, after) {
+  function restTimer(secs, after, onEnd) {
     clearInterval(timerInt); let t = secs; let el = $(".timer");
     if (!el) { el = document.createElement("div"); el.className = "timer"; document.body.appendChild(el); }
     const draw = () => { el.innerHTML = `<b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}</b><div class="grow small">Rest. Breathe slow and easy.</div><button class="btn small" id="t30">+30s</button><button class="btn small ghost" id="tskip">Skip</button>`;
-      $("#t30", el).onclick = () => { t += 30; draw(); }; $("#tskip", el).onclick = () => { clearInterval(timerInt); el.remove(); }; };
+      $("#t30", el).onclick = () => { t += 30; draw(); }; $("#tskip", el).onclick = () => { clearInterval(timerInt); el.remove(); if (onEnd) onEnd(true); }; };
     draw();
-    timerInt = setInterval(() => { t--; if (t === 10) say("10 seconds."); if (t <= 0) { clearInterval(timerInt); el.remove(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast("Rest's up. Next set when you're ready."); say(after || "Rest's up. Next set when you're ready."); } else { const b = $("b", el); if (b) b.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; } }, 1000);
+    const mid = secs >= 40 ? Math.floor(secs / 2) : -1;
+    timerInt = setInterval(() => { t--; if (t === 10) say("10 seconds."); if (t === mid && cheerOn() && Math.random() < 0.67) say(restCheer()); if (t <= 0) { clearInterval(timerInt); el.remove(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast("Rest's up. Next set when you're ready."); say(after || "Rest's up. Next set when you're ready."); if (onEnd) onEnd(false); } else { const b = $("b", el); if (b) b.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; } }, 1000);
   }
 
   routes.workout = () => {
@@ -952,7 +953,7 @@
       <div class="banner stop small"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</div>
       ${p.limitNote ? `<div class="banner info small"><b>Your note:</b> ${esc(p.limitNote)}</div>` : ""}
       ${w.comeback ? `<div class="banner info small"><b>Comeback week.</b> 2 sets of everything, lighter than usual. Finish feeling like you could do more.</div>` : ""}
-      ${canSpeak ? `<div class="card tight"><label class="check" style="margin:0"><input type="checkbox" id="vcoach" ${S.settings.voice ? "checked" : ""}><span><b>Voice coach</b><span class="small muted" style="display:block">Calls out each exercise and your rest so you can keep your phone down. Your screen stays on while it's running.</span></span></label><button class="btn small ghost" id="vtest" style="margin-top:8px">Test voice</button></div>` : ""}
+      ${canSpeak ? `<div class="card tight"><label class="check" style="margin:0"><input type="checkbox" id="vcoach" ${S.settings.voice ? "checked" : ""}><span><b>Voice coach</b><span class="small muted" style="display:block">Calls out each exercise and your rest so you can keep your phone down. Your screen stays on while it's running.</span></span></label><div class="row" style="margin-top:8px;align-items:center"><button class="btn small ghost" id="vtest">Test voice</button><a class="small" href="#/settings/voice">Change voice and encouragement</a></div></div>` : ""}
       <div class="card"><h3>Warm up, about ${w.warmupMinutes} minutes</h3>${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).map((x, i) => `<label class="check"><input type="checkbox" data-warm="${i}" ${A.warm.includes(i) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</div>
       ${all.map((it, idx) => exCard(it, idx, it.pull || (idx === w.items.length && w.pullup))).join("")}
       ${w.cardio ? `<div class="ex" id="cardioCard"><button class="ex-hero" data-vid="${EX[w.cardio.id].videos[0].id}" data-ex="${w.cardio.id}" style="--pc:${pat(EX[w.cardio.id])[1]}"><img loading="lazy" src="${thumbHQ(EX[w.cardio.id].videos[0].id)}" alt=""><span class="play">${I.play}</span><span class="num">Finisher</span></button>
@@ -1013,17 +1014,21 @@
       const refresh = () => { card.classList.toggle("complete", itemDone(rec)); updateProgress(); };
       $$("input[data-f]", card).forEach(inp => inp.oninput = () => { rec.sets[inp.dataset.s][inp.dataset.f] = inp.value; save(); });
       $$("[data-done]", card).forEach(btn => btn.onclick = () => {
-        const s = rec.sets[btn.dataset.done]; s.done = !s.done;
+        const s = rec.sets[btn.dataset.done]; s.done = !s.done; clearMid();
         if (s.done) { fillReps(idx, s); $(`input[data-f=reps][data-s="${btn.dataset.done}"]`, card).value = s.reps; }
         btn.classList.toggle("on", s.done); btn.setAttribute("aria-pressed", s.done); save(); refresh();
         const restS = Planner.phaseFor(A.week) === 1 ? 75 : 60, name = EX[rec.id].name, doneN = rec.sets.filter(x => x.done).length;
-        if (s.done && !itemDone(rec)) { restTimer(restS, `Rest's up. Set ${doneN + 1} of ${name}. Go when you're ready.`); say(`Set ${doneN} done. Rest ${restS} seconds.`); }
-        if (itemDone(rec)) { toast("Nice. On to the next one."); sayItem(nextOpen(0), "Nice work."); }
+        if (s.done && !itemDone(rec)) {
+          const last = cheerOn() && doneN + 1 === rec.sets.length;
+          restTimer(restS, last ? `Rest's up. ${pickCheer("lastset").replace("{n}", name)}` : `Rest's up. Set ${doneN + 1} of ${name}. Go when you're ready.`, skipped => midSetCue(idx, skipped ? 20 : 25));
+          say(`Set ${doneN} done. ${cheerOn() && Math.random() < 0.6 ? pickCheer("set") : ""} Rest ${restS} seconds.`);
+        }
+        if (itemDone(rec)) { toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead()); }
       });
       if ($("[data-alldone]", card)) $("[data-alldone]", card).onclick = () => {
         rec.sets.forEach((s, si) => { s.done = true; fillReps(idx, s); const inp = $(`input[data-f=reps][data-s="${si}"]`, card); if (inp) inp.value = s.reps; });
         $$("[data-done]", card).forEach(b => { b.classList.add("on"); b.setAttribute("aria-pressed", "true"); });
-        save(); refresh(); toast("Nice. On to the next one."); sayItem(nextOpen(0), "Nice work.");
+        save(); refresh(); toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead());
         const nx = card.nextElementSibling; if (nx && nx.classList.contains("ex")) nx.scrollIntoView({ behavior: "smooth", block: "start" });
       };
       if ($("[data-adjust]", card)) $("[data-adjust]", card).onclick = () => adjustModal(rec.id, { idx });
@@ -1033,7 +1038,7 @@
     if ($("#cardioDone")) $("#cardioDone").onchange = e => { A.cardioDone = e.target.checked; save(); updateProgress(); };
     $("#discard").onclick = () => { if (confirm("Discard this workout? Nothing will be saved.")) { S.active = null; save(); go("#/today"); } };
     $("#quick2").onclick = () => quickLog(todayISO(), A.label);
-    $("#finish").onclick = () => { keepAwake(false); finishFlow(); };
+    $("#finish").onclick = () => { keepAwake(false); clearMid(); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
     if ($("#vcoach")) $("#vcoach").onchange = e => { S.settings.voice = e.target.checked; save(); if (S.settings.voice) { keepAwake(true); sayItem(nextOpen(0), "Voice coach is on."); } else { try { speechSynthesis.cancel(); } catch (x) {} keepAwake(false); } };
     if (S.settings.voice) keepAwake(true);
     if ($("#vtest")) $("#vtest").onclick = testVoice;
@@ -1470,6 +1475,7 @@
         <button class="btn ghost block" id="restart" style="margin-top:8px">Restart plan at week 1</button></div>
       <div class="card"><h3>Your why</h3><p class="small muted">Shown to you on the hard days.</p><textarea id="whyEdit" maxlength="200" placeholder="I want to...">${esc(P().why || "")}</textarea><button class="btn block" id="whySave2" style="margin-top:10px">Save</button></div>
       <div class="card" id="remcard"></div>
+      ${voiceCard()}
       <div class="card"><h3>Put workouts on your calendar</h3><p class="small muted">Adds your workout days to your phone's calendar with an alert 10 minutes before. It works even without notifications turned on.</p><button class="btn block" id="calbtn">${I.clock} Add to my calendar</button></div>
       <div class="card"><h3>Display</h3>
         <label class="check"><input type="checkbox" id="th" ${S.settings.theme === "light" ? "checked" : ""}><span>Light mode</span></label>
@@ -1489,6 +1495,8 @@
     $("#whySave2").onclick = () => { P().why = $("#whyEdit").value.trim(); save(); toast("Saved."); };
     drawReminders($("#remcard"));
     $("#calbtn").onclick = calendarModal;
+    bindVoiceCard();
+    if (arg === "voice") setTimeout(() => { const r = $("#voicecard"); if (r) r.scrollIntoView({ block: "start" }); }, 400);
     if (arg === "why") setTimeout(() => { const w = $("#whyEdit"); if (w) { w.scrollIntoView({ block: "center" }); w.focus(); } }, 150);
     if (arg === "remind") setTimeout(() => { const r = $("#remcard"); if (r) r.scrollIntoView({ block: "start" }); }, 400);
     $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); };
@@ -2441,14 +2449,47 @@
   // ---------- Voice coach ----------
   const canSpeak = "speechSynthesis" in window;
   let voices = [];
-  function loadVoices() { try { voices = speechSynthesis.getVoices() || []; } catch (e) { } }
+  function loadVoices() { try { voices = speechSynthesis.getVoices() || []; } catch (e) { } if ($("#vname")) fillVoices(); }
+  // Phones ship joke voices (Bubbles, Zarvox) and old robotic ones (Fred, Grandpa). Hide those and put the natural sounding ones first.
+  const ODD_VOICE = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|fred|kathy|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley)\b/i;
+  function voiceScore(v) {
+    const n = v.name + " " + (v.voiceURI || ""); let sc = 0;
+    if (/premium/i.test(n)) sc += 60; if (/enhanced/i.test(n)) sc += 45; if (/natural|neural/i.test(n)) sc += 50; if (/google/i.test(n)) sc += 30;
+    if (/^en[-_]US/i.test(v.lang)) sc += 12; else if (/^en[-_](GB|AU|CA|IE|NZ)/i.test(v.lang)) sc += 6;
+    if (/\b(ava|zoe|samantha|allison|evan|nathan|tom|joelle|noelle|susan|aaron|nicky|serena|daniel|karen|moira|aria|jenny|guy)\b/i.test(n)) sc += 8;
+    return sc;
+  }
+  const englishVoices = () => voices.filter(v => /^en/i.test(v.lang) && !ODD_VOICE.test(v.name)).sort((a, b) => voiceScore(b) - voiceScore(a));
+  function pickVoice() { const list = englishVoices(); return (S.settings.voiceName && list.find(v => v.name === S.settings.voiceName)) || list[0]; }
+  const cheerOn = () => S.settings.cheer !== false;
+  const CHEER = {
+    set: ["That's how it's done.", "Good set. Shake it out.", "Strong work.", "You're stronger than you were last month.", "Look at you go.", "Every rep counts, and that one counted.", "Steady and strong.", "Nice and controlled. Keep that up.", "That's a deposit in the bank.", "You showed up, and now you're proving it.", "You're doing a great job. Keep at it.", "You got this.", "Keep going. You're doing great.", "Way to go. Keep it up.", "I'm proud of you. Keep pushing.", "Don't let up now. You're doing awesome.", "That's it. You're crushing it."],
+    lastset: ["Last set of {n}. Give it everything you've got left.", "Final set of {n}. Make this one your best.", "One more set of {n}, and it's in the books.", "Last round of {n}. You've got this."],
+    exdone: ["Nice work.", "That one's done. Well done.", "Checked off. Good job.", "Another one down.", "That's a wrap on that one.", "Great job sticking with it.", "Way to go. You're doing a great job.", "That's it. Keep at it."],
+    half: ["You're halfway there. Keep that same pace.", "Halfway done. The hardest part was starting, and you already did that.", "That's half the workout behind you."],
+    lastex: ["Last exercise. Finish strong.", "This is the final one. Leave it all right here.", "Last one on the list. Bring it home."],
+    rest: ["Slow breath in through your nose. Let it out slow.", "Grab a sip of water if you need it.", "Drop your shoulders and loosen your hands.", "Remember why you started.", "You're doing something today that a lot of people only talk about.", "Rest is part of the work. Enjoy it.", "Think about how good it's going to feel when you're done.", "You're doing a great job. Keep at it.", "You got this. Just a few more breaths.", "Hang in there. You're doing better than you think.", "Keep showing up like this, and nothing can stop you."],
+    verse: ["Isaiah chapter 40, verse 31 says, they that wait upon the Lord shall renew their strength.", "Philippians chapter 4, verse 13 says, I can do all things through Christ which strengtheneth me.", "Nehemiah chapter 8, verse 10 says, the joy of the Lord is your strength.", "Psalm 28, verse 7 says, the Lord is my strength and my shield.", "Second Corinthians chapter 12, verse 9 says, my grace is sufficient for thee: for my strength is made perfect in weakness.", "Joshua chapter 1, verse 9 says, be strong and of a good courage.", "Psalm 73, verse 26 says, God is the strength of my heart, and my portion for ever."],
+    during: ["You're doing great. Keep it up.", "Nice and steady. You got this.", "Keep breathing. Don't hold your breath.", "Smooth and controlled. Good form beats fast reps.", "Stay with it. You're almost there.", "Keep pushing. You're doing a great job.", "A few more. Finish this set strong.", "That's it. Keep that rhythm going.", "You're tougher than this set. Keep at it."],
+    hold: ["Keep holding. You're doing great.", "Breathe through it. You got this.", "Stay tight. Almost there.", "Hold steady. Every second counts."],
+    finish: ["That's a finished workout. Be proud of yourself today.", "Workout done. You kept a promise to yourself.", "You did it. Rest up, eat well, and I'll see you next time.", "All finished. That's one more day of getting stronger."]
+  };
+  const cheerSeen = {};
+  // Random, but never one of the last few lines in that group, so it doesn't sound like a recording.
+  function pickCheer(k) {
+    const list = CHEER[k], seen = cheerSeen[k] || (cheerSeen[k] = []), keep = Math.min(3, list.length - 1);
+    const open = list.map((_, i) => i).filter(i => !seen.includes(i)), i = open[Math.floor(Math.random() * open.length)];
+    seen.push(i); while (seen.length > keep) seen.shift();
+    return list[i];
+  }
+  const restCheer = () => S.settings.faith !== false && Math.random() < 0.35 ? pickCheer("verse") : pickCheer("rest");
   if (canSpeak) { loadVoices(); try { speechSynthesis.addEventListener("voiceschanged", loadVoices); } catch (e) { } }
   // Phones (iPhones most of all) can drop a line that starts right after cancel(), so only cancel when something is playing and give it a beat.
   function speakNow(text, hooks) {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US"; u.rate = 1; u.pitch = 1; u.volume = 1;
-    const v = voices.find(x => /^en[-_]US/i.test(x.lang) && x.localService) || voices.find(x => /^en/i.test(x.lang));
-    if (v) u.voice = v;
+    u.lang = "en-US"; u.rate = Number(S.settings.voiceRate) || 0.95; u.pitch = 1; u.volume = 1;
+    const v = pickVoice();
+    if (v) { u.voice = v; u.lang = v.lang; }
     if (hooks) { u.onstart = hooks.start; u.onerror = e => { if (!/interrupted|canceled/.test(e.error || "")) hooks.fail(e.error); }; }
     try { speechSynthesis.resume(); } catch (e) { }
     speechSynthesis.speak(u);
@@ -2460,11 +2501,11 @@
       else speakNow(text, hooks);
     } catch (e) { if (hooks) hooks.fail("blocked"); }
   }
-  function testVoice() {
+  function testVoice(line) {
     if (!canSpeak) { toast("This browser can't speak out loud. Try Safari on iPhone or Chrome on Android."); return; }
     let heard = false;
     const fail = () => { if (heard) return; heard = true; toast("Your phone didn't play the voice. On iPhone, flip the silent switch off and turn the volume up, then try again."); };
-    say("This is your voice coach. If you can hear me, you're all set.", true, { start: () => { heard = true; }, fail });
+    say(typeof line === "string" ? line : "This is your voice coach. If you can hear me, you're all set.", true, { start: () => { heard = true; }, fail });
     setTimeout(fail, 3000);
   }
   let wakeLock = null;
@@ -2474,8 +2515,53 @@
   function sayItem(idx, lead) {
     const A = S.active, all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []), it = all[idx];
     if (!it) { say(A.w.cardio ? `${lead || ""} Strength work is done. Finish with ${EX[A.w.cardio.id].name}. ${A.w.cardio.note}` : `${lead || ""} That's everything. Tap finish when you're ready, and well done.`); return; }
-    say(`${lead || ""} ${A.items.some(r => r.sets.some(x => x.done)) ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.`);
+    const started = A.items.some(r => r.sets.some(x => x.done));
+    let extra = "";
+    if (cheerOn() && started) {
+      const live = A.items.filter(r => !r.skip), done = live.filter(itemDone).length, left = live.length - done;
+      if (left === 1) extra = A.w.cardio ? "Last strength move of the day. Finish strong." : pickCheer("lastex");
+      else if (!A.half && done * 2 >= live.length) { A.half = true; save(); extra = pickCheer("half"); }
+    }
+    say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.`);
+    midSetCue(idx, 40);
   }
+  function fillVoices() {
+    const sel = $("#vname"); if (!sel) return;
+    const list = englishVoices(), cur = pickVoice();
+    sel.innerHTML = list.length ? list.map((v, i) => `<option value="${esc(v.name)}" ${cur && v.name === cur.name ? "selected" : ""}>${esc(v.name.replace(/\s*\(English.*\)$/, ""))}${i === 0 ? ", recommended" : ""}</option>`).join("") : `<option value="">Phone default</option>`;
+  }
+  function voiceCard() {
+    if (!canSpeak) return "";
+    const r = String(Number(S.settings.voiceRate) || 0.95);
+    return `<div class="card" id="voicecard"><h3>Voice coach</h3><p class="small muted">The voice that talks you through workouts. Turn it on from the top of any workout.</p>
+      <label class="field"><span>Voice</span><select id="vname"></select></label>
+      <label class="field"><span>Speed</span><select id="vrate">${[["0.85", "Slower"], ["0.95", "Normal"], ["1.08", "A little faster"]].map(([v, t]) => `<option value="${v}" ${v === r ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="check"><input type="checkbox" id="vcheer" ${cheerOn() ? "checked" : ""}><span><b>Encouragement along the way</b><span class="small muted" style="display:block">Cheers you on between sets, at halfway, and on your last exercise${S.settings.faith !== false ? ", with a Bible verse now and then during rest" : ""}.</span></span></label>
+      <button class="btn small ghost" id="vprev">Hear it</button>
+      <details style="margin-top:10px"><summary class="small">Want a more natural voice?</summary><p class="small muted">On iPhone, open Settings, then Accessibility, Spoken Content, Voices, and English. Download a voice marked Enhanced or Premium, like Ava or Zoe. Close and reopen this app, and it'll usually show up at the top of the list here.</p><p class="small muted">On Android, open your phone's Settings and search for Text to speech. Pick Speech Services by Google and download the English voice you like best.</p></details></div>`;
+  }
+  function bindVoiceCard() {
+    if (!$("#voicecard")) return;
+    fillVoices();
+    $("#vname").onchange = e => { S.settings.voiceName = e.target.value; save(); testVoice("Hi there. This is how I'll sound during your workouts."); };
+    $("#vrate").onchange = e => { S.settings.voiceRate = Number(e.target.value); save(); testVoice("Set one done. Strong work. Rest 60 seconds."); };
+    $("#vcheer").onchange = e => { S.settings.cheer = e.target.checked; save(); };
+    $("#vprev").onclick = () => testVoice(`First up, Glute Bridge. 3 sets of 10 reps. ${cheerOn() ? pickCheer("set") : ""}`);
+  }
+  // One cheer partway through a set. It waits long enough for someone to get going, and stays quiet if they've already tapped done or are resting.
+  let midT = null;
+  const clearMid = () => { clearTimeout(midT); midT = null; };
+  function midSetCue(idx, delay) {
+    clearMid();
+    const A = S.active; if (!A || !S.settings.voice || !cheerOn()) return;
+    const it = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx]; if (!it) return;
+    midT = setTimeout(() => {
+      midT = null;
+      if (!S.active || !S.settings.voice || !location.hash.startsWith("#/workout") || $(".timer")) return;
+      say(pickCheer(it.time ? "hold" : "during"));
+    }, (it.time ? Math.max(8, delay - 10) : delay) * 1000);
+  }
+  const doneLead = () => cheerOn() ? pickCheer("exdone") : "Nice work.";
   function nextOpen(from) { const A = S.active; for (let i = from; i < A.items.length; i++) if (!A.items[i].skip && !itemDone(A.items[i])) return i; return A.items.length; }
 
   // ---------- Comeback week ----------
@@ -2540,7 +2626,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 25</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 26</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
