@@ -9,7 +9,7 @@
   const tabs = document.getElementById("tabs");
 
   // ---------- State ----------
-  const blank = () => ({ profile: null, plan: null, sessions: [], weights: [], activities: [], wins: [], measures: [], comeback: null, habit: null, habitsDone: [], accepted: null, active: null, settings: { theme: "dark", faith: true }, community: { token: null, user: null, group: null } });
+  const blank = () => ({ profile: null, plan: null, sessions: [], weights: [], activities: [], wins: [], measures: [], health: [], breaks: [], comeback: null, habit: null, habitsDone: [], accepted: null, active: null, settings: { theme: "dark", faith: true }, community: { token: null, user: null, group: null } });
   let S;
   try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { S = blank(); }
   // save(false) stores without counting as a change, used when sync writes its own bookkeeping.
@@ -418,7 +418,7 @@
     return { week: isoOf(weekStart()), done: st.workouts, goal: st.tW, moves: S.activities.filter(a => inThisWeek(a.date)).length, last: dates[dates.length - 1] || null,
       streak: streakWeeks(), lost: lostLb() || 0, days: P().dayList || [], next: nextLabel(), mins: S.plan.minutes, name: P().name || "",
       total: strengthCount(), wins: winsList().length, why: P().why || "", start: S.plan.startDate, hard: hardDay(), faith: S.settings.faith === false ? 0 : 1,
-      plateau: plateauNow() ? 1 : 0, ready: readyForMore() === "step" ? 1 : 0 };
+      plateau: plateauNow() ? 1 : 0, ready: readyForMore() === "step" ? 1 : 0, pause: (lastBreak() || {}).until || null };
   }
 
   function thumbStack(ids) { return `<div class="tstack">${ids.slice(0, 3).map(id => `<img loading="lazy" src="${thumb(EX[id].videos[0].id)}" alt="">`).join("")}</div>`; }
@@ -433,14 +433,90 @@
     return { workouts, minutes, days, tW: plan.strengthDays, tM: (plan.strengthDays + plan.moveDays) * plan.minutes, tD: plan.strengthDays + plan.moveDays };
   }
 
+  // A week on a break is skipped, not counted and not held against you. One other empty week is forgiven too,
+  // as long as you were active the week before it, because one bad week shouldn't erase months of work.
   function streakWeeks() {
-    let n = 0; const ws = weekStart();
+    let n = 0, grace = false; const ws = weekStart(), all = [...S.sessions, ...S.activities], br = breaksList();
+    const span = i => { const a = new Date(ws); a.setDate(a.getDate() - 7 * i); const z = new Date(a); z.setDate(z.getDate() + 7); return [a, z]; };
+    const active = i => { const [a, z] = span(i); return all.some(s => { const d = new Date(s.date + "T12:00:00"); return d >= a && d < z; }); };
+    const onBreak = i => { const [a, z] = span(i), lo = isoOf(a), hi = isoOf(new Date(z - 864e5)); return br.some(b => b.from <= hi && b.until >= lo); };
     for (let i = 0; i < 104; i++) {
-      const start = new Date(ws); start.setDate(start.getDate() - 7 * i); const end = new Date(start); end.setDate(end.getDate() + 7);
-      const any = [...S.sessions, ...S.activities].some(s => { const d = new Date(s.date + "T12:00:00"); return d >= start && d < end; });
-      if (any) n++; else if (i > 0) break;
+      if (active(i)) n++;
+      else if (i === 0 || onBreak(i)) continue;
+      else if (!grace && active(i + 1)) grace = true;
+      else break;
     }
     return n;
+  }
+  // ---------- First two weeks: one short note every couple of days ----------
+  const GUIDE = [
+    ["Start slower than you think", "For the first week or two, finish every workout feeling like you could've done more. That's not being lazy. Your joints and tendons need time to catch up with your muscles, and the folks who go all out on day one are usually the ones sitting out sore on day five. Easy and steady wins this."],
+    ["Sore is normal. Sharp isn't.", "A day or two after a workout, your muscles may feel stiff and tender, especially going down stairs or getting out of a chair. That's normal, and it fades as your body adjusts. A short walk actually helps. Pain that's sharp, sits in a joint, or comes with swelling is different. Stop that move and tap Hurts? Swap it next time."],
+    ["How heavy is heavy enough?", "Choose a weight where the last two reps feel like work, but your form still looks like it did on the first rep. If you could knock out five more, go up a little next time. If your form falls apart or you catch yourself holding your breath, go lighter. Bodyweight counts. Plenty of people start with no weights at all."],
+    ["Missed a day? You haven't blown it.", "Kids get sick, work runs late, or you just don't have it in you. One missed workout changes nothing. What matters is the next one. Don't try to make it up by doubling up. Just get back to your plan where you left off."],
+    ["Don't let the scale boss you around", "In the early weeks, the scale can do strange things. New exercise makes your muscles hold extra water while they repair, so some people see the number creep up at first. That's not fat. Weigh once a week at the same time and watch the trend over a month. Notice the other changes too, like sleep, energy, and how your clothes fit."],
+    ["You weren't meant to do this alone", "Most people who stick with it have somebody in their corner. Ask a friend to be your accountability partner, or ask the church to pair you with someone. Share a win or a struggle in the forum. Ask for prayer when it's hard. Letting people help is part of the plan, not a sign of weakness."],
+    ["Two weeks in", "Look at what you've done. Two weeks ago this was just an idea, and now it's something you do. The workouts probably feel a little easier than they did at first. That's your body getting stronger. Keep at it. Before long the app may suggest a little more, and you'll be ready for it."]
+  ];
+  // Shows the next unread note, no more than one a day, starting on day 1 and catching up through day 21.
+  function guideCard() {
+    if (!S.plan || !S.plan.startDate) return "";
+    const day = daysAgo(S.plan.startDate) + 1, seen = S.settings.guideSeen || 0;
+    if (day < 1 || day > 21 || seen >= GUIDE.length || seen > Math.floor((day - 1) / 2) || S.settings.guideDay === todayISO()) return "";
+    const [t, b] = GUIDE[seen];
+    return `<div class="card guide"><div class="vlabel">Your first two weeks, note ${seen + 1} of ${GUIDE.length}</div><h3>${esc(t)}</h3><p class="small">${esc(b)}</p><div class="row between"><button class="btn small" id="guideok">Got it</button><a class="tiny" href="#/guide">See them all</a></div></div>`;
+  }
+  function bindGuide() {
+    if ($("#guideok")) $("#guideok").onclick = () => { S.settings.guideSeen = (S.settings.guideSeen || 0) + 1; S.settings.guideDay = todayISO(); save(); render(); };
+  }
+
+  // ---------- Breaks: sick, traveling, hurt ----------
+  const breaksList = () => (S.breaks || []).filter(b => b && b.id && !(S.deleted || []).includes(b.id));
+  const pauseNow = () => { const t = todayISO(); return breaksList().find(b => b.from <= t && b.until >= t) || null; };
+  const lastBreak = () => breaksList().sort((a, b) => a.until < b.until ? -1 : 1).pop() || null;
+  const BREAK_WHY = [["sick", "I'm sick"], ["travel", "I'm traveling"], ["hurt", "I'm hurt or recovering"], ["other", "Life happened"]];
+  const plusDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoOf(d); };
+  function pauseCard(b) {
+    const head = { sick: "Rest up and get well", travel: "Safe travels", hurt: "Heal up first" }[b.why] || "Take the time you need";
+    const tail = b.why === "hurt" ? "When you're ready, check with your doctor before you start back." : b.why === "sick" ? "Sleep, fluids, and rest are your workout right now." : "A short walk is a bonus if you feel up to it, but nothing's expected.";
+    return `<div class="card brk"><span class="pill blue">On a break</span><h2 style="margin-top:10px">${head}</h2>
+      <p class="muted">Your break runs through ${fmtDate(b.until)}. Your streak is safe, and reminders are paused until then. ${tail}</p>
+      <div class="row"><button class="btn primary grow" id="brkend">I'm back</button><button class="btn grow" id="brkmore">I need more time</button></div></div>`;
+  }
+  function breakModal() {
+    modal(`<h2>Take a break</h2><p class="small muted">Life happens. While you're on a break, reminders stop and your streak is protected. When you come back, the app helps you ease back in.</p>
+      <div class="seg" id="bwhy" style="flex-wrap:wrap">${BREAK_WHY.map(([k, l], i) => `<button class="btn small ${i ? "ghost" : "primary"}" data-bw="${k}">${l}</button>`).join("")}</div>
+      <label class="field" style="margin-top:12px"><span>For how long?</span><select id="blen"><option value="3">3 days</option><option value="7" selected>1 week</option><option value="14">2 weeks</option><option value="21">3 weeks</option><option value="28">4 weeks</option></select></label>
+      <p class="tiny muted">You can come back early or add more time.</p>
+      <button class="btn primary block" id="bgo">Start my break</button>`, (bg, close) => {
+      let why = "sick";
+      $$("[data-bw]", bg).forEach(b => b.onclick = () => { why = b.dataset.bw; $$("[data-bw]", bg).forEach(x => x.className = "btn small " + (x === b ? "primary" : "ghost")); });
+      $("#bgo", bg).onclick = () => {
+        const t = todayISO(), n = Number($("#blen", bg).value) || 7;
+        S.breaks = [...(S.breaks || []), { id: uid(), from: t, until: plusDays(t, n - 1), why }];
+        if (S.active && !S.active.items.some(it => it.sets.some(x => x.done))) S.active = null;
+        save(); close(); toast("Your break is set. Take care of yourself."); render();
+      };
+    });
+  }
+  function bindBreak() {
+    if ($("#brkgo")) $("#brkgo").onclick = breakModal;
+    const b = pauseNow(); if (!b) return;
+    if ($("#brkend")) $("#brkend").onclick = () => {
+      const t = todayISO();
+      if (b.from >= t) { S.breaks = (S.breaks || []).filter(x => x.id !== b.id); S.deleted = [...(S.deleted || []), b.id]; }
+      else S.breaks = (S.breaks || []).map(x => x.id === b.id ? { ...x, until: plusDays(t, -1) } : x);
+      save(); toast("Welcome back. We missed you."); render();
+    };
+    if ($("#brkmore")) $("#brkmore").onclick = () => modal(`<h2>More time</h2><p class="small muted">No rush. Your break runs through ${fmtDate(b.until)} right now.</p>
+      <label class="field"><span>Add</span><select id="bmore"><option value="3">3 more days</option><option value="7" selected>1 more week</option><option value="14">2 more weeks</option></select></label>
+      <button class="btn primary block" id="bmgo">Save</button>`, (bg, close) => {
+      $("#bmgo", bg).onclick = () => {
+        const n = Number($("#bmore", bg).value) || 7, until = plusDays(b.until, n), cap = plusDays(b.from, 59);
+        S.breaks = (S.breaks || []).map(x => x.id === b.id ? { ...x, until: until > cap ? cap : until } : x);
+        save(); close(); toast(until > cap ? "Breaks top out at about two months. Set as long as we can." : "Done. Take the time you need."); render();
+      };
+    });
   }
 
   function rings(st) {
@@ -645,6 +721,7 @@
     const isDay = (p.dayList || []).includes(dow);
     const doneToday = S.sessions.some(s => s.date === todayISO());
     const going = S.active && S.active.date === todayISO();
+    const brk = pauseNow();
     const stale = going && (S.active.prog || "") !== (Planner.tune(p).program || "");
     const label = going ? S.active.label : nextLabel();
     const w = going ? S.active.w : planWorkout(p, S.plan, label, week());
@@ -669,12 +746,15 @@
       <div>
       ${doneToday ? `<div class="card win"><div class="bigcheck">${I.check}</div><h2>You showed up today.</h2><p class="muted">That's done and logged. Hydrate, eat something good, and rest well.</p><a class="btn block" href="#/log">See your progress</a></div>` : ""}
       ${stale && !doneToday ? `<div class="banner info small"><b>This workout is from your old plan.</b> You started it before you switched programs. <button class="btn small" id="restale" style="margin-top:8px">Switch to your new plan</button></div>` : ""}
-      ${!doneToday ? comebackCard() : ""}
-      ${!doneToday && (going || (isDay && !moveDay)) ? upNext : ""}
-      ${!doneToday && !going && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><button class="btn primary block" id="logmove">Log activity</button></div>` : ""}
-      ${!doneToday && !going && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
+      ${brk && !doneToday && !going ? pauseCard(brk) : ""}
+      ${!doneToday && !brk ? comebackCard() : ""}
+      ${!doneToday && (going || (!brk && isDay && !moveDay)) ? upNext : ""}
+      ${!doneToday && !going && !brk && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><button class="btn primary block" id="logmove">Log activity</button></div>` : ""}
+      ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
           <div class="row"><button class="btn grow" id="logmove">Log a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div></div>` : ""}
+      ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
       </div></div>
+      ${guideCard()}
       ${setupCard()}
       ${checkinCard()}
       <div id="dtoday"></div>
@@ -701,7 +781,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindDevoShare(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindBreak(); bindGuide(); bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
@@ -1109,7 +1189,7 @@
     app.innerHTML = `${header("Library", EXERCISES.length + " exercise videos and more")}
       <div class="card tight"><div class="vlabel" style="margin-bottom:8px">More for the journey</div><div class="row wrap" style="gap:8px">
         <a class="btn small" href="#/devotions">${I.heart} Devotionals</a><a class="btn small" href="#/food">Food habits and health notes</a>
-        <a class="btn small" href="#/stories">Member stories</a><a class="btn small" href="#/story">Why this app exists</a>
+        <a class="btn small" href="#/guide">Your first two weeks</a><a class="btn small" href="#/stories">Member stories</a><a class="btn small" href="#/story">Why this app exists</a>
         ${matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "" : `<a class="btn small" href="#/install">Install the app</a>`}</div></div>
       <h3 style="margin:18px 0 10px">Exercises</h3>
       <input type="text" id="lq" placeholder="Search exercises" aria-label="Search exercises" style="margin-bottom:10px">
@@ -1141,6 +1221,7 @@
         ${ws.length > 1 ? chart(ws) : `<p class="small muted" style="margin:10px 0 0">Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.</p>`}</div>
       ${winsCard()}
       ${measCard()}
+      ${healthCard()}
       <div class="card" id="photos"></div>
       <div class="card"><h3>Badges</h3><p class="tiny muted" style="margin:-4px 0 8px">Tap a badge you've earned to make a picture to share.</p>${badgeShelf()}</div>
       <div class="card"><div class="row between"><h3 style="margin:0">History</h3><button class="btn small" id="adda">Log activity</button></div>
@@ -1150,7 +1231,7 @@
       $("#ws", bg).onclick = () => { const lb = Number($("#wv", bg).value); if (!lb) return toast("Enter a weight."); const d = $("#wd", bg).value || todayISO(); S.weights = S.weights.filter(x => x.date !== d).concat({ date: d, lb }); save(); close(); render(); };
     });
     $("#adda").onclick = () => logActivity(); bindWins(); drawPhotos();
-    $("#addm").onclick = measModal;
+    $("#addm").onclick = measModal; $("#addh").onclick = healthModal;
     if ($("#sharein")) $("#sharein").onclick = () => { const l = measList(); const t = MEAS.reduce((a, [k]) => { const f = l.find(m => m[k]), z = [...l].reverse().find(m => m[k]); return f && z && f !== z ? a + (f[k] - z[k]) : a; }, 0); shareCard({ big: `${Math.round(t * 10) / 10} in`, title: "gone so far", sub: "The scale isn't the only way to measure progress." }); };
     if ($("#sharelb")) $("#sharelb").onclick = () => shareCard({ big: `${lost} lb`, title: "down so far", sub: "One workout, one meal, one day at a time." });
     $$("[data-sharebadge]").forEach(m => m.onclick = () => shareCard(badgeCard(BADGES.find(b => b.id === m.dataset.sharebadge))));
@@ -1360,6 +1441,7 @@
   const avatar = (name, key) => `<div class="avatar" style="background:${colorFor(key || name)}">${esc((name || "?")[0].toUpperCase())}</div>`;
   function lastWorkoutText(st) {
     if (!st) return "Keeps workouts private";
+    if (st.away) return "Taking a break right now";
     if (!st.last) return "No workouts logged yet";
     const d = Math.round((new Date(st.today + "T12:00:00") - new Date(st.last + "T12:00:00")) / 864e5);
     return d <= 0 ? "Worked out today" : d === 1 ? "Last workout yesterday" : `Last workout ${d} days ago`;
@@ -1383,7 +1465,7 @@
       const d = await loadPartners(); const active = d.partners.filter(p => p.status === "active"), asks = d.partners.filter(p => p.status === "pending" && !p.mine);
       if (!$("#ptoday")) return;
       const away = st => st && st.last ? Math.round((new Date(st.today + "T12:00:00") - new Date(st.last + "T12:00:00")) / 864e5) : 0;
-      const quiet = active.filter(p => away(p.stats) >= 4).sort((a, b) => away(b.stats) - away(a.stats))[0];
+      const quiet = active.filter(p => p.stats && !p.stats.away && away(p.stats) >= 4).sort((a, b) => away(b.stats) - away(a.stats))[0];
       box.innerHTML = (quiet ? `<div class="card quietp"><div class="row">${avatar(quiet.user.display, quiet.user.username)}<div class="grow"><b>${esc(quiet.user.display)} has been quiet</b><div class="tiny muted">${esc(lastWorkoutText(quiet.stats))}</div></div></div>
         <p class="small" style="margin:10px 0">A word from you could be just what gets them moving again. Keep it kind. Everybody has weeks like this.</p>
         <div class="row"><button class="btn small primary grow" data-pnudge="${quiet.id}">${I.bell} Send a nudge</button><button class="btn small grow" data-pcheer="${quiet.id}">${I.heart} Cheer</button></div></div>` : "")
@@ -1405,12 +1487,20 @@
       <div class="card"><h3>Add a partner</h3><p class="small muted">Ask them for their username, or share yours: <b class="copyme">@${esc(d.me.username)}</b></p>
         <div class="row"><input type="text" id="pu" maxlength="25" autocapitalize="none" placeholder="their username" aria-label="Partner username"><button class="btn primary" id="padd">Send</button></div>
         ${outgoing.length ? `<ul class="list" style="margin-top:10px">${outgoing.map(p => `<li class="row between"><span class="small">Waiting on ${esc(p.user.display)} (@${esc(p.user.username)})</span><button class="btn small ghost" data-cancel="${p.id}">Cancel</button></li>`).join("")}</ul>` : ""}</div>
+      ${d.match ? `<div class="card"><h3>Finding you a partner</h3><p class="small muted">You asked ${ago(d.match)}. Someone from the church is looking for a good fit, and you'll get a notification when they find one.</p><button class="btn small ghost" id="mcancel">Never mind</button></div>`
+        : `<div class="card"><h3>Not sure who to ask?</h3><p class="small muted">Ask the church to pair you with someone. We'll look for a person who's a good fit for you.</p><button class="btn ${active.length ? "" : "primary"} block" id="mask">Find me a partner</button></div>`}
       <div class="card"><h3>Being a good partner</h3><ul class="small" style="padding-left:20px;margin:0"><li>Cheer every workout you see. It takes two seconds and it matters.</li><li>Nudge when someone's been quiet for a few days. Keep it kind.</li><li>Share your week's plan so they can hold you to it.</li><li>Pray for each other. Some weeks that's the biggest help.</li></ul></div>`;
     bindPartnerButtons();
     $("#padd").onclick = async () => { const n = $("#pu").value.trim(); if (!n) return toast("Enter their username."); try { const r = await api("partner_request", { username: n }); toast("Request sent to " + r.display + "."); partnersAt = 0; render(); } catch (e) { toast(e.message); } };
     $$("[data-acc]").forEach(b => b.onclick = async () => { try { await api("partner_respond", { id: b.dataset.acc, accept: true }); toast("You're partners now."); partnersAt = 0; render(); } catch (e) { toast(e.message); } });
     $$("[data-dec]").forEach(b => b.onclick = async () => { try { await api("partner_respond", { id: b.dataset.dec, accept: false }); partnersAt = 0; render(); } catch (e) { toast(e.message); } });
     $$("[data-cancel]").forEach(b => b.onclick = async () => { try { await api("partner_end", { id: b.dataset.cancel }); partnersAt = 0; render(); } catch (e) { toast(e.message); } });
+    if ($("#mcancel")) $("#mcancel").onclick = async () => { try { await api("match_cancel"); partnersAt = 0; render(); } catch (e) { toast(e.message); } };
+    if ($("#mask")) $("#mask").onclick = () => modal(`<h2>Find me a partner</h2><p class="small muted">Someone from the church will pair you with a person who's a good fit. They'll see your display name and how your week is going, never your weight.</p>
+      <label class="field"><span>Anything that would help us choose? (optional)</span><textarea id="mnote" maxlength="200" placeholder="I'm just starting out. Mornings work best for me."></textarea></label>
+      <button class="btn primary block" id="mgo">Ask for a partner</button>`, (bg, close) => {
+      $("#mgo", bg).onclick = async () => { try { await api("match_ask", { note: $("#mnote", bg).value.trim() }); close(); toast("Got it. We'll find you someone."); partnersAt = 0; render(); } catch (e) { toast(e.message); } };
+    });
   };
 
   async function partnerThread(id) {
@@ -1488,13 +1578,16 @@
   routes.admin = async () => {
     if (!(await communityReady("Admin", "admin"))) return;
     if (!S.community.user.admin) return go("#/partners");
-    let d, st = { stories: [] }; try { [d, st] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] }))]); } catch (e) { app.innerHTML = `${header("Admin", "", { back: "#/today", noAdmin: true })}<div class="card">${esc(e.message)}</div>`; return; }
+    let d, st = { stories: [] }, mt = { list: [] }; try { [d, st, mt] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] })), api("admin_matches").catch(() => ({ list: [] }))]); } catch (e) { app.innerHTML = `${header("Admin", "", { back: "#/today", noAdmin: true })}<div class="card">${esc(e.message)}</div>`; return; }
     app.innerHTML = `${header("Admin", "Keep it safe and kind", { back: "#/today", noAdmin: true })}
       <div class="row" style="gap:10px;margin-bottom:14px"><a class="btn grow" href="#/challenges">${I.star} Church challenges</a><a class="btn grow" href="#/devotions">${I.heart} Devotionals</a></div>
       <a class="btn primary block" href="#/activity" style="margin:-4px 0 10px">${I.log} Activity dashboard</a>
       <button class="btn block" id="bcast" style="margin:0 0 14px">${I.bell} Message everyone</button>
       <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
         <div class="row"><button class="btn small primary" data-appr="${p.id}">Approve</button><button class="btn small danger" data-deny="${p.id}" data-name="${esc(p.display)}">Deny</button></div></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody waiting right now.</p>`}</div>
+      <div class="card"><h3>Partner requests (${mt.list.length})</h3>${mt.list.length ? `<ul class="list">${mt.list.map(r => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b>${esc(r.display)}</b> <span class="small muted">@${esc(r.username)}, asked ${ago(r.at)}</span>
+        <div class="tiny muted">${[r.start ? "started " + fmtDate(r.start) : "", r.days ? r.days + " workout days a week" : "", r.last ? "last workout " + fmtDate(r.last) : "no workouts yet", r.partners ? r.partners + (r.partners > 1 ? " partners" : " partner") + " already" : ""].filter(Boolean).join(", ")}</div>
+        ${r.note ? `<div class="small" style="margin-top:4px"><i>${esc(r.note)}</i></div>` : ""}</div><button class="btn small primary" data-pair="${r.id}">Pair</button></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody's asked right now.</p>`}</div>
       <div class="card"><h3>Stories waiting (${st.stories.filter(x => x.status === "pending").length})</h3>${st.stories.filter(x => x.status === "pending").length ? `<ul class="list">${st.stories.filter(x => x.status === "pending").map(x => `<li><div class="small muted">${esc(x.name)}, ${ago(x.created)}${x.show_name ? "" : ", posting without their name"}${x.lost ? ", " + x.lost + " lb down" : ""}</div><div class="quote small">${esc(x.body)}</div>
         <div class="row tools"><button class="btn small primary" data-stset="${x.id}:approved">Post it</button><button class="btn small ghost" data-stset="${x.id}:hidden">Don't post</button></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nothing to review.</p>`}
         ${st.stories.some(x => x.status === "approved") ? `<details class="tips" style="margin-top:10px"><summary>Posted stories (${st.stories.filter(x => x.status === "approved").length})</summary><div class="in"><ul class="list">${st.stories.filter(x => x.status === "approved").map(x => `<li class="row between"><span class="small grow">${esc(x.name)}: ${esc(x.body.slice(0, 90))}${x.body.length > 90 ? "..." : ""}</span><button class="btn small ghost" data-stset="${x.id}:hidden">Take down</button></li>`).join("")}</ul></div></details>` : ""}</div>
@@ -1504,6 +1597,19 @@
         <p class="tiny muted" style="margin:10px 0 0">Admins can approve sign ups, handle reports, start church challenges, and post devotionals.</p></div>`;
     const again = () => routes.admin();
     if ($("#bcast")) $("#bcast").onclick = broadcast;
+    $$("[data-pair]").forEach(b => b.onclick = () => {
+      const r = mt.list.find(x => x.id === Number(b.dataset.pair)), others = mt.list.filter(x => x.id !== r.id);
+      modal(`<h2>Pair ${esc(r.display)}</h2><p class="small muted">${others.length ? "Pick someone else who asked, and they'll be partners right away. Or type any member's username, and they'll get a request to accept." : "Type a member's username. They'll get a request they can accept or decline."}</p>
+        ${others.length ? `<div class="row wrap" style="gap:6px;margin-bottom:10px">${others.map(o => `<button class="btn small ghost" data-pick="${esc(o.username)}">${esc(o.display)}</button>`).join("")}</div>` : ""}
+        <input type="text" id="pairu" maxlength="25" autocapitalize="none" placeholder="their username" aria-label="Username">
+        <button class="btn primary block" id="pairgo" style="margin-top:10px">Pair them</button>`, (bg, close) => {
+        $$("[data-pick]", bg).forEach(x => x.onclick = () => { $("#pairu", bg).value = x.dataset.pick; $$("[data-pick]", bg).forEach(y => y.className = "btn small " + (y === x ? "primary" : "ghost")); });
+        $("#pairgo", bg).onclick = async () => {
+          const u = $("#pairu", bg).value.trim(); if (!u) return toast("Pick someone or type a username.");
+          try { const res = await api("admin_pair", { id: r.id, username: u }); close(); toast(res.active ? "Paired. They're partners now." : `Request sent to ${res.display}.`); routes.admin(); } catch (e) { toast(e.message); }
+        };
+      });
+    });
     $$("[data-appr]").forEach(b => b.onclick = async () => { try { await api("admin_approve", { user_id: b.dataset.appr }); toast("Approved."); again(); } catch (e) { toast(e.message); } });
     $$("[data-deny]").forEach(b => b.onclick = async () => { if (!confirm(`Deny ${b.dataset.name}? Their account will be removed.`)) return; try { await api("admin_deny", { user_id: b.dataset.deny }); toast("Removed."); again(); } catch (e) { toast(e.message); } });
     $$("[data-hide2]").forEach(b => b.onclick = async () => { const [k, x, h] = b.dataset.hide2.split(":"); try { await api("admin_hide", { kind: k, id: x, hidden: h === "1" }); again(); } catch (e) { toast(e.message); } });
@@ -1663,6 +1769,10 @@
     if ($("#hdone")) $("#hdone").onclick = () => { const h = S.habit, t = todayISO(); h.days = (h.days || []).includes(t) ? h.days.filter(d => d !== t) : [...(h.days || []), t]; save(); if (h.days.includes(t)) toast("Nice. Small choices add up."); render(); };
     if ($("#hagain")) $("#hagain").onclick = () => { S.habit = { id: S.habit.id, start: todayISO(), days: [] }; save(); render(); };
   }
+  routes.guide = () => {
+    app.innerHTML = `${header("Your first two weeks", "What to expect when you're starting out", { back: "#/library" })}
+      ${GUIDE.map(([t, b], i) => `<div class="card"><div class="vlabel">Note ${i + 1}</div><h3>${esc(t)}</h3><p class="small" style="margin:0">${esc(b)}</p></div>`).join("")}`;
+  };
   routes.food = () => {
     const cur = S.habit && S.habit.id, done = new Set(S.habitsDone || []);
     app.innerHTML = `${header("Food and health", "One small change at a time", { back: "#/today" })}
@@ -2131,6 +2241,37 @@
       ${rows.length ? `${totalIn > 0 ? `<p class="small" style="margin:8px 0 0"><b style="color:var(--green)">${Math.round(totalIn * 10) / 10} inches gone</b> since ${fmtDate(first.date)}.${totalIn >= 2 ? ` <button class="linkbtn small" id="sharein">Share it</button>` : ""}</p>` : ""}<div class="mgrid">${rows.join("")}</div><p class="tiny muted" style="margin:8px 0 0">Last measured ${fmtDate(last.date)}. Once a month is plenty.</p>`
         : `<p class="small muted" style="margin:8px 0 0">Inches often drop when the scale won't move. Measure once now and once a month, and you'll see changes the scale misses.</p>`}</div>`;
   }
+  const healthList = () => (S.health || []).filter(m => !(S.deleted || []).includes(m.id)).sort((a, b) => a.date < b.date ? -1 : 1);
+  const HEALTH = [["sys", "Blood pressure", m => `${m.sys}/${m.dia}`], ["a1c", "A1C", m => `${m.a1c}%`], ["rhr", "Resting pulse", m => `${m.rhr} bpm`]];
+  function healthCard() {
+    const list = healthList(), firstOf = k => list.find(m => m[k]), lastOf = k => [...list].reverse().find(m => m[k]);
+    const rows = HEALTH.filter(([k]) => lastOf(k)).map(([k, l, show]) => { const a = firstOf(k), b = lastOf(k); return `<div class="mrow"><span>${l}</span><b>${show(b)}</b><span class="muted tiny">${a !== b ? "was " + show(a) : fmtDate(b.date)}</span></div>`; });
+    return `<div class="card"><div class="row between"><h3 style="margin:0">Doctor numbers</h3><button class="btn small" id="addh">${I.plus} Add</button></div>
+      ${rows.length ? `<div class="mgrid">${rows.join("")}</div><p class="tiny muted" style="margin:8px 0 0">Only you can see these. Your doctor is the one to tell you what they mean for you.</p>`
+        : `<p class="small muted" style="margin:8px 0 0">Blood pressure, A1C, and resting heart rate often get better before the scale shows much. Add your numbers after a checkup and watch them change. Only you can see these.</p>`}</div>`;
+  }
+  function healthModal() {
+    const list = healthList();
+    modal(`<h2>Doctor numbers</h2><p class="small muted">Use numbers from a checkup, a pharmacy machine, or a home cuff. Fill in whichever ones you have.</p>
+      <div class="twocol"><label class="field"><span>Blood pressure, top number</span><input type="number" id="hsys" min="70" max="260" inputmode="numeric" placeholder="120"></label>
+      <label class="field"><span>Bottom number</span><input type="number" id="hdia" min="40" max="160" inputmode="numeric" placeholder="80"></label></div>
+      <label class="field"><span>A1C (%)</span><input type="number" id="ha1c" step="0.1" min="3" max="20" inputmode="decimal" placeholder="5.7"><span class="tiny muted">From a blood test. Your doctor's office can tell you your last one.</span></label>
+      <label class="field"><span>Resting heart rate (beats a minute)</span><input type="number" id="hrhr" min="30" max="200" inputmode="numeric" placeholder="70"><span class="tiny muted">Check it in the morning before you get up. Count your pulse for 30 seconds and double it, or read it off a watch.</span></label>
+      <label class="field"><span>Date</span><input type="date" id="hd" value="${todayISO()}" max="${todayISO()}"></label>
+      <button class="btn primary block" id="hs">Save</button>
+      ${list.length ? `<details class="tips" style="margin-top:12px"><summary>Past numbers</summary><div class="in"><ul class="list">${list.slice().reverse().map(m => `<li class="row between"><span class="small">${fmtDate(m.date)}: ${HEALTH.filter(([k]) => m[k]).map(([, l, show]) => l + " " + show(m)).join(", ")}</span><button class="btn small ghost" data-hdel="${m.id}">Delete</button></li>`).join("")}</ul></div></details>` : ""}`, (bg, close) => {
+      $("#hs", bg).onclick = () => {
+        const num = id => Number($(id, bg).value) || 0, m = { id: uid(), date: $("#hd", bg).value || todayISO() };
+        const sys = num("#hsys"), dia = num("#hdia"), a1c = num("#ha1c"), rhr = num("#hrhr");
+        if (sys || dia) { if (!(sys >= 70 && sys <= 260 && dia >= 40 && dia <= 160 && sys > dia)) return toast("Check the blood pressure. Enter both numbers, top one first."); m.sys = Math.round(sys); m.dia = Math.round(dia); }
+        if (a1c) { if (a1c < 3 || a1c > 20) return toast("A1C is usually between 4 and 14."); m.a1c = Math.round(a1c * 10) / 10; }
+        if (rhr) { if (rhr < 30 || rhr > 200) return toast("Check the heart rate. It's beats in one minute."); m.rhr = Math.round(rhr); }
+        if (!m.sys && !m.a1c && !m.rhr) return toast("Enter at least one number.");
+        S.health = (S.health || []).concat(m); save(); close(); toast("Saved."); render();
+      };
+      $$("[data-hdel]", bg).forEach(b => b.onclick = () => { if (!confirm("Delete this entry?")) return; const id = b.dataset.hdel; S.health = (S.health || []).filter(m => m.id !== id); S.deleted = [...(S.deleted || []), id]; save(); close(); render(); });
+    });
+  }
   function measModal() {
     const last = measList().slice(-1)[0] || {};
     modal(`<h2>Measurements</h2><p class="small muted">Use a soft tape measure, snug but not tight, at the same time of day each time. Skip any you don't want to track.</p>
@@ -2214,9 +2355,10 @@
       const day = Math.round((new Date(todayISO() + "T12:00:00") - new Date(S.comeback.start + "T12:00:00")) / 864e5) + 1;
       return `<div class="card comeback"><div class="vlabel">Comeback week, day ${Math.min(7, day)} of 7</div><h3>Easing back in</h3><p class="small">Every exercise is 2 sets this week, with easier versions where your plan has them. Rest as long as you need. The goal is to finish feeling like you could do more.</p><button class="btn small ghost" id="cbend">I'm ready for my full plan</button></div>`;
     }
-    const gap = daysAway();
+    const gap = daysAway(), lb = lastBreak();
     const lastDay = [...S.sessions, ...S.activities].map(x => x.date).sort().pop();
-    if (gap < 7 || !S.plan || (S.comeback && S.comeback.declined === lastDay)) return "";
+    const justBack = lb && lb.until < todayISO() && daysAgo(lb.until) <= 3 && daysAgo(lb.from) - daysAgo(lb.until) >= 2 && gap >= 3;
+    if ((gap < 7 && !justBack) || !S.plan || (S.comeback && S.comeback.declined === lastDay)) return "";
     return `<div class="card comeback glow"><div class="vlabel">Welcome back</div><h3>It's been ${gap} days. Let's ease in.</h3><p class="small">Jumping right back to where you left off is how people get sore, discouraged, or hurt. A comeback week gives you 2 sets of everything and easier versions, then you're back on your full plan.</p>
       <div class="row"><button class="btn primary grow" id="cbgo">Start my comeback week</button><button class="btn ghost" id="cbno">No thanks</button></div></div>`;
   }
@@ -2257,7 +2399,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 21</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 22</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -2267,7 +2409,7 @@
   // ---------- Account and sync ----------
   // One account does two jobs: it runs the accountability groups, and it keeps the same plan and history
   // on every device you sign in on (the website on a computer and the app on a phone).
-  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback"];
+  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks"];
   let syncReady = false, syncing = false, pushTimer = null, lastPull = 0;
   const pack = () => { const o = {}; SYNC_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = S[k]; }); return o; };
   function schedulePush() { if (!S.community.token || !syncReady) return; clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncPush(); }, 2500); }
@@ -2285,6 +2427,8 @@
     S.activities = union(o.activities, n.activities, "id", true);
     S.wins = union(o.wins, n.wins, "id", true);
     S.measures = union(o.measures, n.measures, "id", true);
+    S.health = union(o.health, n.health, "id", true);
+    S.breaks = union(o.breaks, n.breaks, "id", true);
     S.weights = union(o.weights, n.weights, "date", false);
     S.deleted = [...del].slice(-1000);
     S.badges = [...new Set([...(S.badges || []), ...(remote.badges || [])])];
