@@ -300,6 +300,28 @@
       ${c.short ? `<button class="btn small primary" data-short>${I.bolt} Do the 10 minute version</button>` : ""}</div></div>`;
   }
 
+  // A short list on Today that walks people through what the coach needs to reach them. It goes away once it's all done.
+  function setupItems() {
+    const kind = devKind(), installed = matchMedia("(display-mode: standalone)").matches || !!navigator.standalone, acct = !!S.community.token;
+    const pushOn = !!S.settings.pushOn && "Notification" in window && Notification.permission === "granted";
+    const list = [];
+    if (kind !== "desktop") list.push({ k: "install", done: installed, t: "Put the app on your home screen", d: "It opens like a regular app, stays signed in, and works without a signal.", href: "#/install", b: "Show me how" });
+    if (acct) list.push({ k: "remind", done: pushOn, t: "Turn on reminders", d: kind === "ios" && !installed ? "On iPhone, put the app on your home screen first. Then open it from there and turn these on." : "So your coach can cheer you on, nudge you on workout days, and celebrate your milestones.", href: "#/settings/remind", b: "Turn them on", wait: kind === "ios" && !installed });
+    if (acct && S.community.hasEmail !== undefined) list.push({ k: "email", done: !!S.community.hasEmail, t: "Add your email", d: "So you can always get back in if you forget your password.", href: "#/account", b: "Add email" });
+    list.push({ k: "why", done: !!(P().why || "").trim(), t: "Write down your why", d: "The reason you started. Your coach brings it up on the hard days.", href: "#/settings/why", b: "Write it" });
+    return list;
+  }
+  function setupCard() {
+    if (!S.profile || S.settings.setupHide) return "";
+    const list = setupItems(), left = list.filter(x => !x.done);
+    if (!left.length) return "";
+    const done = list.length - left.length;
+    return `<div class="card setup"><div class="row between"><div class="vlabel">Get set up</div><span class="tiny muted">${done} of ${list.length} done</span></div>
+      <h3>A few minutes now makes the rest easier</h3>
+      <ul class="setlist">${list.map(x => `<li class="${x.done ? "done" : ""}"><span class="sdot">${x.done ? I.check : ""}</span><div class="grow"><b>${esc(x.t)}</b>${x.done ? "" : `<p class="small muted">${esc(x.d)}</p>${x.wait ? "" : `<a class="btn small primary" href="${x.href}">${esc(x.b)}</a>`}`}</div></li>`).join("")}</ul>
+      <button class="btn small ghost" id="setupHide" style="margin-top:4px">Hide this list</button></div>`;
+  }
+
   function whyCard() {
     const p = P();
     if (p.why || S.settings.whyLater || strengthCount() < 1) return "";
@@ -653,6 +675,7 @@
       ${!doneToday && !going && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
           <div class="row"><button class="btn grow" id="logmove">Log a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div></div>` : ""}
       </div></div>
+      ${setupCard()}
       ${checkinCard()}
       <div id="dtoday"></div>
       ${coachCard()}
@@ -672,6 +695,7 @@
     if ($("#restale")) $("#restale").onclick = () => { S.active = null; save(); toast("You're on your new plan."); render(); };
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
+    if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
     bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
@@ -1247,7 +1271,7 @@
   }
 
   // ---------- Settings ----------
-  routes.settings = () => {
+  routes.settings = arg => {
     const c = S.community;
     app.innerHTML = `${header("Settings", APP, { back: "#/today", noGear: true })}
       <div class="card"><h3>Your plan</h3><p class="small muted">Changed equipment, schedule, or goals? Update your info and the plan rebuilds around it. Your history stays.</p><a class="btn block" href="#/setup/1">Update my info</a>
@@ -1271,6 +1295,8 @@
       <div class="card"><a href="#/legal">Disclaimer, terms, and privacy</a><p class="tiny muted" style="margin:8px 0 0">${APP} is free. We are not medical providers. Always check with your doctor.</p></div>`;
     $("#whySave2").onclick = () => { P().why = $("#whyEdit").value.trim(); save(); toast("Saved."); };
     drawReminders($("#remcard"));
+    if (arg === "why") setTimeout(() => { const w = $("#whyEdit"); if (w) { w.scrollIntoView({ block: "center" }); w.focus(); } }, 150);
+    if (arg === "remind") setTimeout(() => { const r = $("#remcard"); if (r) r.scrollIntoView({ block: "start" }); }, 400);
     $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); };
     $("#fa").onchange = e => { S.settings.faith = e.target.checked; save(); };
     $("#restart").onclick = () => { if (confirm("Start your plan over at week 1? Your history stays.")) { S.plan.startDate = todayISO(); save(); toast("Back to week 1."); } };
@@ -1455,7 +1481,8 @@
     let d, st = { stories: [] }; try { [d, st] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] }))]); } catch (e) { app.innerHTML = `${header("Admin", "", { back: "#/today", noAdmin: true })}<div class="card">${esc(e.message)}</div>`; return; }
     app.innerHTML = `${header("Admin", "Keep it safe and kind", { back: "#/today", noAdmin: true })}
       <div class="row" style="gap:10px;margin-bottom:14px"><a class="btn grow" href="#/challenges">${I.star} Church challenges</a><a class="btn grow" href="#/devotions">${I.heart} Devotionals</a></div>
-      <a class="btn primary block" href="#/activity" style="margin:-4px 0 14px">${I.log} Activity dashboard</a>
+      <a class="btn primary block" href="#/activity" style="margin:-4px 0 10px">${I.log} Activity dashboard</a>
+      <button class="btn block" id="bcast" style="margin:0 0 14px">${I.bell} Message everyone</button>
       <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
         <div class="row"><button class="btn small primary" data-appr="${p.id}">Approve</button><button class="btn small danger" data-deny="${p.id}" data-name="${esc(p.display)}">Deny</button></div></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody waiting right now.</p>`}</div>
       <div class="card"><h3>Stories waiting (${st.stories.filter(x => x.status === "pending").length})</h3>${st.stories.filter(x => x.status === "pending").length ? `<ul class="list">${st.stories.filter(x => x.status === "pending").map(x => `<li><div class="small muted">${esc(x.name)}, ${ago(x.created)}${x.show_name ? "" : ", posting without their name"}${x.lost ? ", " + x.lost + " lb down" : ""}</div><div class="quote small">${esc(x.body)}</div>
@@ -1466,6 +1493,7 @@
       <div class="card"><h3>Members (${d.members.length})</h3>${d.members.length > 6 ? `<input type="search" id="msearch" placeholder="Search by name or username" style="margin:4px 0 8px">` : ""}<ul class="list">${d.members.map(m => `<li class="row between" data-mrow="${esc((m.display + " " + m.username).toLowerCase())}"><div><b class="small">${esc(m.display)}</b> <span class="tiny muted">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</span></div>${m.id === S.community.user.id ? `<span class="tiny muted">You</span>` : `<button class="btn small ghost" data-manage="${m.id}">Manage</button>`}</li>`).join("")}</ul>
         <p class="tiny muted" style="margin:10px 0 0">Admins can approve sign ups, handle reports, start church challenges, and post devotionals.</p></div>`;
     const again = () => routes.admin();
+    if ($("#bcast")) $("#bcast").onclick = broadcast;
     $$("[data-appr]").forEach(b => b.onclick = async () => { try { await api("admin_approve", { user_id: b.dataset.appr }); toast("Approved."); again(); } catch (e) { toast(e.message); } });
     $$("[data-deny]").forEach(b => b.onclick = async () => { if (!confirm(`Deny ${b.dataset.name}? Their account will be removed.`)) return; try { await api("admin_deny", { user_id: b.dataset.deny }); toast("Removed."); again(); } catch (e) { toast(e.message); } });
     $$("[data-hide2]").forEach(b => b.onclick = async () => { const [k, x, h] = b.dataset.hide2.split(":"); try { await api("admin_hide", { kind: k, id: x, hidden: h === "1" }); again(); } catch (e) { toast(e.message); } });
@@ -1722,6 +1750,34 @@
         $("#cksend", bg).disabled = true;
         try { const r = await api("admin_checkin", { id, body }); close(); toast(r.via === "push" ? "Sent. It'll pop up on their phone." : "Sent by email."); btn.disabled = true; btn.textContent = "Sent"; }
         catch (e) { $("#cksend", bg).disabled = false; toast(e.message); }
+      };
+    });
+  }
+  const BROADCASTS = [
+    ["Finish setting up", "Finish setting up Renewed Strength", "Take two minutes to finish setting up. Open the app and follow the Get set up list on your Today screen. It helps your coach cheer you on."],
+    ["New this week", "New in Renewed Strength", "Your coach got an upgrade. You'll now get notes on your milestones, a word after tough workouts, and help when the scale stalls. Open the app to take a look."]
+  ];
+  function broadcast() {
+    modal(`<h2>Message everyone</h2><p class="small muted">Goes out as a notification to people with reminders on, and by email to people who only saved an email. One message to everyone per day.</p>
+      <div class="row wrap" style="gap:6px;margin-bottom:10px">${BROADCASTS.map((x, i) => `<button class="btn small ghost" data-bc="${i}">${esc(x[0])}</button>`).join("")}</div>
+      <label class="field"><span>Title</span><input type="text" id="bct" maxlength="80" value="${esc(BROADCASTS[0][1])}"></label>
+      <label class="field"><span>Message</span><textarea id="bcb" maxlength="300">${esc(BROADCASTS[0][2])}</textarea></label>
+      <div class="banner info small" id="bcreach">Checking who it can reach...</div>
+      <button class="btn primary block" id="bcsend" disabled>Send to everyone</button>`, async (bg, close) => {
+      $$("[data-bc]", bg).forEach(b => b.onclick = () => { const x = BROADCASTS[+b.dataset.bc]; $("#bct", bg).value = x[1]; $("#bcb", bg).value = x[2]; });
+      let c;
+      try {
+        c = await api("admin_broadcast", { preview: 1, title: "x x", body: "x x" });
+        $("#bcreach", bg).innerHTML = `This will reach <b>${c.push}</b> by notification and <b>${c.email}</b> by email, out of ${c.everyone} members.${c.none ? ` The other ${c.none} will see the Get set up list on their Today screen the next time they open the app.` : ""}`;
+        $("#bcsend", bg).disabled = !(c.push + c.email);
+      } catch (e) { $("#bcreach", bg).textContent = e.message; }
+      $("#bcsend", bg).onclick = async () => {
+        const title = $("#bct", bg).value.trim(), body = $("#bcb", bg).value.trim();
+        if (title.length < 2 || body.length < 2) return toast("Add a title and a message.");
+        if (!confirm(`Send "${title}" to ${c.push + c.email} people now?`)) return;
+        $("#bcsend", bg).disabled = true;
+        try { const r = await api("admin_broadcast", { title, body }); close(); toast(`Sent. ${r.push} by notification, ${r.emailed} by email.`); }
+        catch (e) { $("#bcsend", bg).disabled = false; toast(e.message); }
       };
     });
   }
@@ -2191,7 +2247,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 18</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 19</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -2371,10 +2427,10 @@
           <button class="btn block" id="emgo">Save email</button>
           <label class="check" style="margin-top:12px"><input type="checkbox" id="emcoach" checked><span>When reminders aren't on, email me a note of encouragement now and then. Usually about once a week, never more than once a day.</span></label></div></details>
         ${setupDone ? `<a class="btn block" href="#/today" style="margin-top:10px">Go to today</a>` : `<a class="btn block" href="#/disclaimer" style="margin-top:10px">Continue setting up</a>`}`;
-      api("my_email").then(r => { if (!$("#emv")) return; $("#emv").value = r.email || ""; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; $("#emcoach").checked = r.mail !== 0; if (!r.email) $("#emcard").open = true; }).catch(() => {});
+      api("my_email").then(r => { S.community.hasEmail = r.email ? 1 : 0; save(false); if (!$("#emv")) return; $("#emv").value = r.email || ""; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; $("#emcoach").checked = r.mail !== 0; if (!r.email) $("#emcard").open = true; }).catch(() => {});
       $("#emcoach").onchange = async e => { try { await api("mail_pref", { on: e.target.checked }); toast(e.target.checked ? "Encouragement emails are on." : "No more encouragement emails. Sign-in links still work."); } catch (x) { e.target.checked = !e.target.checked; toast(x.message); } };
       $("#emgo").onclick = async () => {
-        try { const r = await api("set_email", { email: $("#emv").value.trim() }); $("#emv").value = r.email; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; toast(r.email ? "Saved. You can now get a sign-in link if you forget your password." : "Email removed."); } catch (e) { toast(e.message); }
+        try { const r = await api("set_email", { email: $("#emv").value.trim() }); $("#emv").value = r.email; S.community.hasEmail = r.email ? 1 : 0; save(false); $("#emstate").textContent = r.email ? "(added)" : "(not added)"; toast(r.email ? "Saved. You can now get a sign-in link if you forget your password." : "Email removed."); } catch (e) { toast(e.message); }
       };
       $("#pwgo").onclick = async () => {
         const o = $("#pwo").value, n = $("#pwn").value;
@@ -2470,9 +2526,9 @@
     if (!S.community.token || !navigator.onLine || Date.now() - meAt < 60000) return;
     try {
       const r = await api("me"); meAt = Date.now();
-      const old = S.community.user || {}, nu = r.user || {};
-      const changed = ["admin", "status", "suspended", "display"].some(k => old[k] !== nu[k]);
-      S.community.user = nu; save(false);
+      const old = S.community.user || {}, nu = r.user || {}, mail = r.has_email ? 1 : 0;
+      const changed = ["admin", "status", "suspended", "display"].some(k => old[k] !== nu[k]) || S.community.hasEmail !== mail;
+      S.community.user = nu; S.community.hasEmail = mail; save(false);
       const busy = location.hash.startsWith("#/workout") || $(".modal") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
       if (changed && !busy) render();
     } catch (e) {}
