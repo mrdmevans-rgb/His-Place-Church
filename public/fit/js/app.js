@@ -448,6 +448,35 @@
     }
     return n;
   }
+  // ---------- Invites ----------
+  function inviteLink() {
+    const u = S.community.user, base = location.origin + location.pathname;
+    return u && isApproved() ? base + "?invite=" + encodeURIComponent(u.username) : base;
+  }
+  function inviteModal() {
+    const text = `I've been using ${APP}, a free Christian fitness app for real beginners. It's been good for me, and I'd love to have you along. ${inviteLink()}`;
+    modal(`<h2>Invite someone</h2><p class="small muted">Here's what they'll get. Change it however you like.</p>
+      <textarea id="invt" maxlength="500" rows="5">${esc(text)}</textarea>
+      <div class="row" style="margin-top:10px">${navigator.share ? `<button class="btn primary grow" id="invs">Share</button>` : ""}<button class="btn grow ${navigator.share ? "" : "primary"}" id="invc">Copy</button></div>
+      <p class="tiny muted" style="margin-top:10px">${isApproved() ? "When they sign up, the church will see that you invited them, and you'll hear as soon as they're approved." : "Once your account is approved, your invites will let you know when friends join."}</p>`, (bg, close) => {
+      const msg = () => $("#invt", bg).value.trim() || text;
+      const done = () => { S.settings.invited = todayISO(); save(); close(); render(); };
+      if ($("#invs", bg)) $("#invs", bg).onclick = async () => { try { await navigator.share({ title: APP, text: msg() }); done(); toast("Sent. Thanks for bringing someone along."); } catch (e) { /* closed the share sheet */ } };
+      $("#invc", bg).onclick = async () => { try { await navigator.clipboard.writeText(msg()); done(); toast("Copied. Paste it in a text or email."); } catch (e) { toast("Couldn't copy. Press and hold the message to copy it."); } };
+    });
+  }
+  function inviteCard() {
+    if (!S.community.token || !isApproved() || strengthCount() < 3) return "";
+    const hid = S.settings.inviteHide, used = S.settings.invited;
+    if ((hid && daysAgo(hid) < 30) || (used && daysAgo(used) < 60)) return "";
+    return `<div class="card tight"><div class="row between" style="gap:10px"><div class="grow"><b class="small">Who would you bring along?</b><div class="tiny muted">You've got ${strengthCount()} workouts in. Invite a friend and do this together.</div></div><button class="btn small primary" id="tinv">Invite</button></div>
+      <div style="text-align:right;margin-top:4px"><button class="linkbtn tiny" id="tinvno">Not now</button></div></div>`;
+  }
+  function bindInvite() {
+    if ($("#tinv")) $("#tinv").onclick = inviteModal;
+    if ($("#tinvno")) $("#tinvno").onclick = () => { S.settings.inviteHide = todayISO(); save(); render(); };
+  }
+
   // ---------- First two weeks: one short note every couple of days ----------
   const GUIDE = [
     ["Start slower than you think", "For the first week or two, finish every workout feeling like you could've done more. That's not being lazy. Your joints and tendons need time to catch up with your muscles, and the folks who go all out on day one are usually the ones sitting out sore on day five. Easy and steady wins this."],
@@ -547,6 +576,8 @@
     fn(arg);
   }
   window.addEventListener("hashchange", render);
+  try { const inv = new URLSearchParams(location.search).get("invite"); if (inv && /^[a-z0-9_]{3,24}$/i.test(inv)) { localStorage.setItem("renewed.invite", inv.toLowerCase()); history.replaceState(null, "", location.pathname + location.hash); } } catch (e) {}
+  const inviteRef = () => { try { return localStorage.getItem("renewed.invite") || ""; } catch (e) { return ""; } };
 
   tabs.innerHTML = `<div class="navbrand"><img src="icons/icon-192.png" alt="">${APP}</div>` + [["today", "Today", I.today], ["plan", "Plan", I.plan], ["log", "Progress", I.log], ["library", "Library", I.lib], ["partners", "Community", I.group], ["settings", "Settings", I.gear, "deskonly"]]
     .map(([r, l, i, c]) => `<a href="#/${r}" data-r="${r}" class="${c || ""}">${i}<span>${l}</span></a>`).join("");
@@ -569,6 +600,7 @@
       <h1 style="margin-top:20px">Start from the ground up. You won't be doing it alone.</h1>
       <p class="muted">A free, faith based fitness coach for real beginners. Tell it about your body, your goals, your equipment, and your schedule, and it builds a plan with videos, form tips, and an optional group to keep you accountable.</p></div>
       <a class="card storyteaser" href="#/story"><div class="storynums small"><div><b>557</b><span>lb</span></div><div class="arrow">${ARROW}</div><div><b>282</b><span>lb</span></div></div><div class="grow"><b>Built by someone who's been there</b><p class="small muted" style="margin:4px 0 0">Dave went from a 7X shirt to a 2X in about a year and a half, and he's still going. Read why he made this.</p></div></a>
+      <div id="winv"></div>
       <div id="wstories"></div>
       ${verseCard(VERSES[0], "Why we're here")}
       <div class="card"><h3>What you get</h3><ul class="small" style="padding-left:20px;margin:0">
@@ -586,6 +618,7 @@
       <p class="tiny muted" style="text-align:center;margin-top:12px">Have a backup file instead? <a href="#" id="imp">Restore it</a></p>`;
     $("#imp").onclick = e => { e.preventDefault(); importData(); };
     storiesWelcome();
+    if (inviteRef() && navigator.onLine) api("invite_info", { username: inviteRef() }).then(r => { if (r.display && $("#winv")) $("#winv").innerHTML = `<div class="card glow"><div class="vlabel">You're invited</div><h3>${esc(r.display)} wants you along for this</h3><p class="small muted" style="margin:0">It's free. Tap Get started to build your plan, then make an account so you two can cheer each other on.</p></div>`; }).catch(() => {});
   };
 
   routes.disclaimer = () => {
@@ -762,6 +795,7 @@
       <div id="ptoday"></div>
       <div id="ctoday"></div>
       ${habitCard()}
+      ${inviteCard()}
       ${winPrompt()}
       ${readyBanner()}
       ${whyCard()}
@@ -781,7 +815,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindBreak(); bindGuide(); bindDevoShare(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindBreak(); bindGuide(); bindInvite(); bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
@@ -1489,12 +1523,16 @@
         ${outgoing.length ? `<ul class="list" style="margin-top:10px">${outgoing.map(p => `<li class="row between"><span class="small">Waiting on ${esc(p.user.display)} (@${esc(p.user.username)})</span><button class="btn small ghost" data-cancel="${p.id}">Cancel</button></li>`).join("")}</ul>` : ""}</div>
       ${d.match ? `<div class="card"><h3>Finding you a partner</h3><p class="small muted">You asked ${ago(d.match)}. Someone from the church is looking for a good fit, and you'll get a notification when they find one.</p><button class="btn small ghost" id="mcancel">Never mind</button></div>`
         : `<div class="card"><h3>Not sure who to ask?</h3><p class="small muted">Ask the church to pair you with someone. We'll look for a person who's a good fit for you.</p><button class="btn ${active.length ? "" : "primary"} block" id="mask">Find me a partner</button></div>`}
+      <div class="card"><h3>Invite a friend</h3><p class="small muted">Know someone who'd like to get healthier? Send them a link. When they join, you'll get a notification so you can partner up.</p>
+        ${d.invited ? `<p class="small" style="color:var(--green);font-weight:700">${d.invited === 1 ? "1 person has" : d.invited + " people have"} joined from your invites.</p>` : ""}
+        <button class="btn block" id="pinv">${I.group} Invite someone</button></div>
       <div class="card"><h3>Being a good partner</h3><ul class="small" style="padding-left:20px;margin:0"><li>Cheer every workout you see. It takes two seconds and it matters.</li><li>Nudge when someone's been quiet for a few days. Keep it kind.</li><li>Share your week's plan so they can hold you to it.</li><li>Pray for each other. Some weeks that's the biggest help.</li></ul></div>`;
     bindPartnerButtons();
     $("#padd").onclick = async () => { const n = $("#pu").value.trim(); if (!n) return toast("Enter their username."); try { const r = await api("partner_request", { username: n }); toast("Request sent to " + r.display + "."); partnersAt = 0; render(); } catch (e) { toast(e.message); } };
     $$("[data-acc]").forEach(b => b.onclick = async () => { try { await api("partner_respond", { id: b.dataset.acc, accept: true }); toast("You're partners now."); partnersAt = 0; render(); } catch (e) { toast(e.message); } });
     $$("[data-dec]").forEach(b => b.onclick = async () => { try { await api("partner_respond", { id: b.dataset.dec, accept: false }); partnersAt = 0; render(); } catch (e) { toast(e.message); } });
     $$("[data-cancel]").forEach(b => b.onclick = async () => { try { await api("partner_end", { id: b.dataset.cancel }); partnersAt = 0; render(); } catch (e) { toast(e.message); } });
+    if ($("#pinv")) $("#pinv").onclick = inviteModal;
     if ($("#mcancel")) $("#mcancel").onclick = async () => { try { await api("match_cancel"); partnersAt = 0; render(); } catch (e) { toast(e.message); } };
     if ($("#mask")) $("#mask").onclick = () => modal(`<h2>Find me a partner</h2><p class="small muted">Someone from the church will pair you with a person who's a good fit. They'll see your display name and how your week is going, never your weight.</p>
       <label class="field"><span>Anything that would help us choose? (optional)</span><textarea id="mnote" maxlength="200" placeholder="I'm just starting out. Mornings work best for me."></textarea></label>
@@ -1583,7 +1621,7 @@
       <div class="row" style="gap:10px;margin-bottom:14px"><a class="btn grow" href="#/challenges">${I.star} Church challenges</a><a class="btn grow" href="#/devotions">${I.heart} Devotionals</a></div>
       <a class="btn primary block" href="#/activity" style="margin:-4px 0 10px">${I.log} Activity dashboard</a>
       <button class="btn block" id="bcast" style="margin:0 0 14px">${I.bell} Message everyone</button>
-      <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
+      <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.invited_by ? `<div class="small" style="color:var(--green)">Invited by ${esc(p.invited_by)}</div>` : ""}${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
         <div class="row"><button class="btn small primary" data-appr="${p.id}">Approve</button><button class="btn small danger" data-deny="${p.id}" data-name="${esc(p.display)}">Deny</button></div></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody waiting right now.</p>`}</div>
       <div class="card"><h3>Partner requests (${mt.list.length})</h3>${mt.list.length ? `<ul class="list">${mt.list.map(r => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b>${esc(r.display)}</b> <span class="small muted">@${esc(r.username)}, asked ${ago(r.at)}</span>
         <div class="tiny muted">${[r.start ? "started " + fmtDate(r.start) : "", r.days ? r.days + " workout days a week" : "", r.last ? "last workout " + fmtDate(r.last) : "no workouts yet", r.partners ? r.partners + (r.partners > 1 ? " partners" : " partner") + " already" : ""].filter(Boolean).join(", ")}</div>
@@ -2399,7 +2437,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 22</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 23</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -2494,10 +2532,11 @@
       const btn = $("#cgo", box);
       try {
         const body = { username: $("#cu", box).value.trim(), password: $("#cp", box).value };
-        if (mode === "up") { body.email = $("#cem", box).value.trim(); body.display = $("#cd", box).value.trim(); body.note = $("#cnote", box).value.trim(); body.adult = $("#cadult", box).checked; if (!body.adult) return toast("Please confirm you're 18 or older."); }
+        if (mode === "up") { body.email = $("#cem", box).value.trim(); body.display = $("#cd", box).value.trim(); body.note = $("#cnote", box).value.trim(); body.adult = $("#cadult", box).checked; body.ref = inviteRef(); if (!body.adult) return toast("Please confirm you're 18 or older."); }
         btn.disabled = true;
         const r = await api(mode === "up" ? "register" : "login", body);
         S.community = { token: r.token, user: r.user, group: null }; save(false);
+        if (mode === "up") { try { localStorage.removeItem("renewed.invite"); } catch (e) {} }
         await syncPull(true);
         onDone(mode);
       } catch (e) { toast(e.message); } finally { btn.disabled = false; }
