@@ -931,14 +931,14 @@
   }
 
   let timerInt = null;
-  function restTimer(secs, after) {
+  function restTimer(secs, after, onEnd) {
     clearInterval(timerInt); let t = secs; let el = $(".timer");
     if (!el) { el = document.createElement("div"); el.className = "timer"; document.body.appendChild(el); }
     const draw = () => { el.innerHTML = `<b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}</b><div class="grow small">Rest. Breathe slow and easy.</div><button class="btn small" id="t30">+30s</button><button class="btn small ghost" id="tskip">Skip</button>`;
-      $("#t30", el).onclick = () => { t += 30; draw(); }; $("#tskip", el).onclick = () => { clearInterval(timerInt); el.remove(); }; };
+      $("#t30", el).onclick = () => { t += 30; draw(); }; $("#tskip", el).onclick = () => { clearInterval(timerInt); el.remove(); if (onEnd) onEnd(true); }; };
     draw();
     const mid = secs >= 40 ? Math.floor(secs / 2) : -1;
-    timerInt = setInterval(() => { t--; if (t === 10) say("10 seconds."); if (t === mid && cheerOn() && Math.random() < 0.67) say(restCheer()); if (t <= 0) { clearInterval(timerInt); el.remove(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast("Rest's up. Next set when you're ready."); say(after || "Rest's up. Next set when you're ready."); } else { const b = $("b", el); if (b) b.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; } }, 1000);
+    timerInt = setInterval(() => { t--; if (t === 10) say("10 seconds."); if (t === mid && cheerOn() && Math.random() < 0.67) say(restCheer()); if (t <= 0) { clearInterval(timerInt); el.remove(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast("Rest's up. Next set when you're ready."); say(after || "Rest's up. Next set when you're ready."); if (onEnd) onEnd(false); } else { const b = $("b", el); if (b) b.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; } }, 1000);
   }
 
   routes.workout = () => {
@@ -1014,13 +1014,13 @@
       const refresh = () => { card.classList.toggle("complete", itemDone(rec)); updateProgress(); };
       $$("input[data-f]", card).forEach(inp => inp.oninput = () => { rec.sets[inp.dataset.s][inp.dataset.f] = inp.value; save(); });
       $$("[data-done]", card).forEach(btn => btn.onclick = () => {
-        const s = rec.sets[btn.dataset.done]; s.done = !s.done;
+        const s = rec.sets[btn.dataset.done]; s.done = !s.done; clearMid();
         if (s.done) { fillReps(idx, s); $(`input[data-f=reps][data-s="${btn.dataset.done}"]`, card).value = s.reps; }
         btn.classList.toggle("on", s.done); btn.setAttribute("aria-pressed", s.done); save(); refresh();
         const restS = Planner.phaseFor(A.week) === 1 ? 75 : 60, name = EX[rec.id].name, doneN = rec.sets.filter(x => x.done).length;
         if (s.done && !itemDone(rec)) {
           const last = cheerOn() && doneN + 1 === rec.sets.length;
-          restTimer(restS, last ? `Rest's up. ${pickCheer("lastset").replace("{n}", name)}` : `Rest's up. Set ${doneN + 1} of ${name}. Go when you're ready.`);
+          restTimer(restS, last ? `Rest's up. ${pickCheer("lastset").replace("{n}", name)}` : `Rest's up. Set ${doneN + 1} of ${name}. Go when you're ready.`, skipped => midSetCue(idx, skipped ? 20 : 25));
           say(`Set ${doneN} done. ${cheerOn() && Math.random() < 0.6 ? pickCheer("set") : ""} Rest ${restS} seconds.`);
         }
         if (itemDone(rec)) { toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead()); }
@@ -1038,7 +1038,7 @@
     if ($("#cardioDone")) $("#cardioDone").onchange = e => { A.cardioDone = e.target.checked; save(); updateProgress(); };
     $("#discard").onclick = () => { if (confirm("Discard this workout? Nothing will be saved.")) { S.active = null; save(); go("#/today"); } };
     $("#quick2").onclick = () => quickLog(todayISO(), A.label);
-    $("#finish").onclick = () => { keepAwake(false); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
+    $("#finish").onclick = () => { keepAwake(false); clearMid(); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
     if ($("#vcoach")) $("#vcoach").onchange = e => { S.settings.voice = e.target.checked; save(); if (S.settings.voice) { keepAwake(true); sayItem(nextOpen(0), "Voice coach is on."); } else { try { speechSynthesis.cancel(); } catch (x) {} keepAwake(false); } };
     if (S.settings.voice) keepAwake(true);
     if ($("#vtest")) $("#vtest").onclick = testVoice;
@@ -2470,6 +2470,8 @@
     lastex: ["Last exercise. Finish strong.", "This is the final one. Leave it all right here.", "Last one on the list. Bring it home."],
     rest: ["Slow breath in through your nose. Let it out slow.", "Grab a sip of water if you need it.", "Drop your shoulders and loosen your hands.", "Remember why you started.", "You're doing something today that a lot of people only talk about.", "Rest is part of the work. Enjoy it.", "Think about how good it's going to feel when you're done.", "You're doing a great job. Keep at it.", "You got this. Just a few more breaths.", "Hang in there. You're doing better than you think.", "Keep showing up like this, and nothing can stop you."],
     verse: ["Isaiah chapter 40, verse 31 says, they that wait upon the Lord shall renew their strength.", "Philippians chapter 4, verse 13 says, I can do all things through Christ which strengtheneth me.", "Nehemiah chapter 8, verse 10 says, the joy of the Lord is your strength.", "Psalm 28, verse 7 says, the Lord is my strength and my shield.", "Second Corinthians chapter 12, verse 9 says, my grace is sufficient for thee: for my strength is made perfect in weakness.", "Joshua chapter 1, verse 9 says, be strong and of a good courage.", "Psalm 73, verse 26 says, God is the strength of my heart, and my portion for ever."],
+    during: ["You're doing great. Keep it up.", "Nice and steady. You got this.", "Keep breathing. Don't hold your breath.", "Smooth and controlled. Good form beats fast reps.", "Stay with it. You're almost there.", "Keep pushing. You're doing a great job.", "A few more. Finish this set strong.", "That's it. Keep that rhythm going.", "You're tougher than this set. Keep at it."],
+    hold: ["Keep holding. You're doing great.", "Breathe through it. You got this.", "Stay tight. Almost there.", "Hold steady. Every second counts."],
     finish: ["That's a finished workout. Be proud of yourself today.", "Workout done. You kept a promise to yourself.", "You did it. Rest up, eat well, and I'll see you next time.", "All finished. That's one more day of getting stronger."]
   };
   const cheerSeen = {};
@@ -2521,6 +2523,7 @@
       else if (!A.half && done * 2 >= live.length) { A.half = true; save(); extra = pickCheer("half"); }
     }
     say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.`);
+    midSetCue(idx, 40);
   }
   function fillVoices() {
     const sel = $("#vname"); if (!sel) return;
@@ -2544,6 +2547,19 @@
     $("#vrate").onchange = e => { S.settings.voiceRate = Number(e.target.value); save(); testVoice("Set one done. Strong work. Rest 60 seconds."); };
     $("#vcheer").onchange = e => { S.settings.cheer = e.target.checked; save(); };
     $("#vprev").onclick = () => testVoice(`First up, Glute Bridge. 3 sets of 10 reps. ${cheerOn() ? pickCheer("set") : ""}`);
+  }
+  // One cheer partway through a set. It waits long enough for someone to get going, and stays quiet if they've already tapped done or are resting.
+  let midT = null;
+  const clearMid = () => { clearTimeout(midT); midT = null; };
+  function midSetCue(idx, delay) {
+    clearMid();
+    const A = S.active; if (!A || !S.settings.voice || !cheerOn()) return;
+    const it = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx]; if (!it) return;
+    midT = setTimeout(() => {
+      midT = null;
+      if (!S.active || !S.settings.voice || !location.hash.startsWith("#/workout") || $(".timer")) return;
+      say(pickCheer(it.time ? "hold" : "during"));
+    }, (it.time ? Math.max(8, delay - 10) : delay) * 1000);
   }
   const doneLead = () => cheerOn() ? pickCheer("exdone") : "Nice work.";
   function nextOpen(from) { const A = S.active; for (let i = from; i < A.items.length; i++) if (!A.items[i].skip && !itemDone(A.items[i])) return i; return A.items.length; }
