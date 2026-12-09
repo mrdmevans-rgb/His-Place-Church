@@ -116,6 +116,7 @@
   const badge = (b, f, seed) => pick([
     () => why(f) && `You told us why you started: "${why(f)}." This is what getting there looks like.`,
     () => b.kind === "l" && `You did the work, and it shows. Take a second and let that sink in.`,
+    () => b.kind === "c" && `Your doctor would be glad to see a number like this. Your heart and joints are already feeling the difference.`,
     () => b.kind === "w" && `Every one of those was a choice to show up. Keep making it.`,
     () => (b.kind === "s" || b.kind === "p") && `Consistency beats intensity every time, and you're proving it.`,
     () => b.kind === "v" && `The scale only tells part of the story. These wins tell the rest.`,

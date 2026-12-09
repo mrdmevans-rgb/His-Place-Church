@@ -118,6 +118,29 @@ export default async function handler(req, res) {
     return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Renewed Strength</title><body style="font-family:Arial,Helvetica,sans-serif;background:#111;color:#eee;padding:40px 20px;text-align:center"><h2>${ok ? "You won't get encouragement emails anymore" : 'That link did not work'}</h2><p style="color:#aaa">${ok ? 'Sign-in links still come by email when you ask for one. You can turn encouragement emails back on in the app under Settings, then My account.' : 'Open the app, go to Settings, then My account, to change your email settings.'}</p><p><a href="/fit/" style="color:#9be15d">Open Renewed Strength</a></p></body>`)
   }
 
+  // A calendar file with a weekly workout event on each planned day and an alert 10 minutes before.
+  // It holds no personal information, only the days and time passed in the link, so it needs no account.
+  if (query.get('a') === 'calendar') {
+    const days = [...new Set(String(query.get('d') || '').split(',').map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))]
+    const h = Math.max(0, Math.min(23, parseInt(query.get('h'), 10) || 8)), m = [0, 15, 30, 45].includes(parseInt(query.get('m'), 10)) ? parseInt(query.get('m'), 10) : 0
+    const mins = Math.max(10, Math.min(120, parseInt(query.get('min'), 10) || 30))
+    const start = /^\d{8}$/.test(query.get('s') || '') ? query.get('s') : new Date().toISOString().slice(0, 10).replace(/-/g, '')
+    if (!days.length) return json(res, 400, { error: 'Pick at least one workout day.' })
+    const two = (n) => String(n).padStart(2, '0'), BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+    const site = (process.env.SITE_URL || 'https://www.hpcchurch.church').replace(/\/$/, '')
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z'
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//His Place Church//Renewed Strength//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'BEGIN:VEVENT', `UID:rs-workouts-${days.join('')}-${two(h)}${two(m)}@hpcchurch.church`, `DTSTAMP:${stamp}`, `DTSTART:${start}T${two(h)}${two(m)}00`, `DURATION:PT${mins}M`,
+      `RRULE:FREQ=WEEKLY;BYDAY=${days.map((d) => BY[d]).join(',')}`, 'SUMMARY:Workout (Renewed Strength)',
+      `DESCRIPTION:Open the app to see today's workout: ${site}/fit/`, `URL:${site}/fit/`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Time for your workout', 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'
+    res.statusCode = 200
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8')
+    res.setHeader('Content-Disposition', 'attachment; filename="renewed-strength-workouts.ics"')
+    res.setHeader('Cache-Control', 'no-store')
+    return res.end(ics)
+  }
+
   if (req.method === 'GET') {
     // Health check the app uses to decide whether to show the Community tab.
     const { error } = await db.from('fit_users').select('id', { head: true, count: 'exact' }).limit(1)

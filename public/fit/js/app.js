@@ -371,15 +371,27 @@
     ...[1, 4, 12, 26, 52].map(n => ({ id: "p" + n, kind: "p", n, t: n === 1 ? "First full week" : `${n} full weeks`, d: n === 1 ? "Every planned workout in one week." : `${n} weeks where you hit your goal.` })),
     ...[2, 4, 8, 12, 26, 52].map(n => ({ id: "s" + n, kind: "s", n, t: `${n} week streak`, d: `Active ${n} weeks in a row.` })),
     ...[1, 5, 10, 25, 50].map(n => ({ id: "v" + n, kind: "v", n, t: n === 1 ? "First win" : `${n} wins`, d: n === 1 ? "Your first win beyond the scale." : `${n} wins beyond the scale logged.` })),
-    ...[10, 25, 50, 75, 100, 150, 200, 250, 300].map(n => ({ id: "l" + n, kind: "l", n, t: `${n} pounds down`, d: `${n} pounds lost since you started tracking.` }))
+    ...[10, 25, 50, 75, 100, 150, 200, 250, 300].map(n => ({ id: "l" + n, kind: "l", n, t: `${n} pounds down`, d: `${n} pounds lost since you started tracking.` })),
+    ...[5, 10, 15, 20, 25, 30, 40, 50].map(n => ({ id: "c" + n, kind: "c", n, t: `${n}% lighter`,
+      d: n === 5 ? "You've lost 5% of your starting weight. That's often when doctors start seeing better blood pressure and blood sugar."
+        : n === 10 ? "You've lost 10% of your starting weight. A loss this size is tied to real health gains, like an easier load on your heart and joints."
+        : `You've lost ${n}% of the weight you started with.` }))
   ];
-  const BADGE_LOOK = { w: ["#9be15d", "dumbbell"], p: ["#ffc542", "star"], s: ["#ff8a3d", "flame"], l: ["#3ec7e0", "down"], v: ["#a98bff", "heart"] };
+  const pctLost = () => { const s = P().startLb, l = lostLb(); return s && l > 0 ? Math.floor(l / s * 1000) / 10 : 0; };
+  // Pounds lost, in things people have actually lifted.
+  function weighsLike(lb) {
+    if (!(lb >= 4)) return "";
+    if (lb >= 80) { const x = lb / 40, near = x - Math.floor(x) >= 0.75, n = near ? Math.ceil(x) : Math.floor(x), w = ["", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] || String(n); return `${near ? "almost " : ""}${w} big 40 pound bags of dog food`; }
+    const list = [[50, "a 50 pound bag of cement"], [40, "a big bag of dog food"], [22, "a car tire"], [16, "a heavy bowling ball"], [10, "a sack of potatoes"], [8, "a gallon of milk"], [4, "a bag of sugar"]];
+    return list.find(([w]) => lb >= w)[1];
+  }
+  const BADGE_LOOK = { w: ["#9be15d", "dumbbell"], p: ["#ffc542", "star"], s: ["#ff8a3d", "flame"], l: ["#3ec7e0", "down"], v: ["#a98bff", "heart"], c: ["#5ee0c0", "heart"] };
   function fullWeeks() {
     const goal = S.plan ? S.plan.strengthDays : 3, m = {};
     S.sessions.filter(s => s.type === "strength").forEach(s => { const k = isoOf(weekStart(new Date(s.date + "T12:00:00"))); m[k] = (m[k] || 0) + 1; });
     return Object.values(m).filter(c => c >= goal).length;
   }
-  function badgeProgress() { return { w: strengthCount(), p: fullWeeks(), s: streakWeeks(), l: lostLb() || 0, v: winsList().length }; }
+  function badgeProgress() { return { w: strengthCount(), p: fullWeeks(), s: streakWeeks(), l: lostLb() || 0, v: winsList().length, c: pctLost() }; }
   function newBadges() {
     const have = new Set(S.badges || []), pr = badgeProgress();
     return BADGES.filter(b => pr[b.kind] >= b.n && !have.has(b.id));
@@ -402,10 +414,10 @@
   }
   function badgeShelf() {
     const pr = badgeProgress(), have = new Set(S.badges || []);
-    const kinds = [["w", "Workouts"], ["p", "Full weeks"], ["s", "Streaks"], ["v", "Wins"], ["l", "Weight"]];
+    const kinds = [["w", "Workouts"], ["p", "Full weeks"], ["s", "Streaks"], ["v", "Wins"], ["l", "Weight"], ["c", "Share of starting weight"]];
     return kinds.map(([k, label]) => {
       const list = BADGES.filter(b => b.kind === k); const next = list.find(b => !have.has(b.id) && pr[k] < b.n);
-      if (k === "l" && !P().startLb) return "";
+      if ((k === "l" || k === "c") && !P().startLb) return "";
       return `<div class="shelf"><div class="row between"><b class="small">${label}</b>${next ? `<span class="tiny muted">Next: ${esc(next.t)}, ${Math.max(0, Math.ceil(next.n - pr[k]))} to go</span>` : `<span class="tiny" style="color:var(--green)">All earned</span>`}</div>
         <div class="medals">${list.map(b => `<div class="mwrap" title="${esc(b.t)}" ${have.has(b.id) ? `data-sharebadge="${b.id}" role="button" tabindex="0" aria-label="Share ${esc(b.t)}"` : ""}>${medal(b, !have.has(b.id))}<span>${esc(b.t.replace(" workouts", "").replace(" pounds down", " lb").replace(" week streak", " wk").replace(" full weeks", " wk").replace(" wins", "").replace("First win", "1"))}</span></div>`).join("")}</div></div>`;
     }).join("");
@@ -448,6 +460,63 @@
     }
     return n;
   }
+  // ---------- Rough day with food: grace, one next step, and prayer if you want it. Nothing is logged. ----------
+  const ROUGH = [
+    ["One meal doesn't undo your progress", "You didn't ruin anything. One meal, or even one whole day, is a tiny slice of the weeks you've put in. What counts most is what you do next, and you get to choose that right now."],
+    ["This is a bump, not the end of the road", "Everybody who's lost weight and kept it off has had days like this. They aren't the folks who never slipped. They're the ones who didn't quit after they did."],
+    ["Talk to yourself like you'd talk to a friend", "If a friend told you they'd had a rough day with food, you wouldn't call them a failure. You'd tell them it's okay and help them get back on track. You deserve that same kindness."]
+  ];
+  const ROUGH_VERSES = [
+    { ref: "Romans 8:1", text: "There is therefore now no condemnation to them which are in Christ Jesus, who walk not after the flesh, but after the Spirit." },
+    { ref: "Psalm 103:14", text: "For he knoweth our frame; he remembereth that we are dust." },
+    { ref: "Lamentations 3:22-23", text: "It is of the LORD's mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness." },
+    { ref: "Micah 7:8", text: "When I fall, I shall arise; when I sit in darkness, the LORD shall be a light unto me." }
+  ];
+  const ROUGH_NEXT = [["water", "Drink a big glass of water", "Good start. Thirst can feel a lot like hunger."], ["walk", "Take a 10 minute walk", "A walk clears your head as much as anything. Log it when you're back."],
+    ["meal", "Plan a good next meal", "Smart. Decide now, while you're thinking clearly, and it's easier later."], ["bed", "Get to bed on time tonight", "Tired people get hungrier. A good night's sleep is a real reset."],
+    ["tell", "Tell someone I trust", "Saying it out loud takes the shame out of it. That takes courage."]];
+  function roughDay() {
+    const seed = Math.floor(Date.now() / 864e5), [h, b] = ROUGH[seed % ROUGH.length], v = ROUGH_VERSES[seed % ROUGH_VERSES.length], faith = S.settings.faith !== false;
+    modal(`<h2>${esc(h)}</h2><p>${esc(b)}</p>
+      ${faith ? `<div class="quote small"><i>${esc(v.text)}</i><div class="tiny muted" style="margin-top:4px">${esc(v.ref)}</div></div>` : ""}
+      <h3 style="margin-top:16px">Pick one thing to do next</h3><div class="row wrap" style="gap:6px">${ROUGH_NEXT.map(([k, l]) => `<button class="btn small ghost" data-rn="${k}">${l}</button>`).join("")}</div>
+      ${S.community.token && isApproved() ? `<details class="tips" style="margin-top:14px"><summary>Want someone to pray with you?</summary><div class="in">
+        <p class="small muted">This posts in the forum's Prayer section with your display name, so others can pray for you and encourage you.</p>
+        <textarea id="rpray" maxlength="1000" placeholder="I had a hard day with food and could use prayer to get back on track."></textarea>
+        <button class="btn block" id="rpgo" style="margin-top:8px">Post my prayer request</button></div></details>` : ""}
+      <details class="tips" style="margin-top:10px"><summary>Why does this happen?</summary><div class="in small"><ul>
+        <li>Stress, grief, and loneliness make food feel like comfort. That's human, not weakness.</li>
+        <li>Skipping meals or eating too little sets up a big hunger later. Regular meals help.</li>
+        <li>Being tired makes cravings louder. So does keeping trigger foods within reach.</li>
+        <li>If it happens a lot or feels out of your control, talk to your doctor or a counselor. Binge eating is common and it's treatable. There's no shame in getting help.</li></ul></div></details>
+      <p class="tiny muted" style="margin-top:10px">None of this gets logged. It's just for you.</p>`, (bg, close) => {
+      $$("[data-rn]", bg).forEach(x => x.onclick = () => { const n = ROUGH_NEXT.find(r => r[0] === x.dataset.rn); close(); toast(n[2]); if (n[0] === "walk") setTimeout(() => logActivity(), 300); });
+      if ($("#rpgo", bg)) $("#rpgo", bg).onclick = async () => {
+        const body = $("#rpray", bg).value.trim() || "I had a hard day with food and could use prayer to get back on track.";
+        try { await api("forum_post", { category: "prayer", title: "Prayer for a fresh start", body }); close(); toast("Posted. You're not carrying this alone."); } catch (e) { toast(e.message); }
+      };
+    });
+  }
+
+  // ---------- Calendar: the server builds a standard calendar file the phone offers to add ----------
+  function calendarModal() {
+    const days = (P().dayList || []).slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+    if (!days.length) return toast("Pick your workout days in Settings first.");
+    const hr = (S.settings.push && S.settings.push.hour) || 8;
+    modal(`<h2>Add to my calendar</h2><p class="small muted">Your workout days are ${days.map(d => DAYS[d]).join(", ")}. Pick a time and your phone will ask to add them.</p>
+      <label class="field"><span>Time</span><select id="calt">${Array.from({ length: 34 }, (_, i) => { const h = 5 + Math.floor(i / 2), m = i % 2 ? 30 : 0; return `<option value="${h}:${m}" ${h === hr && !m ? "selected" : ""}>${h % 12 || 12}:${m ? "30" : "00"} ${h < 12 ? "AM" : "PM"}</option>`; }).join("")}</select></label>
+      <button class="btn primary block" id="calgo">Add to my calendar</button>
+      <p class="tiny muted" style="margin-top:10px">If you change your workout days later, delete the old events from your calendar and add them again here.</p>`, (bg, close) => {
+      $("#calgo", bg).onclick = () => {
+        const [h, m] = $("#calt", bg).value.split(":").map(Number);
+        const d = new Date(); for (let i = 0; i < 7 && !days.includes(d.getDay()); i++) d.setDate(d.getDate() + 1);
+        const url = `${API}?a=calendar&d=${days.join(",")}&h=${h}&m=${m}&min=${(S.plan && S.plan.minutes) || 30}&s=${isoOf(d).replace(/-/g, "")}`;
+        const w = window.open(url, "_blank"); if (!w) location.href = url;
+        close(); toast("Your phone should ask to add the events.");
+      };
+    });
+  }
+
   // ---------- Invites ----------
   function inviteLink() {
     const u = S.community.user, base = location.origin + location.pathname;
@@ -795,6 +864,7 @@
       <div id="ptoday"></div>
       <div id="ctoday"></div>
       ${habitCard()}
+      <div class="card tight row between" style="gap:10px"><span class="small">Rough day with food?</span><button class="btn small ghost" id="rough">I need a reset</button></div>
       ${inviteCard()}
       ${winPrompt()}
       ${readyBanner()}
@@ -815,7 +885,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindBreak(); bindGuide(); bindInvite(); bindDevoShare(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
@@ -1252,6 +1322,7 @@
       <div class="card statgrid"><div class="stat"><b>${total}</b><span>Workouts</span></div><div class="stat"><b>${mins}</b><span>Minutes</span></div><div class="stat"><b>${streakWeeks()}</b><span>Week streak</span></div></div>
       <div class="card"><div class="row between"><h3 style="margin:0">Weight</h3><button class="btn small" id="addw">Log weight</button></div>
         ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:var(--green)">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b>${lost >= 5 ? ` <button class="linkbtn small" id="sharelb">Share</button>` : ""}</div>` : ""}${p.goalLb ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
+        ${lost >= 4 ? `<p class="small" style="margin:10px 0 0">${pctLost() >= 1 ? `That's ${pctLost()}% of your starting weight. ` : ""}It's like setting down ${weighsLike(lost)} you used to carry everywhere.</p>` : ""}
         ${ws.length > 1 ? chart(ws) : `<p class="small muted" style="margin:10px 0 0">Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.</p>`}</div>
       ${winsCard()}
       ${measCard()}
@@ -1398,6 +1469,7 @@
         <button class="btn ghost block" id="restart" style="margin-top:8px">Restart plan at week 1</button></div>
       <div class="card"><h3>Your why</h3><p class="small muted">Shown to you on the hard days.</p><textarea id="whyEdit" maxlength="200" placeholder="I want to...">${esc(P().why || "")}</textarea><button class="btn block" id="whySave2" style="margin-top:10px">Save</button></div>
       <div class="card" id="remcard"></div>
+      <div class="card"><h3>Put workouts on your calendar</h3><p class="small muted">Adds your workout days to your phone's calendar with an alert 10 minutes before. It works even without notifications turned on.</p><button class="btn block" id="calbtn">${I.clock} Add to my calendar</button></div>
       <div class="card"><h3>Display</h3>
         <label class="check"><input type="checkbox" id="th" ${S.settings.theme === "light" ? "checked" : ""}><span>Light mode</span></label>
         <label class="check"><input type="checkbox" id="fa" ${S.settings.faith ? "checked" : ""}><span>Show daily scripture and prayers</span></label></div>
@@ -1415,6 +1487,7 @@
       <div class="card"><a href="#/legal">Disclaimer, terms, and privacy</a><p class="tiny muted" style="margin:8px 0 0">${APP} is free. We are not medical providers. Always check with your doctor.</p></div>`;
     $("#whySave2").onclick = () => { P().why = $("#whyEdit").value.trim(); save(); toast("Saved."); };
     drawReminders($("#remcard"));
+    $("#calbtn").onclick = calendarModal;
     if (arg === "why") setTimeout(() => { const w = $("#whyEdit"); if (w) { w.scrollIntoView({ block: "center" }); w.focus(); } }, 150);
     if (arg === "remind") setTimeout(() => { const r = $("#remcard"); if (r) r.scrollIntoView({ block: "start" }); }, 400);
     $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); };
@@ -1814,6 +1887,7 @@
   routes.food = () => {
     const cur = S.habit && S.habit.id, done = new Set(S.habitsDone || []);
     app.innerHTML = `${header("Food and health", "One small change at a time", { back: "#/today" })}
+      <div class="card tight row between" style="gap:10px"><span class="small">Had a rough day with food?</span><button class="btn small ghost" id="rough2">I need a reset</button></div>
       <div class="card"><h3>No calorie counting</h3><p class="small muted" style="margin:0">Big diet overhauls rarely last. Pick one habit, practice it for a week, then keep it and add another. A few months from now, those small changes are just how you eat.</p></div>
       <div class="card"><h3>Pick this week's habit</h3><ul class="list">${HABITS.map(([id, t, how, why]) => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b>${esc(t)}</b>${done.has(id) && id !== cur ? ` <span class="pill green tiny">Done before</span>` : ""}<div class="small">${esc(how)}</div><div class="tiny muted" style="margin-top:2px">${esc(why)}</div></div>
         ${id === cur ? `<span class="pill green">This week</span>` : `<button class="btn small" data-hpick="${id}">Pick</button>`}</div></li>`).join("")}</ul></div>
@@ -1825,6 +1899,7 @@
         <details class="tips"><summary>Had weight loss surgery?</summary><div class="in small"><p>Follow your surgical team's eating plan first. The habits here can fit alongside it, but your team's guidance comes first, especially in the first year.</p></div></details>
         <details class="tips"><summary>Struggling with food and emotions?</summary><div class="in small"><p>A lot of us eat to cope with stress, grief, or loneliness. That's not a character flaw. Talk to someone you trust, ask for prayer in the forum, and if it feels bigger than you, a counselor can help. There's no shame in it.</p></div></details>
         <p class="tiny muted" style="margin:10px 0 0">This is general information, not medical advice. Your doctor knows your situation best.</p></div>`;
+    $("#rough2").onclick = roughDay;
     $$("[data-hpick]").forEach(b => b.onclick = () => { if (S.habit && S.habit.id) S.habitsDone = [...new Set([...(S.habitsDone || []), S.habit.id])]; S.habit = { id: b.dataset.hpick, start: todayISO(), days: [] }; save(); toast("Got it. One week, one habit."); go("#/today"); });
   };
 
@@ -2227,7 +2302,8 @@
       $("#scsave", bg).onclick = () => { const a = document.createElement("a"); a.href = show(blob); a.download = "renewed-strength.png"; document.body.appendChild(a); a.click(); a.remove(); };
     });
   }
-  const badgeCard = b => b.kind === "l" ? { big: `${b.n} lb`, title: "down and counting", sub: "One workout, one meal, one day at a time." }
+  const badgeCard = b => b.kind === "l" ? { big: `${b.n} lb`, title: "down and counting", sub: weighsLike(b.n) ? `That's like setting down ${weighsLike(b.n)}.` : "One workout, one meal, one day at a time." }
+    : b.kind === "c" ? { big: `${b.n}%`, title: "of my starting weight, gone", sub: "Small steps. Real change." }
     : b.kind === "w" ? { big: b.n === 1 ? "Day 1" : String(b.n), title: b.n === 1 ? "First workout done" : "workouts done", sub: b.n === 1 ? "The hardest part is starting. I started." : "Showing up, again and again." }
     : b.kind === "s" ? { big: `${b.n} weeks`, title: "in a row", sub: "Consistency over perfection." }
     : b.kind === "p" ? { big: String(b.n), title: b.n === 1 ? "full week of workouts" : "full weeks of workouts", sub: "Every planned workout, done." }
@@ -2437,7 +2513,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 23</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 24</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
