@@ -331,7 +331,7 @@ export default async function handler(req, res) {
 
   // ---------- Activity log for the admin dashboard ----------
   // One row per person per day per kind, so it counts people, not clicks. Never blocks the real request.
-  const ACT_KINDS = new Set(['open', 'devo', 'share', 'install'])
+  const ACT_KINDS = new Set(['open', 'devo', 'share', 'install', 'prayerwalk'])
   // An encouragement email in the app's colors, with a one tap way to stop them.
   function coachEmail(t, title, body, personal) {
     const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
@@ -1127,7 +1127,7 @@ export default async function handler(req, res) {
             signins, reminders: new Set(pushRows.map((r) => r.user_id)).size
           },
           exercise: { workouts, moves, minutes, weighins, people: loggers.size },
-          faith: { readers: uniq('devo'), sharers: uniq('share'), posts: devoPosts },
+          faith: { readers: uniq('devo'), sharers: uniq('share'), walkers: uniq('prayerwalk'), posts: devoPosts },
           community: { topics, replies, posts, comments, msgs, joined, stories },
           install: uniq('install'),
           series: list.map((d) => ({ day: d, active: perDay[d].active, workouts: perDay[d].workouts + perDay[d].moves })),
