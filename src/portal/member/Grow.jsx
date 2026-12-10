@@ -169,11 +169,13 @@ export function MemoryVerseCard() {
     ) : null
   }
   const toggle = async () => {
-    setErr('')
-    const { error } = got
+    // Tick the box right away, and undo it if saving fails.
+    const was = got
+    setErr(''); setGot(!was)
+    const { error } = was
       ? await supabase.from('memory_progress').delete().eq('user_id', me.profile.id).eq('week_of', week)
       : await supabase.from('memory_progress').insert({ week_of: week })
-    if (error) setErr(friendlyError(error)); else setGot(!got)
+    if (error) { setErr(friendlyError(error)); setGot(was) }
   }
   return (
     <div className="p-card m-verse">
