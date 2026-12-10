@@ -29,8 +29,9 @@ export async function buildDigest(db, { now = new Date(), since } = {}) {
   const isSaturday = weekday(now) === 'Saturday'
   const range = (q) => q.gt('created_at', sinceIso).lte('created_at', nowIso)
 
-  const [week, lessonC, readingC, help, prayers, gatherings, care, praise, announcements] = await Promise.all([
+  const [week, verse, lessonC, readingC, help, prayers, gatherings, care, praise, announcements] = await Promise.all([
     isMonday ? db.from('reading_weeks').select('passage, days, note, question').eq('week_of', localDate(now)).maybeSingle().then((r) => r.data) : null,
+    isMonday ? db.from('memory_verses').select('reference, verse_text').eq('week_of', localDate(now)).maybeSingle().then((r) => r.data) : null,
     range(db.from('lesson_comments').select('author, lesson_id, study_lessons(title, series_id, study_series(status))').eq('hidden', false)).then((r) => r.data || []),
     range(db.from('reading_comments').select('author, reading_weeks(passage)').eq('hidden', false)).then((r) => r.data || []),
     range(db.from('help_posts').select('author, kind, title').eq('hidden', false).eq('status', 'open')).then((r) => r.data || []),
@@ -63,6 +64,13 @@ export async function buildDigest(db, { now = new Date(), since } = {}) {
         title: `This week's reading: ${week.passage}`,
         html: `${week.note ? `<p>${esc(week.note)}</p>` : ''}<table style="border-collapse:collapse;margin:6px 0 10px">${days}</table>${week.question ? `<p><strong>Think about:</strong> ${esc(week.question)}</p>` : ''}${button(url('/portal/read'), 'Open Read together')}`,
         text: `This week's reading: ${week.passage}\n${(week.days || []).map((d) => `${d.day}: ${d.passage}`).join('\n')}${week.question ? `\nThink about: ${week.question}` : ''}\n${url('/portal/read')}`,
+      })
+    }
+    if (pr.memory_verse !== false && verse) {
+      sections.push({
+        title: `Verse of the week: ${verse.reference}`,
+        html: `<blockquote style="margin:4px 0 10px;padding:10px 14px;border-left:3px solid #7A2E2E;background:#F7F2EA;font-size:16px;line-height:1.5">${esc(verse.verse_text)}</blockquote><p style="color:#5B5147;font-size:13px">${esc(verse.reference)} (NASB). Say it out loud a few times today, and practice it on your home page.</p>${button(url('/portal/home'), 'Practice the verse')}`,
+        text: `Verse of the week: ${verse.reference}\n${verse.verse_text}\nPractice it: ${url('/portal/home')}`,
       })
     }
     if (pr.announcements !== false) {

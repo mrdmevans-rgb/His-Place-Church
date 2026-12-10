@@ -167,6 +167,7 @@ export const EMAIL_CHOICES = [
   ['weekly_highlights', 'Saturday highlights from Read together', 'A few of the reflections people shared about the week\'s reading, on Saturday morning.'],
   ['post_replies', 'When people reply to me, welcome me, or pray for me', 'A short morning note when someone replies to something you shared, says Amen, Love this, Thank you, or Praying, welcomes you, or prays for you by name.'],
   ['weekly_reading', "This week's Read together plan", 'Monday morning: the week’s five readings and the question to think about.'],
+  ['memory_verse', 'Verse of the week', 'Monday morning: one verse to memorize this week.'],
   ['discussions', 'New Bible study and reading discussions', 'In the morning email: which lessons and readings have new comments.'],
   ['help_board', 'New needs and offers on the Help board', 'In the morning email: titles of new posts.'],
   ['announcements', 'Church announcements', 'In the morning email: the full announcement. Leaders also get announcements for leaders and their teams.'],
@@ -193,7 +194,7 @@ function EmailUpdates() {
   useEffect(() => {
     supabase.from('email_prefs').select('*').eq('profile_id', me.profile.id).maybeSingle().then(({ data }) => {
       setSaved(!!data)
-      setPrefs(data || { pastor_answers: true, care_reminders: true, prayer_updates: true, post_replies: true, weekly_highlights: true, checkin_notes: true, weekly_reading: false, discussions: false, help_board: false, announcements: true, prayer_wall: true, gatherings: false, care: false, new_questions: true, private_prayers: true, reported_posts: true, new_visitors: true, new_decisions: true, web_prayers: true })
+      setPrefs(data || { pastor_answers: true, care_reminders: true, prayer_updates: true, post_replies: true, weekly_highlights: true, checkin_notes: true, weekly_reading: false, memory_verse: true, discussions: false, help_board: false, announcements: true, prayer_wall: true, gatherings: false, care: false, new_questions: true, private_prayers: true, reported_posts: true, new_visitors: true, new_decisions: true, web_prayers: true })
     })
     if (window.location.hash === '#email-updates') setTimeout(() => document.getElementById('email-updates')?.scrollIntoView({ behavior: 'smooth' }), 300)
   }, [me.profile.id])

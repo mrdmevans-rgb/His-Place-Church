@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from
 import {
   LayoutDashboard, Megaphone, ClipboardList, Heart, FolderOpen, CalendarDays, ListOrdered, Users, Music,
   Wrench, Baby, FileWarning, ShieldCheck, UserCog, LogOut, Menu, X, KeyRound,
-  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown,
+  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Quote, Compass, ListChecks,
 } from 'lucide-react'
 import { supabase, portalConfigured, friendlyError, roleLabel, toAccountEmail, pendingJoinCount } from './supabase'
 import { PortalContext, Notice, useMe } from './ui'
@@ -31,6 +31,7 @@ import Visitors from './pages/Visitors'
 import ContentReview from './pages/ContentReview'
 import WalkWithMe from './member/WalkWithMe'
 import { MyDiscipleship, DiscipleshipLeaders, CoursePreview } from './member/Discipleship'
+import { StudyJournal, Verses, BibleOverview, Toolkit, BibleCheck } from './member/Grow'
 
 const NAV = [
   { group: 'Members', show: (m) => m.isMember },
@@ -40,10 +41,15 @@ const NAV = [
   { to: '/portal/pray', label: 'Prayer wall', icon: HeartHandshake, show: (m) => m.isMember, under: 'Pray' },
   { to: '/portal/praise', label: 'Praise reports', icon: Sparkles, show: (m) => m.isMember, under: 'Pray' },
   { to: '/portal/study', label: 'Bible study library', icon: BookOpen, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/journal', label: 'My study journal', icon: PenLine, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/bible', label: 'The Bible at a glance', icon: MapIcon, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/verses', label: 'Verse of the week', icon: Quote, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/notes', label: 'Sermon notes', icon: NotebookPen, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/discipleship', label: 'Discipleship', icon: Sprout, show: (m) => m.isMember && m.hasDiscipleship, under: 'Grow' },
   { to: '/portal/walk-with-me', label: 'Walk With Me', icon: Footprints, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/ask', label: 'Ask the Pastor', icon: MessageCircleQuestion, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/toolkit', label: 'Bible study toolkit', icon: Compass, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/bible-check', label: 'Bible check', icon: ListChecks, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/gatherings', label: 'Gatherings', icon: CalendarHeart, show: (m) => m.isMember, under: 'Connect' },
   { to: '/portal/care', label: 'Care calendar', icon: Soup, show: (m) => m.isMember, under: 'Connect' },
   { to: '/portal/help', label: 'Help board', icon: HandHelping, show: (m) => m.isMember, under: 'Connect' },
@@ -347,6 +353,12 @@ function Layout() {
                 <Route path="study/:seriesId/:lessonId" element={<LessonPage />} />
                 <Route path="read" element={<Reading />} />
                 <Route path="notes" element={<SermonNotes />} />
+                <Route path="journal" element={<StudyJournal />} />
+                <Route path="journal/:entryId" element={<StudyJournal />} />
+                <Route path="bible" element={<BibleOverview />} />
+                <Route path="verses" element={<Verses />} />
+                <Route path="toolkit" element={<Toolkit />} />
+                <Route path="bible-check" element={<BibleCheck />} />
                 <Route path="praise" element={<Praise />} />
                 <Route path="walk-with-me" element={<WalkWithMe />} />
                 <Route path="walk-with-me/:memberId" element={<WalkWithMe />} />
