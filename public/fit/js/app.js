@@ -1969,7 +1969,7 @@
 
   // ---------- A word from Pastor Dave: short recordings at the moments that matter ----------
   // Recordings live in audio/dave/<id>.m4a. Add an id to DAVE_READY once its file is in place. Nothing shows until then.
-  const DAVE_READY = new Set([...(window.DAVE_READY || [])]);
+  const DAVE_READY = new Set(["welcome", "seated", "first_workout", "streak4", "wins", "lb10", "lb50", "lb100", "rough_day", "comeback", "tired", "prayer_walk", ...(window.DAVE_READY || [])]);
   const DAVE_CLIPS = [
     { id: "welcome", title: "Welcome to Renewed Strength", text: "Hey, it's Pastor Dave. Welcome to Renewed Strength. I want you to know who built this thing. I've fought my weight my whole life. I got all the way up to 557 pounds while I was pastoring a church. Today I'm at 282, and I'm still working at it. So I'm not talking to you from some finish line. I'm right here on the road with you. Your plan starts where you are, not where somebody thinks you ought to be. Some days it'll feel easy, and some days it won't. Either way, show up and do what's in front of you. Small steps, taken over and over, add up to more than you'd believe. I'm glad you're here." },
     { id: "seated", title: "If you work out from a chair", text: "I want to talk for a minute to anybody doing these workouts from a chair or a wheelchair. You're not on the sidelines here. This plan was built with you in mind, not tacked on at the end. Strength is strength, whether you're standing or sitting. Every press, every row, every march in that chair is real work, and it counts every bit as much as anyone else's. Go at your own pace. If something hurts, swap it out. And when you finish a workout, give yourself some credit. You showed up, and that's what this whole thing is about." },
