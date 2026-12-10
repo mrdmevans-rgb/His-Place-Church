@@ -1242,7 +1242,7 @@
 
   function logActivity(date) {
     modal(`<h2>Log activity</h2>
-      <label class="field"><span>What did you do?</span><select id="at"><option>Walk</option><option>Bike</option><option>Elliptical</option><option>Rowing</option><option>Swimming or water exercise</option><option>Stretching</option><option>Yard work or chores</option><option>Other</option></select></label>
+      <label class="field"><span>What did you do?</span><select id="at"><option>Walk</option><option>Brisk walk</option><option>Hiking</option><option>Climbing stairs</option><option>Bike</option><option>Elliptical</option><option>Rowing</option><option>Swimming or water exercise</option><option>Stretching</option><option>Yard work or chores</option><option>Other</option></select></label>
       <div class="twocol"><label class="field"><span>Minutes</span><input type="number" id="am" min="1" max="600" value="${Planner.walkMinutes(P(), week())}" inputmode="numeric"></label>
       <label class="field"><span>Date</span><input type="date" id="ad" value="${date || todayISO()}" max="${todayISO()}"></label></div>
       ${S.community.token ? `<label class="check"><input type="checkbox" id="as" ${S.community.user && S.community.user.share_workouts ? "checked" : ""}><span>Check in with my group</span></label>` : ""}
@@ -2736,7 +2736,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 31</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 32</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
