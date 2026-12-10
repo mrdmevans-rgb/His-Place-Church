@@ -487,3 +487,51 @@ a.card.topic:hover { background: var(--card2); }
 .pwlive .pwtext { font-size: 1.35rem; line-height: 1.45; font-weight: 650; margin: 14px 0 16px; min-height: 5.5em; }
 .pwprog { height: 8px; border-radius: 6px; background: var(--line); overflow: hidden; }
 .pwprog i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width 1s linear; }
+
+/* Program picker, one option per row so longer names fit on a phone */
+.seg.stack { flex-direction: column; }
+.seg.stack button { flex: none; text-align: left; padding: 11px 14px; }
+
+/* Easy Read: bigger text and buttons, stronger contrast, less motion */
+html.easy { font-size: 118%; }
+html.easy body { font-size: 19px; line-height: 1.5; }
+html.easy .tiny { font-size: .86rem; }
+html.easy .small { font-size: .95rem; }
+html.easy .btn { min-height: 56px; }
+html.easy .btn.small { min-height: 46px; font-size: 1rem; padding: 10px 14px; }
+html.easy .seg button { min-height: 50px; font-size: .95rem; }
+html.easy .check { min-height: 48px; }
+html.easy input[type="checkbox"] { width: 24px; height: 24px; }
+html.easy:root { --muted: #d0d0d6; --faint: #a8a8b0; --line: #4a4b52; }
+html.easy:root[data-theme="light"] { --muted: #33333a; --faint: #55555e; --line: #a9a9b3; }
+@media (prefers-reduced-motion: no-preference) { html.easy *, html.easy *::before, html.easy *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* Printable plan. On screen it previews as a white page. */
+.printpage { background: #fff; color: #111; border-radius: 12px; padding: 22px 20px; font-size: 15px; line-height: 1.4; }
+.printpage h1 { font-size: 1.5rem; margin: 0 0 4px; color: #111; }
+.printpage h2 { font-size: 1.08rem; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #111; color: #111; }
+.printpage .psub, .printpage .pnote, .printpage .pfoot { margin: 6px 0; color: #333; }
+.printpage .pfoot { margin-top: 16px; font-size: .85rem; color: #555; }
+.plist { list-style: none; padding: 0; margin: 0; }
+.plist li { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; border-bottom: 1px solid #ddd; }
+.pcue { font-size: .88rem; color: #444; }
+.pbox { display: inline-block; flex: none; width: 18px; height: 18px; border: 2px solid #111; border-radius: 3px; margin-top: 2px; vertical-align: middle; }
+.pgrid { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.pgrid th, .pgrid td { border: 1px solid #888; padding: 7px 4px; text-align: center; color: #111; font-size: .9rem; white-space: nowrap; }
+.pgrid .pwalk .pbox { margin: 0 3px; }
+.pcols { display: grid; grid-template-columns: 1fr; gap: 0 22px; }
+@media (min-width: 700px) { .pcols { grid-template-columns: 1fr 1fr; } }
+@media print {
+  @page { margin: 0.5in; }
+  html, body { background: #fff !important; color: #111 !important; }
+  .noprint, #tabs, .tabs, .instsheet, .toast, .modal-bg { display: none !important; }
+  #app, main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .printpage { border-radius: 0; padding: 0; font-size: 10.5pt; line-height: 1.3; }
+  .printpage h1 { font-size: 17pt; }
+  .printpage h2 { font-size: 11.5pt; margin: 10px 0 4px; }
+  .pcols { grid-template-columns: 1fr 1fr; }
+  .plist li { padding: 3px 0; }
+  .pcue { font-size: 9pt; }
+  .pgrid th, .pgrid td { padding: 6px 4px; font-size: 10pt; }
+  .plist li, .pgrid tr { break-inside: avoid; }
+}

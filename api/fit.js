@@ -331,7 +331,7 @@ export default async function handler(req, res) {
 
   // ---------- Activity log for the admin dashboard ----------
   // One row per person per day per kind, so it counts people, not clicks. Never blocks the real request.
-  const ACT_KINDS = new Set(['open', 'devo', 'share', 'install', 'prayerwalk'])
+  const ACT_KINDS = new Set(['open', 'devo', 'share', 'install', 'prayerwalk', 'print'])
   // An encouragement email in the app's colors, with a one tap way to stop them.
   function coachEmail(t, title, body, personal) {
     const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
