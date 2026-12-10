@@ -131,7 +131,8 @@
     arms: ["Arms", "#ff8ad8"], pull: ["Pull", "#3ec7e0"], pullup: ["Pull up", "#3ec7e0"], core: ["Core", "#a98bff"], carry: ["Carry", "#a98bff"], cardio: ["Cardio", "#ff5c8a"], mobility: ["Stretch", "#5ee0c0"], skill: ["Skill", "#5ee0c0"] };
   const pat = ex => PAT[ex.pattern] || ["Move", "#a1a1a8"];
   const chip = ex => `<span class="chip" style="--pc:${pat(ex)[1]}">${esc(pat(ex)[0])}</span>`;
-  const LVL = ["", "Beginner", "Building", "Progressing"];
+  const LVL = ["", "Beginner", "Building", "Progressing", "Advanced"];
+  const PUSH_OPTS = [["ease", "Ease in. Slow and gentle, no rush to move up."], ["steady", "Steady. The standard pace, stepping up as you get stronger."], ["all", "All in. Move up faster, extra sets, and advanced moves once you're ready."]];
   const isoOf = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const repsTxt = it => it.time ? it.time : /\d$/.test(String(it.reps)) ? it.reps + " reps" : it.reps;
   const PARTS = [["knees", "Knees"], ["hips", "Hips"], ["back", "Low back"], ["shoulders", "Shoulders"], ["wrists", "Wrists or hands"], ["balance", "Balance"], ["floor", "Getting on the floor"], ["seated", "I need to stay seated"]];
@@ -770,6 +771,9 @@
       2: `<h2>Experience and limits</h2>
         <p class="field" style="font-weight:650;margin-bottom:6px">How familiar are you with exercise?</p>
         <div class="choices" style="margin-bottom:16px">${ch("exp", "new", "Brand new, starting from zero", "radio", draft.experience === "new")}${ch("exp", "some", "Some experience, but it's been a while", "radio", draft.experience === "some")}${ch("exp", "regular", "I work out somewhat regularly", "radio", draft.experience === "regular")}</div>
+        <p class="field" style="font-weight:650;margin-bottom:6px">How hard do you want to push?</p>
+        <div class="choices" style="margin-bottom:6px">${PUSH_OPTS.map(([v, l]) => ch("push", v, l, "radio", (draft.push || "steady") === v)).join("")}</div>
+        <p class="tiny muted" style="margin-bottom:16px">All in never overrides your health answers. If your age, weight, or health check calls for a gentle start, that's where you'll begin, and you can step up from there.</p>
         <p style="font-weight:650;margin-bottom:6px">Anything we should work around? Pick all that apply.</p>
         <div class="choices">${[["knees", "Knee pain or problems"], ["hips", "Hip pain or problems"], ["back", "Low back pain"], ["shoulders", "Shoulder pain"], ["wrists", "Wrist or hand pain"], ["balance", "Balance is shaky"], ["floor", "Getting down on and up off the floor is hard"], ["seated", "I exercise seated or use a wheelchair"]].map(([v, l]) => ch("lim", v, l, "checkbox", draft.limits.includes(v))).join("")}</div>
         <label class="field" style="margin-top:16px"><span>Anything else to keep in mind? (optional)</span><textarea id="f_note" maxlength="300" placeholder="Knee replacement last year, can't raise my right arm overhead, I use a walker...">${esc(draft.limitNote || "")}</textarea><span class="tiny muted">We'll show this note at the top of every workout. The boxes above are what change the exercises, and you can swap any exercise later.</span></label>
@@ -792,7 +796,7 @@
         const ft = Number($("#f_ft").value) || 0, inch = Number($("#f_in").value) || 0; draft.heightIn = ft ? ft * 12 + inch : "";
         draft.weightLb = Number($("#f_w").value) || ""; draft.goalLb = Number($("#f_gw").value) || ""; draft.startLb = Number($("#f_sw").value) || "";
       }
-      if (step === 2) { draft.experience = ($("input[name=exp]:checked") || {}).value || "new"; draft.limits = $$("input[name=lim]:checked").map(x => x.value); draft.limitNote = $("#f_note").value.trim(); }
+      if (step === 2) { draft.experience = ($("input[name=exp]:checked") || {}).value || "new"; draft.push = ($("input[name=push]:checked") || {}).value || "steady"; draft.limits = $$("input[name=lim]:checked").map(x => x.value); draft.limitNote = $("#f_note").value.trim(); }
       if (step === 3) draft.goals = $$("input[name=goal]:checked").map(x => x.value);
       if (step === 4) draft.equipment = $$("input[name=eq]:checked").map(x => x.value);
       if (step === 5) { draft.dayList = $$("input[name=day]:checked").map(x => Number(x.value)); draft.days = draft.dayList.length; draft.minutes = Number($("#f_min").value); }
@@ -1334,6 +1338,9 @@
         <p class="lbl">Workouts in your rotation</p>
         <div class="seg" data-set="routine"><button data-v="AB" class="${t.routine === "AB" ? "on" : ""}">Two: A and B</button><button data-v="ABC" class="${t.routine === "ABC" ? "on" : ""}">Three: A, B, and C</button></div>
         <p class="tiny muted">Two full body workouts that you alternate is the standard starting point trainers use with beginners. You repeat each move often enough to really learn it. A third workout adds variety once the basics feel familiar.</p>
+        <p class="lbl">How hard you're pushing</p>
+        <div class="seg" id="pushseg">${PUSH_OPTS.map(([v, l]) => `<button data-pushv="${v}" class="${(p.push || "steady") === v ? "on" : ""}">${l.split(".")[0]}</button>`).join("")}</div>
+        <p class="tiny muted">${p.push === "all" && Planner.drive(p) !== "all" ? "Your health answers keep you on the steady track for now. Once your doctor gives you the go ahead, Difficulty below lets you step up." : esc(PUSH_OPTS.find(x => x[0] === (p.push || "steady"))[1].split(". ").slice(1).join(". "))}</p>
         <p class="lbl">Difficulty</p>
         <div class="seg" data-set="boost">${boosts.map(([v, l]) => `<button data-v="${v}" class="${t.boost === v ? "on" : ""}">${l}</button>`).join("")}</div>
         <p class="tiny muted">${boostTxt[t.boost]}</p>
@@ -1379,6 +1386,12 @@
     if ($("#mix")) $("#mix").onclick = () => { tuneSet(x => { x.mix += 1; }); toast("Fresh exercises are in. Watch the demos before you start."); render(); };
     if ($("#unmix")) $("#unmix").onclick = () => { tuneSet(x => { x.mix = 0; }); toast("Back to your original exercises."); render(); };
     $$("[data-unlimit]").forEach(b => b.onclick = () => { const l = b.dataset.unlimit; if (!confirm(`Stop working around ${partName(l).toLowerCase()}? Exercises that load it can come back into your plan.`)) return; tuneSet(() => { p.limits = limits.filter(x => x !== l); }); render(); });
+    $$("[data-pushv]").forEach(b => b.onclick = () => {
+      const v = b.dataset.pushv; if (v === (p.push || "steady")) return;
+      tuneSet(() => { p.push = v; });
+      toast(v === "all" ? (Planner.drive(p) === "all" ? "All in. Your plan climbs faster now." : "Saved. Your health answers keep the gentle start for now.") : v === "ease" ? "Easing in. Your plan will take it slower." : "Steady pace it is.");
+      render();
+    });
     $$("[data-unswap]").forEach(b => b.onclick = () => { tuneSet(x => { delete x.swap[b.dataset.unswap]; }); render(); });
     $$("[data-unavoid]").forEach(b => b.onclick = () => { tuneSet(x => { x.avoid = x.avoid.filter(i => i !== b.dataset.unavoid); }); render(); });
     bindTracker(); bindReady();
@@ -2865,7 +2878,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 34</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 35</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
