@@ -3,16 +3,16 @@
 const Planner = (() => {
   // Easiest and most joint friendly first. Within a level, later entries win.
   const LADDERS = {
-    squat: ["seated_knee_ext", "mini_squat", "sit_to_stand", "box_squat", "bw_squat", "leg_press", "goblet_squat", "back_squat", "front_squat"],
-    squatAlt: ["seated_knee_ext", "wall_squat", "mini_squat", "sit_to_stand", "leg_press", "step_up", "split_squat", "goblet_squat", "reverse_lunge", "walking_lunge", "bulgarian_split_squat"],
-    hinge: ["seated_leg_raise", "hip_hinge", "glute_bridge", "hip_thrust", "kb_deadlift", "db_rdl", "sl_rdl", "kb_swing", "bb_deadlift"],
+    squat: ["seated_knee_ext", "mini_squat", "sit_to_stand", "box_squat", "bw_squat", "lm_squat", "leg_press", "goblet_squat", "back_squat", "front_squat"],
+    squatAlt: ["seated_knee_ext", "wall_squat", "mini_squat", "sit_to_stand", "leg_extension", "leg_press", "step_up", "split_squat", "goblet_squat", "reverse_lunge", "walking_lunge", "bulgarian_split_squat"],
+    hinge: ["seated_leg_raise", "hip_hinge", "glute_bridge", "leg_curl", "hip_thrust", "kb_deadlift", "db_rdl", "bb_rdl", "sl_rdl", "kb_swing", "bb_deadlift"],
     push: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "knee_pushup", "chest_press_machine", "db_floor_press", "db_bench", "pushup", "bb_bench"],
-    pushAlt: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "chest_press_machine", "db_bench", "db_shoulder_press", "standing_db_press", "incline_db_press", "bb_ohp"],
-    pull: ["seated_band_row", "band_row", "lat_pulldown", "cable_row", "db_row", "db_bent_row", "bb_row"],
-    pullAlt: ["seated_band_row", "band_row", "cable_row", "lat_pulldown", "db_row", "db_bent_row", "bb_row"],
+    pushAlt: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "chest_press_machine", "lm_press", "assisted_dip", "db_bench", "db_shoulder_press", "dip", "standing_db_press", "incline_db_press", "bb_ohp"],
+    pull: ["seated_band_row", "band_row", "lat_pulldown", "inverted_row", "cable_row", "db_row", "lm_row", "db_bent_row", "bb_row"],
+    pullAlt: ["seated_band_row", "band_row", "cable_row", "inverted_row", "lat_pulldown", "db_row", "lm_row", "db_bent_row", "bb_row"],
     core: ["seated_march", "seated_twist", "standing_march", "incline_plank", "bird_dog", "dead_bug", "plank", "side_plank", "hanging_knee_raise"],
     coreAlt: ["seated_twist", "seated_hip_abd", "standing_march", "standing_hip_abd", "incline_plank", "clamshell", "dead_bug", "bird_dog", "pallof", "side_plank_knees"],
-    extra: ["seated_calf_raise", "calf_raise", "farmer_carry", "band_pull_apart", "db_curl", "face_pull", "lateral_raise", "bench_dip"],
+    extra: ["seated_calf_raise", "calf_raise", "farmer_carry", "band_pull_apart", "db_curl", "hammer_curl", "ez_curl", "preacher_curl", "pushdown", "oh_tri_ext", "face_pull", "lateral_raise", "bench_dip", "skull_crusher"],
     cardio: ["chair_cardio", "walking", "bike", "elliptical", "incline_walk", "rower", "battle_waves", "stair_climber", "bike_intervals", "jump_rope"],
     pullup: ["dead_hang", "scap_pull", "negative_pullup", "full_pullup"]
   };
