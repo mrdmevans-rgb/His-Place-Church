@@ -1,7 +1,8 @@
 /* Ground Up exercise library.
    eq: list of equipment options. The exercise is available if ANY option is fully owned. [] means no equipment.
    stress: limitations that make this a poor pick. floor: needs getting down on the floor.
-   lvl: 1 beginner, 2 building, 3 progressing. Videos verified live on YouTube. */
+   lvl: 1 beginner, 2 building, 3 progressing, 4 advanced (only for people who pick All in).
+   intervals: cardio done in rounds. impact: jumping, kept out of plans for people over 40 BMI. Videos verified live on YouTube. */
 const V = (id, title, ch) => ({ id, title, ch });
 
 const EXERCISES = [
@@ -58,7 +59,7 @@ const EXERCISES = [
     cues: ["Set the bar at about armpit height and the safety arms just below your bottom position.", "Bar sits on the meaty part of your upper back, not your neck.", "Brace your belly like you're about to get poked, then sit down and back.", "Drive up through mid foot and keep your chest up."],
     mistakes: ["Skipping the safety arms.", "Bar resting on the bony part of your neck.", "Looking straight up or tucking your chin hard."],
     watch: ["Watch the safety bar video before you load the bar.", "Always use collars once plates go on.", "If you get stuck, lower the bar onto the safety arms and step out."],
-    easier: "goblet_squat", harder: null },
+    easier: "goblet_squat", harder: "front_squat" },
 
   { id: "step_up", name: "Step Up", pattern: "lunge", lvl: 2, eq: [["step"]], stress: ["knees", "balance", "hips"],
     dose: { reps: "8 each leg" },
@@ -76,7 +77,7 @@ const EXERCISES = [
     cues: ["Step one foot straight back and lower your back knee toward the floor.", "Most of your weight stays in the front heel.", "Front knee tracks over your toes.", "Push through the front foot to return to standing."],
     mistakes: ["Stepping back too short so your front knee shoots forward.", "Feet lined up like a tightrope. Keep them hip width.", "Slamming the back knee down."],
     watch: ["Hold onto something for the first few weeks.", "Only lower as far as your knees allow."],
-    easier: "step_up", harder: null },
+    easier: "step_up", harder: "bulgarian_split_squat" },
 
   // ---------- HINGE PATTERN ----------
   { id: "hip_hinge", name: "Hip Hinge with a Broomstick", pattern: "hinge", lvl: 1, eq: [[]], stress: [],
@@ -95,7 +96,7 @@ const EXERCISES = [
     cues: ["Feet flat, about hip width, heels a hand length from your butt.", "Tighten your belly, then squeeze your glutes to lift your hips.", "Stop when your body makes a straight line from knees to shoulders.", "Pause for a second, then lower slowly."],
     mistakes: ["Arching your low back to get higher.", "Pushing through your toes instead of your heels.", "Feeling it all in your hamstrings. Scoot your feet a little closer."],
     watch: ["If getting on the floor is hard, do this on a bed or skip it for the hip hinge."],
-    easier: "hip_hinge", harder: "kb_deadlift" },
+    easier: "hip_hinge", harder: "hip_thrust" },
 
   { id: "kb_deadlift", name: "Kettlebell or Dumbbell Deadlift", pattern: "hinge", lvl: 2, eq: [["kettlebell"], ["dumbbells"]], stress: ["back"],
     dose: { reps: "10" },
@@ -113,7 +114,7 @@ const EXERCISES = [
     cues: ["Soft knees, push your hips straight back.", "Slide the dumbbells down the front of your thighs.", "Stop when you feel a stretch in the back of your legs, usually around knee height.", "Squeeze your glutes to stand tall."],
     mistakes: ["Chasing the floor and rounding your back.", "Letting the dumbbells drift away from your legs.", "Bending your knees like a squat."],
     watch: ["Range of motion is set by your hamstrings, not by how low the weights go."],
-    easier: "kb_deadlift", harder: null },
+    easier: "kb_deadlift", harder: "sl_rdl" },
 
   // ---------- PUSH ----------
   { id: "wall_pushup", name: "Wall Push Up", pattern: "push", lvl: 1, eq: [[]], stress: [],
@@ -141,7 +142,7 @@ const EXERCISES = [
     cues: ["Hands under your shoulders, knees behind your hips so your body leans forward.", "Straight line from knees to head.", "Lower your chest between your hands.", "Push the floor away."],
     mistakes: ["Hips piked up in the air.", "Knees right under your hips, which takes the work away.", "Elbows flared out wide."],
     watch: ["Pad your knees.", "Stay on the incline version if getting up off the floor is a struggle."],
-    easier: "incline_pushup", harder: null },
+    easier: "incline_pushup", harder: "pushup" },
 
   { id: "band_chest_press", name: "Standing Band Chest Press", pattern: "push", lvl: 1, eq: [["bands"]], stress: [],
     dose: { reps: "12" },
@@ -195,7 +196,7 @@ const EXERCISES = [
     cues: ["Sit tall with your back against the pad.", "Start with the weights at shoulder height, palms forward or facing each other.", "Press up until your arms are nearly straight.", "Lower back to shoulder height."],
     mistakes: ["Arching your low back to get the weight up.", "Pressing the weights way out in front of you.", "Going too heavy too fast."],
     watch: ["Skip this one if overhead reaching hurts your shoulder. Talk to your doctor or a physical therapist about it."],
-    easier: "band_chest_press", harder: null },
+    easier: "band_chest_press", harder: "standing_db_press" },
 
   // ---------- PULL ----------
   { id: "band_row", seat: true, name: "Resistance Band Row", pattern: "pull", lvl: 1, eq: [["bands"]], stress: [],
@@ -214,7 +215,7 @@ const EXERCISES = [
     cues: ["Back flat like a tabletop.", "Let the weight hang straight down.", "Pull it toward your hip, not your armpit.", "Pause at the top, then lower slowly."],
     mistakes: ["Twisting your torso to yank the weight up.", "Rounding your back.", "Pulling with your hand instead of driving your elbow."],
     watch: ["Keep your support hand directly under your shoulder."],
-    easier: "band_row", harder: null },
+    easier: "band_row", harder: "db_bent_row" },
 
   { id: "lat_pulldown", seat: true, name: "Lat Pulldown", pattern: "pull", lvl: 1, eq: [["cable"]], stress: [],
     dose: { reps: "10" },
@@ -241,7 +242,7 @@ const EXERCISES = [
     cues: ["Arms straight out at chest height.", "Pull the band apart by squeezing your shoulder blades.", "Bring the band to your chest.", "Return slowly."],
     mistakes: ["Arching your back.", "Bending your elbows a lot.", "Shrugging your shoulders up."],
     watch: ["Great for posture and shoulder health. Light band is plenty."],
-    easier: null, harder: null },
+    easier: null, harder: "face_pull" },
 
   // ---------- CORE ----------
   { id: "standing_march", name: "Standing March", pattern: "core", lvl: 1, eq: [[]], stress: [],
@@ -305,7 +306,7 @@ const EXERCISES = [
     cues: ["Elbow under your shoulder.", "Knees bent behind you.", "Lift your hips so your body is straight from knees to head.", "Hold and breathe."],
     mistakes: ["Hips sinking.", "Rolling forward or back.", "Shoulder shrugging up toward your ear."],
     watch: ["Stop if your shoulder complains."],
-    easier: "plank", harder: null },
+    easier: "plank", harder: "side_plank" },
 
   { id: "clamshell", name: "Clamshell", pattern: "core", lvl: 1, eq: [[]], floor: true, stress: [],
     dose: { reps: "12 each side" },
@@ -388,7 +389,7 @@ const EXERCISES = [
     cues: ["Loop the band over the bar and pull it through itself so it's snug.", "Step a foot or knee into the band from a stool.", "Pull your shoulder blades down first, then drive your elbows down until your chin clears the bar.", "Lower under control."],
     mistakes: ["Bouncing off the band at the bottom.", "Kicking or swinging to get up."],
     watch: ["Never go to failure. Stop with a rep or two in the tank.", "Check the band for nicks or tears before every session."],
-    easier: "negative_pullup", harder: null },
+    easier: "negative_pullup", harder: "full_pullup" },
 
   // ---------- CARDIO ----------
   { id: "walking", name: "Walking", pattern: "cardio", lvl: 1, eq: [[]], stress: [],
@@ -398,7 +399,7 @@ const EXERCISES = [
     cues: ["Stand tall, eyes ahead.", "Let your arms swing naturally.", "Land on your heel and roll through to your toes.", "Use the talk test to check your effort."],
     mistakes: ["Going too fast too soon.", "Bad shoes. Supportive footwear matters."],
     watch: ["Add 2 to 5 minutes a week, not more.", "Watch for blisters or foot pain."],
-    easier: "seated_march", harder: null },
+    easier: "seated_march", harder: "incline_walk" },
 
   { id: "bike", seat: true, name: "Stationary Bike", pattern: "cardio", lvl: 1, eq: [["bike"]], stress: [],
     dose: { time: "10 minutes" },
@@ -407,7 +408,7 @@ const EXERCISES = [
     cues: ["Seat height: slight knee bend at the bottom.", "Relax your shoulders.", "Pedal smoothly at an easy resistance.", "Talk test applies here too."],
     mistakes: ["Seat too low, which strains the knees.", "Gripping the handles hard."],
     watch: ["Recumbent bikes are great for back comfort and support. Check the weight limit."],
-    easier: null, harder: null },
+    easier: null, harder: "bike_intervals" },
 
   { id: "rower", name: "Rowing Machine", pattern: "cardio", lvl: 2, eq: [["rower"]], stress: ["back"],
     dose: { time: "8 minutes" },
@@ -582,7 +583,240 @@ const EXERCISES = [
     cues: ["Roll to your side, then onto hands and knees.", "Crawl to the chair and put your hands on the seat.", "Bring one foot forward so you're in a half kneel.", "Push through the front leg and your hands to stand."],
     mistakes: ["Trying to pop straight up.", "Using something that can roll or tip."],
     watch: ["This is a life skill. Practicing it makes floor exercises less intimidating and helps if you ever fall."],
-    easier: null, harder: null }
+    easier: null, harder: null },
+
+  // ---------- MORE OPTIONS, INCLUDING ADVANCED (LEVEL 4) FOR PEOPLE WHO ARE ALL IN ----------
+  { id: "bw_squat", name: "Bodyweight Squat", pattern: "squat", lvl: 2, eq: [[]], stress: ["knees"],
+    dose: { reps: "12 to 15" },
+    start: "No weight. Arms out in front for balance. Squat only as deep as you can keep your heels down.",
+    videos: [V("ZLJBfYF_oO0", "Bodyweight Squat: How To (3 steps to proper form)", "Born Fitness"), V("AclYSXV259I", "Body Weight Squat", "Knob Noster Physical Therapy")],
+    cues: ["Feet about shoulder width, toes turned out a touch.", "Push your hips back and bend your knees at the same time.", "Keep your weight spread across your whole foot.", "Stand up tall and squeeze your glutes at the top."],
+    mistakes: ["Heels popping up off the floor.", "Knees caving in on the way up.", "Chest folding down toward your thighs."],
+    watch: ["If depth bothers your knees, squat to a chair and keep building from there."],
+    easier: "box_squat", harder: "goblet_squat" },
+
+  { id: "split_squat", name: "Split Squat", pattern: "lunge", lvl: 2, eq: [[]], stress: ["knees", "balance", "hips"],
+    dose: { reps: "8 each leg" },
+    start: "Bodyweight, one hand on a wall or chair. Your feet stay planted the whole set.",
+    videos: [V("4aqrcebiFZo", "Split Squat: How To (3 steps to proper form)", "Born Fitness"), V("-b5SeAoi0KQ", "Split Squat - How To Do A Split Squat", "Girls Gone Strong")],
+    cues: ["Take a long step, about two to three feet between your feet, and stay on the ball of your back foot.", "Drop straight down like an elevator, not forward.", "Lower until your back knee hovers just above the floor.", "Push through your front heel to rise. Finish one side, then switch."],
+    mistakes: ["Feet lined up on a tightrope. Keep them hip width.", "Pushing up mostly with the back leg.", "Bouncing the back knee off the floor."],
+    watch: ["Keep a hand on something until your balance feels steady.", "Only go as low as your knees allow."],
+    easier: "step_up", harder: "reverse_lunge" },
+
+  { id: "bulgarian_split_squat", name: "Bulgarian Split Squat", pattern: "lunge", lvl: 3, eq: [["bench"], ["chair"]], stress: ["knees", "balance", "hips"],
+    dose: { reps: "6 to 8 each leg" },
+    start: "Back foot resting on a bench or sturdy chair. Bodyweight first, then hold dumbbells once it feels smooth.",
+    videos: [V("-4LVK1crLSw", "The ULTIMATE Bulgarian Split Squat Tutorial", "Squat University"), V("YFLHDXeekVc", "Bulgarian Split Squat: How To (3 steps to proper form)", "Born Fitness")],
+    cues: ["Sit on the edge of the bench, stretch one leg out, and stand up where that foot lands. That's your spot.", "Rest the top of your back foot on the bench, laces down.", "Lean slightly forward and lower your back knee toward the floor.", "Drive through the front foot. Most of the work stays in that leg."],
+    mistakes: ["Standing too close to the bench, so the front knee jams forward.", "Pushing off the back foot.", "Rushing the bottom of the rep."],
+    watch: ["This one's tough on balance. Set up next to a wall you can touch.", "Expect sore legs the first time. Start with fewer reps than you think."],
+    easier: "split_squat", harder: "walking_lunge" },
+
+  { id: "walking_lunge", name: "Walking Lunge", pattern: "lunge", lvl: 3, eq: [[]], stress: ["knees", "balance", "hips"],
+    dose: { reps: "8 each leg" },
+    start: "A clear hallway or open floor. Bodyweight first. Add dumbbells at your sides later.",
+    videos: [V("_p_K5U9_mHs", "How to Do a Walking Lunge", "Your House Fitness"), V("YYWhkctnP2o", "How to Do Walking Lunges", "LIVESTRONG")],
+    cues: ["Step forward into a lunge, a comfortable stride, not a huge one.", "Lower your back knee toward the floor with your chest tall.", "Push through the front heel and bring the back foot forward into the next step.", "Keep a steady rhythm and count each leg."],
+    mistakes: ["Steps so short the front knee shoots forward.", "Wobbling side to side because your feet are in a single line.", "Looking down at your feet."],
+    watch: ["Make sure the path is clear of rugs, pets, and clutter.", "If you lose balance, bring your feet together and reset."],
+    easier: "reverse_lunge", harder: null },
+
+  { id: "front_squat", name: "Barbell Front Squat (in a rack)", pattern: "squat", lvl: 4, eq: [["barbell"]], stress: ["back", "knees", "shoulders", "wrists", "hips"],
+    dose: { reps: "6 to 8" },
+    start: "Empty bar for the first couple of weeks. Safety arms set just below your lowest depth.",
+    videos: [V("npVgCT7NznU", "Front Squat 101: Beginner's Guide", "MuscleWiki"), V("q0432JYQxJg", "Front Squat (Exercise Library)", "Horton Barbell")],
+    cues: ["Set the bar at about collarbone height and step under it.", "Let the bar rest on the front of your shoulders, fingertips under the bar, elbows high.", "Brace your belly, then sit straight down between your heels.", "Drive up and lead with your elbows so the bar doesn't roll forward."],
+    mistakes: ["Elbows dropping, which dumps the bar forward.", "Trying to hold the bar up with your hands instead of your shoulders.", "Skipping the safety arms."],
+    watch: ["If your wrists won't bend that far, cross your arms over the bar instead.", "Always use collars once plates go on.", "If you get stuck, lower the bar onto the safety arms and step out."],
+    easier: "back_squat", harder: null },
+
+  // Hips
+  { id: "hip_thrust", name: "Hip Thrust", pattern: "hinge", lvl: 2, eq: [["bench"]], floor: true, stress: ["hips"],
+    dose: { reps: "10 to 12" },
+    start: "Upper back against a bench or the edge of a couch that won't slide. Bodyweight first, then a dumbbell across your hips.",
+    videos: [V("j59jWsUbl8A", "Exercise Tutorial: Bodyweight Hip Thrust On Bench", "Travis Tarrant"), V("rrylL1KKItA", "Dumbbell Hip Thrust (Bench), Glute Strength Tutorial", "Coach Angelique Finlay")],
+    cues: ["Sit on the floor with the bench just under your shoulder blades.", "Feet flat, about hip width, with your knees bent.", "Tuck your chin slightly and drive through your heels to lift your hips.", "At the top your knees, hips, and shoulders make a straight line. Squeeze, then lower slowly."],
+    mistakes: ["Arching your low back to get higher.", "Feet too far out, which shifts the work to your hamstrings.", "Pushing through your toes."],
+    watch: ["Push the bench against a wall so it can't move.", "Put a folded towel under the dumbbell if it presses on your hip bones."],
+    easier: "glute_bridge", harder: null },
+
+  { id: "kb_swing", name: "Kettlebell Swing", pattern: "hinge", lvl: 3, eq: [["kettlebell"]], stress: ["back", "shoulders"],
+    dose: { reps: "12 to 15" },
+    start: "A moderate kettlebell, often 18 to 35 lb. Learn the deadlift with it first.",
+    videos: [V("yeB_J0rqc5Q", "How to Kettlebell Swing for Beginners, Fast Step-by-Step Tutorial", "Cavemantraining"), V("781T_4vHumA", "How to Do a Kettlebell Swing Without Hurting Your Back", "Cat and Chau")],
+    cues: ["Feet a little wider than your shoulders, bell a foot in front of you.", "Hinge, grab the handle, and hike it back between your legs like a football snap.", "Snap your hips forward hard and let the bell float to chest height.", "Let it fall back and hinge again. Your hips do the work, your arms just hold on."],
+    mistakes: ["Squatting the bell instead of hinging.", "Lifting it up with your arms.", "Leaning back at the top."],
+    watch: ["Clear space all around you before you start.", "If your low back takes over, stop and go back to kettlebell deadlifts for a week."],
+    easier: "kb_deadlift", harder: null },
+
+  { id: "sl_rdl", name: "Single Leg Romanian Deadlift", pattern: "hinge", lvl: 3, eq: [["dumbbells"], ["kettlebell"]], stress: ["back", "balance"],
+    dose: { reps: "8 each leg" },
+    start: "One light dumbbell or kettlebell. Keep a hand on a wall or rack for balance until you don't need it.",
+    videos: [V("pJewPISyHjw", "Dumbbell Single Leg Romanian Deadlift", "OPEX Fitness"), V("_BlxWSGtGXg", "Hand-Supported Dumbbell Single-Leg Romanian Deadlift", "Online Strength Training for Cyclists")],
+    cues: ["Stand on one leg with a soft bend in that knee.", "Hold the weight in the hand opposite your standing leg.", "Hinge forward as your free leg reaches straight back like a seesaw.", "Stop when you feel your hamstring stretch, then stand tall and squeeze."],
+    mistakes: ["Rounding your back to reach lower.", "Hips twisting open toward the ceiling.", "Locking the standing knee."],
+    watch: ["Balance first, weight second. Use support as long as you need it."],
+    easier: "db_rdl", harder: null },
+
+  { id: "bb_deadlift", name: "Barbell Deadlift", pattern: "hinge", lvl: 4, eq: [["barbell"]], stress: ["back", "hips", "knees"],
+    dose: { reps: "5" },
+    start: "Light bar with plates so it sits at a normal height off the floor. Master the form before the weight climbs.",
+    videos: [V("wYREQkVtvEc", "How To Deadlift: Starting Strength 5 Step Deadlift", "Alan Thrall"), V("r4MzxtBKyNE", "How To Perfect Your Deadlift, Form Check", "Men's Health")],
+    cues: ["Stand with the bar over the middle of your feet.", "Bend down and grab the bar just outside your legs.", "Bend your knees until your shins touch the bar, chest up, back flat.", "Brace, then push the floor away and stand tall. Lower it the same way."],
+    mistakes: ["Rounding your back off the floor.", "Letting the bar drift away from your legs.", "Leaning way back at the top."],
+    watch: ["Reset your setup between every rep.", "Any sharp back pain means you stop for the day.", "Add weight slowly. Five pounds at a time is plenty."],
+    easier: "db_rdl", harder: null },
+
+  // Push
+  { id: "pushup", name: "Push Up", pattern: "push", lvl: 3, eq: [[]], floor: true, stress: ["wrists", "shoulders"],
+    dose: { reps: "6 to 10" },
+    start: "Full push ups from your toes. If you can't hit 6 clean reps, keep doing knee or incline push ups a little longer.",
+    videos: [V("zF0jbubK_jU", "How To Do A Push-Up: Proper Form and Technique", "BuiltLean"), V("LM0JKjyoYoQ", "How to Do a Push-Up Correctly, Standard Push-Up Form for Beginners", "Nana and Resa")],
+    cues: ["Hands a little wider than your shoulders.", "Squeeze your glutes and belly so your body moves as one plank.", "Lower your chest toward the floor with elbows angled back, not flared out.", "Press the floor away until your arms are straight."],
+    mistakes: ["Hips sagging toward the floor.", "Head dropping before your chest.", "Half reps that barely bend the elbows."],
+    watch: ["Sore wrists? Hold dumbbell handles or make fists so your wrists stay straight."],
+    easier: "knee_pushup", harder: null },
+
+  { id: "standing_db_press", name: "Standing Dumbbell Shoulder Press", pattern: "shoulders", lvl: 3, eq: [["dumbbells"]], stress: ["shoulders", "back"],
+    dose: { reps: "8 to 10" },
+    start: "Lighter than your seated press. Standing asks more from your core.",
+    videos: [V("OM23fjJB3-0", "Standing Dumbbell Press", "OPEX Fitness"), V("bmy7tIopNt4", "Standing Dumbbell Shoulder Press (Tutorial and Tips)", "Vivian Ngo")],
+    cues: ["Stand with feet about shoulder width and the dumbbells resting at your shoulders.", "Squeeze your glutes and brace your belly.", "Press straight up until your arms are long beside your ears.", "Lower under control back to your shoulders."],
+    mistakes: ["Leaning back to push the weight up.", "Shrugging your shoulders up to your ears.", "Bending your knees to bump the weight up."],
+    watch: ["Pinching in the shoulder means a lighter weight or the seated version."],
+    easier: "db_shoulder_press", harder: "bb_ohp" },
+
+  { id: "bench_dip", name: "Bench Dip", pattern: "arms", lvl: 3, eq: [["bench"]], stress: ["shoulders", "wrists"],
+    dose: { reps: "8 to 12" },
+    start: "Hands on the edge of a weight bench, knees bent and feet flat. Straighten your legs later to make it harder.",
+    videos: [V("IExSaQUjyIw", "Bench Triceps Dips", "Women's Strength Nation by Holly Perkins"), V("gol0_aPT28c", "How to do a Bench Dip", "trainwell")],
+    cues: ["Grip the edge of the bench right beside your hips, fingers forward.", "Slide your hips off so your back nearly brushes the bench.", "Bend your elbows straight back and lower until they reach about a right angle.", "Press back up through your palms."],
+    mistakes: ["Dropping too low, which strains the front of the shoulder.", "Elbows flaring out to the sides.", "Drifting away from the bench."],
+    watch: ["Any pinch in the front of your shoulder means stop. Swap for curls or a lighter push."],
+    easier: null, harder: null },
+
+  { id: "bb_bench", name: "Barbell Bench Press", pattern: "push", lvl: 4, eq: [["barbell", "bench"]], stress: ["shoulders"],
+    dose: { reps: "6 to 8" },
+    start: "Empty bar first. Safety arms set just below your chest. Never go heavy without safeties or a spotter.",
+    videos: [V("XFKZ6Yw8XbE", "Beginner's Guide to the BENCH PRESS (Step-by-Step Exercise Tutorial)", "Tim Bullici"), V("QxylMp6y7go", "Exercise Tutorial: Barbell Bench Press", "Travis Tarrant")],
+    cues: ["Lie down with your eyes right under the bar and feet planted.", "Grip a little wider than your shoulders and pinch your shoulder blades together.", "Lower the bar to the middle of your chest with elbows tucked partway in.", "Press up and slightly back until your arms are straight."],
+    mistakes: ["Bouncing the bar off your chest.", "Elbows flared straight out to the sides.", "Feet floating off the floor."],
+    watch: ["Set the safety arms every single time.", "Always use collars once plates go on."],
+    easier: "db_bench", harder: null },
+
+  { id: "bb_ohp", name: "Barbell Overhead Press", pattern: "shoulders", lvl: 4, eq: [["barbell"]], stress: ["shoulders", "back"],
+    dose: { reps: "6 to 8" },
+    start: "Empty bar from the rack at about collarbone height. Strict press, no leg drive.",
+    videos: [V("cGnhixvC8uA", "How to do a Barbell Overhead Press", "NASM"), V("i3Y9ZE7H-J8", "How to Barbell Overhead Press for Beginners", "Seriously Strong Training")],
+    cues: ["Grip just outside your shoulders with the bar resting in the heels of your palms.", "Squeeze your glutes and brace your belly.", "Tip your chin back and press the bar straight up past your face.", "Once it clears your head, push your head through so the bar finishes over your mid foot."],
+    mistakes: ["Leaning way back to get the bar up.", "Bar drifting forward away from your body.", "Wrists bent back under the weight."],
+    watch: ["Shoulder pinching means drop the weight or go back to dumbbells for a while."],
+    easier: "standing_db_press", harder: null },
+
+  // Pull
+  { id: "db_bent_row", name: "Bent Over Dumbbell Row", pattern: "pull", lvl: 3, eq: [["dumbbells"]], stress: ["back"],
+    dose: { reps: "10" },
+    start: "A dumbbell in each hand. Use the supported version on a bench if your low back gets tired first.",
+    videos: [V("ww7gJe0zn1o", "Exercise Tutorial: DB Bent-Over Row", "Travis Tarrant"), V("DmUX88nWClo", "How to do a Supported Bent-Over Dumbbell Row", "NASM")],
+    cues: ["Soft knees, hinge at the hips until your chest is angled toward the floor.", "Back flat, arms hanging straight down.", "Pull your elbows back toward your hips and squeeze your shoulder blades.", "Lower slowly without letting your back round."],
+    mistakes: ["Standing up taller with each rep.", "Jerking the weights with your body.", "Rounding your back at the bottom."],
+    watch: ["If your low back fatigues before your upper back, rest a hand on a bench and row one arm at a time."],
+    easier: "db_row", harder: "bb_row" },
+
+  { id: "face_pull", name: "Face Pull", pattern: "shoulders", lvl: 2, eq: [["bands"], ["cable"]], stress: [],
+    dose: { reps: "12 to 15" },
+    start: "A light band anchored at about face height, or a rope on a cable machine.",
+    videos: [V("eTCBSFlCJ_s", "How to do a Face Pull, Proper Form and Technique", "NASM"), V("PYj77in44ms", "Band Face Pulls (Exercise Library)", "Horton Barbell")],
+    cues: ["Hold the band with palms facing down and arms straight out.", "Pull toward your forehead and let your hands split apart.", "Finish with your elbows high and your hands beside your ears, like a double bicep pose.", "Return slowly."],
+    mistakes: ["Going too heavy and leaning back.", "Elbows dropping down by your ribs.", "Shrugging up toward your ears."],
+    watch: ["This one's great for posture and cranky shoulders. Light and smooth wins."],
+    easier: "band_pull_apart", harder: null },
+
+  { id: "bb_row", name: "Barbell Row", pattern: "pull", lvl: 4, eq: [["barbell"]], stress: ["back"],
+    dose: { reps: "8" },
+    start: "Light bar. Your back position matters more than the weight on it.",
+    videos: [V("vT2GjY_Umpw", "How To: Bent Over Barbell Row", "Gabriel Sey"), V("YcK7pyFXmWk", "How To Barbell Bent-Over Row Properly", "Fit Father Project")],
+    cues: ["Grip the bar a little wider than your shoulders.", "Hinge with soft knees until your chest is angled well forward and your back is flat.", "Pull the bar to your lower ribs, elbows close to your sides.", "Lower it under control. Your torso stays still."],
+    mistakes: ["Standing up too tall, which turns it into a shrug.", "Rounding your low back.", "Heaving the bar with your hips."],
+    watch: ["If your low back tires before your upper back, go back to dumbbell rows for a bit."],
+    easier: "db_bent_row", harder: null },
+
+  { id: "full_pullup", name: "Pull Up or Chin Up", pattern: "pullup", lvl: 3, eq: [["pullupbar"]], stress: ["shoulders"],
+    dose: { reps: "1 to 5" },
+    start: "Do the clean reps you have, even if that's one. Palms facing you (chin up) is usually a little easier.",
+    videos: [V("yd1uXb9sLT4", "How to Do Pull-Ups for Absolute Beginners", "STRIQfit"), V("NIDEQeDydeU", "How to Master Pull Ups: Form, Grip and Progression Explained", "Jack Hanrahan Fitness")],
+    cues: ["Grab the bar about shoulder width and hang with your arms straight.", "Pull your shoulder blades down first.", "Drive your elbows toward your ribs until your chin clears the bar.", "Lower all the way down slowly. That's half the exercise."],
+    mistakes: ["Kicking or swinging to get up.", "Half reps that never straighten the arms.", "Dropping fast on the way down."],
+    watch: ["Never go to failure. Stop with a rep in the tank.", "Finish with a couple of slow negatives if you've got energy left."],
+    easier: "band_pullup", harder: null },
+
+  // Core
+  { id: "pallof", seat: true, name: "Pallof Press", pattern: "core", lvl: 2, eq: [["bands"], ["cable"]], stress: [],
+    dose: { reps: "8 each side" },
+    start: "A band anchored at chest height in a door or around a post. Stand sideways to it. You can do this seated too.",
+    videos: [V("LA6Uc5yIV1c", "How To Do a Pallof Press, Band and Cable Anti-Rotation Core Exercise", "FITBODY with Julie Lohre"), V("Qk_Xt_K7hjA", "Band Anti-Rotational Press (Band Pallof Press)", "Zen Athletic Performance")],
+    cues: ["Stand sideways to the anchor and hold the band at the middle of your chest.", "Step away until the band has some pull on it.", "Press your hands straight out in front of you and don't let the band twist you.", "Pause, bring it back to your chest, and repeat. Then face the other way."],
+    mistakes: ["Letting your shoulders turn toward the anchor.", "Pressing up or down instead of straight out.", "Holding your breath."],
+    watch: ["This trains your core to resist twisting. Slow is the point."],
+    easier: "standing_march", harder: null },
+
+  { id: "side_plank", name: "Side Plank", pattern: "core", lvl: 3, eq: [[]], floor: true, stress: ["shoulders", "hips"],
+    dose: { time: "15 to 30 seconds each side" },
+    start: "On your forearm with your legs straight and feet stacked or staggered.",
+    videos: [V("44ND4bOB-T0", "How to do a Side Plank, Proper Form and Technique", "NASM"), V("0M-erHBl48U", "Side Plank Tutorial, Proper Form and 5 Progressions", "Heal Fit Physio")],
+    cues: ["Elbow right under your shoulder.", "Legs straight, one foot in front of the other for balance.", "Lift your hips until your body is a straight line from head to heels.", "Hold and breathe."],
+    mistakes: ["Hips sagging toward the floor.", "Rolling forward or back.", "Shoulder creeping up toward your ear."],
+    watch: ["Drop to your knees if your form slips, then finish the hold there."],
+    easier: "side_plank_knees", harder: null },
+
+  { id: "hanging_knee_raise", name: "Hanging Knee Raise", pattern: "core", lvl: 3, eq: [["pullupbar"]], stress: ["shoulders"],
+    dose: { reps: "8 to 12" },
+    start: "From a full hang with your shoulders engaged. Small knee lifts count at first.",
+    videos: [V("MRcpnl4G3YA", "Hanging Knee Raise Tutorial, True Form", "The Health Alchemist"), V("G6a5267YpHM", "Hanging Knee Raise, Proper Form Tutorial for Core Strength", "FIT.nl")],
+    cues: ["Hang with a shoulder width grip and pull your shoulders slightly down.", "Curl your knees up toward your chest by tucking your hips.", "Pause at the top.", "Lower your legs slowly so you don't swing."],
+    mistakes: ["Swinging to throw your knees up.", "Shrugging your shoulders into your ears.", "Dropping your legs fast."],
+    watch: ["If your grip gives out first, stop. That's still a good set.", "Make sure your bar is rated for your weight."],
+    easier: "dead_bug", harder: null },
+
+  // Cardio
+  { id: "incline_walk", name: "Incline Treadmill Walk", pattern: "cardio", lvl: 2, eq: [["treadmill"]], stress: [],
+    dose: { time: "10 minutes" },
+    start: "Start around a 3 to 5 percent incline at an easy pace. Raise the incline before you raise the speed.",
+    videos: [V("Ii71nAaRc_8", "Incline Walking On The Treadmill (Tutorial and Tips)", "Vivian Ngo"), V("dXYQDCyqDqI", "How to properly walk at an incline on a treadmill", "AftannFIT")],
+    cues: ["Stand tall and let your arms swing.", "Take normal steps, not tiptoe steps.", "Lean slightly into the hill from your ankles, not your waist.", "Use the talk test to pick your speed."],
+    mistakes: ["Hanging onto the handrails, which takes the work away.", "Cranking the incline so high you lean way back.", "Skipping a few flat minutes to warm up."],
+    watch: ["Clip the safety key to your shirt.", "Shins or calves complaining means drop the incline a few notches."],
+    easier: "walking", harder: "stair_climber" },
+
+  { id: "stair_climber", name: "Stair Climber", pattern: "cardio", lvl: 3, eq: [["stairclimber"]], stress: ["knees"],
+    dose: { time: "8 minutes" },
+    start: "The slowest step speed. Hold the rails lightly for balance only.",
+    videos: [V("6eMPlQ95gXI", "How To Properly Use The Stepmill And Stair Climber", "Live Lean TV"), V("Ic5vhDNJM04", "Exercise Tutorial: Technogym Stairmaster Machine", "Travis Tarrant")],
+    cues: ["Stand tall with your chest up.", "Put your whole foot on each step.", "Rest your hands on the rails, don't lean your weight on them.", "Find a steady pace you could keep talking at."],
+    mistakes: ["Hunching over and hanging on the rails.", "Only using your toes.", "Starting too fast."],
+    watch: ["Check the machine's weight limit.", "If you feel dizzy, slow down, hold on, and step off carefully."],
+    easier: "incline_walk", harder: null },
+
+  { id: "jump_rope", name: "Jump Rope", pattern: "cardio", lvl: 3, eq: [["jumprope"]], impact: true, stress: ["knees", "balance"],
+    intervals: "rounds of 30 seconds jumping and 30 seconds resting",
+    dose: { time: "30 seconds on, 30 seconds off" },
+    start: "Supportive shoes and a forgiving surface like a mat or wood floor. Short rounds.",
+    videos: [V("Y3wzaWE9QRY", "Jump rope tutorial for beginners: the basic bounce", "Karina Inkster"), V("sQ5XqjpagDM", "Beginner Jump Rope Tutorial (Learn to Jump Rope Without Tripping)", "Always Ghadi")],
+    cues: ["Elbows close to your sides and turn the rope with your wrists.", "Small hops, just high enough to clear the rope.", "Land softly on the balls of your feet.", "Missed a jump? That's normal. Reset and go again."],
+    mistakes: ["Jumping way too high.", "Swinging the rope with your whole arms.", "Landing flat footed and loud."],
+    watch: ["Skip it on days your knees, shins, or feet ache. Bike or walk instead.", "Concrete is rough on your joints. Find a softer surface."],
+    easier: "walking", harder: null },
+
+  { id: "bike_intervals", seat: true, name: "Bike Intervals", pattern: "cardio", lvl: 3, eq: [["bike"]], stress: [],
+    intervals: "rounds of 30 seconds hard and 90 seconds easy",
+    dose: { time: "30 seconds hard, 90 seconds easy" },
+    start: "Warm up easy for a couple of minutes. Hard means breathing hard, not all out.",
+    videos: [V("rEqRmKAQ5xM", "20 min Stationary Bike Workout for Beginners", "Kaleigh Cohen Cycling"), V("KTQGbk8_2DM", "20 Min Beginners Intro to Recumbent Bike Intervals Workout", "Sunny Health and Fitness")],
+    cues: ["For each hard push, add resistance or pedal faster, not both at first.", "Stay seated with your shoulders relaxed.", "Back off to an easy spin and catch your breath.", "Keep the hard parts honest and the easy parts truly easy."],
+    mistakes: ["Going all out in the first round and fading.", "Skipping the warm up.", "Gripping the handles tight."],
+    watch: ["If your health check flagged your heart or blood pressure, keep it steady instead of doing intervals until your doctor clears you."],
+    easier: "bike", harder: null }
 ];
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -601,5 +835,8 @@ const EQUIPMENT = [
   { id: "battlerope", label: "Battle rope" },
   { id: "bike", label: "Stationary bike" },
   { id: "rower", label: "Rowing machine" },
-  { id: "elliptical", label: "Elliptical" }
+  { id: "elliptical", label: "Elliptical" },
+  { id: "treadmill", label: "Treadmill" },
+  { id: "stairclimber", label: "Stair climber or StepMill" },
+  { id: "jumprope", label: "Jump rope" }
 ];

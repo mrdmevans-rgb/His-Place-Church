@@ -3,18 +3,18 @@
 const Planner = (() => {
   // Easiest and most joint friendly first. Within a level, later entries win.
   const LADDERS = {
-    squat: ["seated_knee_ext", "mini_squat", "sit_to_stand", "box_squat", "leg_press", "goblet_squat", "back_squat"],
-    squatAlt: ["seated_knee_ext", "wall_squat", "mini_squat", "sit_to_stand", "leg_press", "step_up", "goblet_squat", "reverse_lunge"],
-    hinge: ["seated_leg_raise", "hip_hinge", "glute_bridge", "kb_deadlift", "db_rdl"],
-    push: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "knee_pushup", "chest_press_machine", "db_floor_press", "db_bench"],
-    pushAlt: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "chest_press_machine", "db_bench", "db_shoulder_press", "incline_db_press"],
-    pull: ["seated_band_row", "band_row", "lat_pulldown", "cable_row", "db_row"],
-    pullAlt: ["seated_band_row", "band_row", "cable_row", "lat_pulldown", "db_row"],
-    core: ["seated_march", "seated_twist", "standing_march", "incline_plank", "bird_dog", "dead_bug", "plank"],
-    coreAlt: ["seated_twist", "seated_hip_abd", "standing_march", "standing_hip_abd", "incline_plank", "clamshell", "dead_bug", "bird_dog", "side_plank_knees"],
-    extra: ["seated_calf_raise", "calf_raise", "farmer_carry", "band_pull_apart", "db_curl", "lateral_raise"],
-    cardio: ["chair_cardio", "walking", "bike", "elliptical", "rower", "battle_waves"],
-    pullup: ["dead_hang", "scap_pull", "negative_pullup"]
+    squat: ["seated_knee_ext", "mini_squat", "sit_to_stand", "box_squat", "bw_squat", "leg_press", "goblet_squat", "back_squat", "front_squat"],
+    squatAlt: ["seated_knee_ext", "wall_squat", "mini_squat", "sit_to_stand", "leg_press", "step_up", "split_squat", "goblet_squat", "reverse_lunge", "walking_lunge", "bulgarian_split_squat"],
+    hinge: ["seated_leg_raise", "hip_hinge", "glute_bridge", "hip_thrust", "kb_deadlift", "db_rdl", "sl_rdl", "kb_swing", "bb_deadlift"],
+    push: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "knee_pushup", "chest_press_machine", "db_floor_press", "db_bench", "pushup", "bb_bench"],
+    pushAlt: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "chest_press_machine", "db_bench", "db_shoulder_press", "standing_db_press", "incline_db_press", "bb_ohp"],
+    pull: ["seated_band_row", "band_row", "lat_pulldown", "cable_row", "db_row", "db_bent_row", "bb_row"],
+    pullAlt: ["seated_band_row", "band_row", "cable_row", "lat_pulldown", "db_row", "db_bent_row", "bb_row"],
+    core: ["seated_march", "seated_twist", "standing_march", "incline_plank", "bird_dog", "dead_bug", "plank", "side_plank", "hanging_knee_raise"],
+    coreAlt: ["seated_twist", "seated_hip_abd", "standing_march", "standing_hip_abd", "incline_plank", "clamshell", "dead_bug", "bird_dog", "pallof", "side_plank_knees"],
+    extra: ["seated_calf_raise", "calf_raise", "farmer_carry", "band_pull_apart", "db_curl", "face_pull", "lateral_raise", "bench_dip"],
+    cardio: ["chair_cardio", "walking", "bike", "elliptical", "incline_walk", "rower", "battle_waves", "stair_climber", "bike_intervals", "jump_rope"],
+    pullup: ["dead_hang", "scap_pull", "negative_pullup", "full_pullup"]
   };
   const ORDER = {
     A: ["squat", "push", "pull", "core", "extra", "hinge"],
@@ -78,14 +78,20 @@ const Planner = (() => {
     if (ex.seatOnly && !lim.includes("seated") && !lim.includes("balance")) return false;
     if (lim.some(l => ex.stress.includes(l))) return false;
     if (tune(p).avoid.includes(ex.id)) return false;
+    if (ex.impact && (bmi(p) || 0) >= 40) return false;
     return true;
   }
 
+  // Health flags that keep someone on the gentle start no matter how hard they want to push.
+  function cautious(p) { return (bmi(p) || 0) >= 40 || Number(p.age) >= 65 || (p.screening || []).length > 0; }
+  // How hard they want to push: "ease", "steady" (default) or "all". All in only counts without health flags.
+  function drive(p) { return p.push === "ease" ? "ease" : p.push === "all" && !cautious(p) ? "all" : "steady"; }
+
   function startTier(p) {
-    const b = bmi(p) || 0;
-    if (p.experience === "new" || b >= 40 || Number(p.age) >= 65 || (p.screening || []).length) return 1;
-    if (p.experience === "some") return 1.5;
-    return 2;
+    if (cautious(p)) return 1;
+    const base = p.experience === "new" ? 1 : p.experience === "some" ? 1.5 : 2;
+    const d = drive(p);
+    return d === "all" ? base + 0.5 : d === "ease" ? Math.max(1, base - 0.5) : base;
   }
 
   function weekNumber(plan, date = new Date()) {
@@ -95,10 +101,13 @@ const Planner = (() => {
 
   function phaseFor(week) { return week <= 4 ? 1 : week <= 8 ? 2 : 3; }
 
+  // Level 4 (advanced barbell work and the like) opens only for regulars who chose All in, after the first month.
   function maxLevel(p, phase) {
-    const t = startTier(p);
-    const base = Math.floor(t + (phase - 1) * (t < 2 ? 0.75 : 1));
-    return Math.max(1, Math.min(3, base + tune(p).boost));
+    const t = startTier(p), d = drive(p);
+    const step = d === "all" ? 1 : d === "ease" ? 0.5 : t < 2 ? 0.75 : 1;
+    const base = Math.floor(t + (phase - 1) * step);
+    const cap = d === "all" && p.experience === "regular" && phase >= 2 ? 4 : 3;
+    return Math.max(1, Math.min(cap, base + tune(p).boost));
   }
 
   // Highest level allowed wins. "mix" rotates through other good options at or near that level.
@@ -112,10 +121,13 @@ const Planner = (() => {
     return pool[(mix + salt) % pool.length];
   }
 
-  function dose(p, ex, phase, minutes) {
-    const sets = minutes <= 15 ? 2 : (tune(p).boost < 0 || (phase === 1 && startTier(p) === 1 && tune(p).boost <= 0) ? 2 : 3);
+  const MAIN = ["squat", "squatAlt", "hinge", "push", "pushAlt", "pull", "pullAlt"];
+  function dose(p, ex, phase, minutes, slot) {
+    let sets = minutes <= 15 ? 2 : (tune(p).boost < 0 || (phase === 1 && startTier(p) === 1 && tune(p).boost <= 0) ? 2 : 3);
+    // All in: a fourth set on the main lifts once the first month is done, when there's time for it.
+    if (sets === 3 && drive(p) === "all" && phase >= 2 && minutes >= 30 && MAIN.includes(slot)) sets = 4;
     const d = ex.dose.time ? { sets, time: ex.dose.time } : { sets, reps: ex.dose.reps };
-    d.rest = phase === 1 ? "60 to 90 seconds" : "60 seconds";
+    d.rest = ex.lvl >= 4 ? "90 seconds to 2 minutes" : phase === 1 ? "60 to 90 seconds" : "60 seconds";
     return d;
   }
 
@@ -140,19 +152,22 @@ const Planner = (() => {
       const chosen = EX[tune(p).swap[ex.id]];
       if (chosen && (available(p, chosen) || (chosen.seatOnly && available(Object.assign({}, p, { limits: [...(p.limits || []), "balance"] }), chosen))) && !used.includes(chosen.id)) ex = chosen;
       used.push(ex.id);
-      items.push({ id: ex.id, ...dose(p, ex, phase, minutes) });
+      items.push({ id: ex.id, ...dose(p, ex, phase, minutes, slot) });
     });
     let pullup = null;
     if ((p.goals || []).includes("pullup") && minutes >= 20) {
-      const pid = LADDERS.pullup[Math.max(1, Math.min(3, phase + tune(p).boost)) - 1];
+      const pid = LADDERS.pullup[Math.max(1, Math.min(drive(p) === "all" ? 4 : 3, phase + tune(p).boost + (drive(p) === "all" ? 1 : 0))) - 1];
       const ex = EX[pid];
       if (available(p, ex)) pullup = { id: pid, sets: 3, ...(ex.dose.time ? { time: ex.dose.time } : { reps: ex.dose.reps }), rest: "90 seconds" };
     }
     let cardio = null;
     if (s.cardio) {
-      const opts = LADDERS.cardio.map(id => EX[id]).filter(e => available(p, e) && e.lvl <= lvl);
+      // Hard intervals stay out of plans when a health flag is set. They're still in the library.
+      let opts = LADDERS.cardio.map(id => EX[id]).filter(e => available(p, e) && e.lvl <= lvl && !(e.intervals && cautious(p)));
+      // All in: rotate through the tougher options they have once they've moved up.
+      if (drive(p) === "all" && lvl >= 3 && opts.some(e => e.lvl >= 2)) opts = opts.filter(e => e.lvl >= 2);
       const ex = opts.length ? opts[(label.charCodeAt(0) - 65 + tune(p).mix) % opts.length] : null;
-      if (ex) cardio = { id: ex.id, minutes: s.cardio, note: ex.id === "battle_waves" ? ex.dose.time : `${s.cardio} minutes at a talk test pace` };
+      if (ex) cardio = { id: ex.id, minutes: s.cardio, note: ex.id === "battle_waves" ? ex.dose.time : ex.intervals ? `${s.cardio} minutes, in ${ex.intervals}` : `${s.cardio} minutes at a talk test pace` };
     }
     return { label, warmupMinutes: s.warm, items, pullup, cardio };
   }
@@ -210,5 +225,5 @@ const Planner = (() => {
   ];
   const COOLDOWN = ["Move slowly for 2 minutes and let your breathing settle.", "Seated hamstring stretch, 20 seconds each leg.", "A few deep breaths. You showed up today. That's the win."];
 
-  return { build, workout, PROGRAMS, program, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier };
+  return { build, workout, PROGRAMS, program, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious };
 })();
