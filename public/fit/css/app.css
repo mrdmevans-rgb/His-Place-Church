@@ -468,3 +468,12 @@ a.card.topic:hover { background: var(--card2); }
 .setlist li.done .sdot { background: var(--green); border-color: var(--green); color: #111; }
 .setlist li.done b { color: var(--muted); text-decoration: line-through; font-weight: 600; }
 .setlist .sdot svg { width: 15px; height: 15px; }
+
+/* iPhone install nudge that points down at Safari's toolbar */
+.instsheet { position: fixed; left: 12px; right: 12px; bottom: calc(14px + var(--safe-b)); z-index: 40; background: var(--bg2); border: 1px solid var(--line); border-radius: 18px; padding: 16px 16px 14px; box-shadow: 0 10px 40px rgba(0,0,0,.45); max-width: 520px; margin: 0 auto; animation: instbob 1.6s ease-in-out 3; }
+.instsheet .insttitle { font-weight: 750; font-size: 1.02rem; padding-right: 36px; }
+.instsheet p { margin: 6px 0 12px; }
+.instsheet .instx { position: absolute; top: 8px; right: 8px; }
+.instarrow { position: absolute; left: 50%; bottom: -9px; width: 18px; height: 18px; background: var(--bg2); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: translateX(-50%) rotate(45deg); }
+@keyframes instbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .instsheet { animation: none; } }
