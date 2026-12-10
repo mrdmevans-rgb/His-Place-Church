@@ -34,7 +34,7 @@ const EXERCISES = [
     watch: ["Stop if you feel pinching or sharp pain in the knee."],
     easier: "sit_to_stand", harder: "box_squat" },
 
-  { id: "goblet_squat", name: "Goblet Squat", pattern: "squat", lvl: 2, eq: [["dumbbells"], ["kettlebell"]], stress: [],
+  { id: "goblet_squat", name: "Goblet Squat", pattern: "squat", lvl: 1, eq: [["dumbbells"], ["kettlebell"]], stress: [],
     dose: { reps: "10" },
     start: "A light dumbbell or kettlebell, around 10 to 20 lb. Squat to a bench at first if depth is tough.",
     videos: [V("zsN2WvklwDk", "Dumbbell Goblet Squat: Correct Form and Common Mistakes", "Janice Liang"), V("CkFzgR55gho", "How to Perform Dumbbell Goblet Squat", "Physique Development")],
@@ -43,7 +43,7 @@ const EXERCISES = [
     watch: ["Only go as deep as you can keep your back flat.", "If balance is shaky, squat to a bench so there's always something under you."],
     easier: "box_squat", harder: "back_squat" },
 
-  { id: "leg_press", name: "Leg Press Machine", pattern: "squat", lvl: 2, eq: [["machines"]], stress: [],
+  { id: "leg_press", name: "Leg Press Machine", pattern: "squat", lvl: 1, eq: [["machines"]], stress: [],
     dose: { reps: "10 to 12" },
     start: "Light weight. Adjust the seat so your knees bend to about 90 degrees at the bottom.",
     videos: [V("8EMbB0tCn7Q", "HOW TO: Seated Leg Press", "Goodlife Health Clubs"), V("ETOAyWM6i6A", "How to safely use a leg press machine", "SouthportSharks")],
@@ -153,7 +153,7 @@ const EXERCISES = [
     watch: ["Check your band for nicks or tears before every session.", "Make sure the anchor is secure. Door anchors go on the hinge side of a closed door."],
     easier: "wall_pushup", harder: "db_floor_press" },
 
-  { id: "db_floor_press", name: "Dumbbell Floor Press", pattern: "push", lvl: 2, eq: [["dumbbells"]], floor: true, stress: [],
+  { id: "db_floor_press", name: "Dumbbell Floor Press", pattern: "push", lvl: 1, eq: [["dumbbells"]], floor: true, stress: [],
     dose: { reps: "10" },
     start: "Lying on the floor, a light dumbbell in each hand. The floor limits your range, which is easy on shoulders.",
     videos: [V("Bx4QPVH-J1g", "Dumbbell Floor Press: The RIGHT Way", "Colossus Fitness"), V("T0Y3OBF1bNI", "How To Do A Dumbbell Floor Press", "PureGym")],
@@ -162,7 +162,7 @@ const EXERCISES = [
     watch: ["Get the weights in place before you lie down and set them down by your sides when done."],
     easier: "band_chest_press", harder: "db_bench" },
 
-  { id: "db_bench", name: "Dumbbell Bench Press", pattern: "push", lvl: 2, eq: [["dumbbells", "bench"]], stress: ["shoulders"],
+  { id: "db_bench", name: "Dumbbell Bench Press", pattern: "push", lvl: 1, eq: [["dumbbells", "bench"]], stress: ["shoulders"],
     dose: { reps: "10" },
     start: "A light dumbbell in each hand, around 10 to 15 lb.",
     videos: [V("sTYWWaunX8o", "Dumbbell Bench Press: How To (3 steps to proper form)", "Born Fitness"), V("pKZMNVbfUzQ", "Dumbbell Bench Press (proper form and variations)", "Zack Henderson")],
@@ -180,7 +180,7 @@ const EXERCISES = [
     watch: ["Lock the backrest pin every single set."],
     easier: "db_bench", harder: null },
 
-  { id: "chest_press_machine", seat: true, name: "Chest Press Machine", pattern: "push", lvl: 2, eq: [["machines"]], stress: [],
+  { id: "chest_press_machine", seat: true, name: "Chest Press Machine", pattern: "push", lvl: 1, eq: [["machines"]], stress: [],
     dose: { reps: "10 to 12" },
     start: "Light weight. Seat set so the handles line up with the middle of your chest.",
     videos: [V("sqNwDkUU_Ps", "How To Use The Chest Press Machine", "PureGym"), V("P8Hx90LdGH4", "How to Use the Chest Press Machine (Proper Form)", "Colossus Fitness")],
@@ -208,7 +208,7 @@ const EXERCISES = [
     watch: ["Inspect the band for tears. Replace worn bands."],
     easier: null, harder: "db_row" },
 
-  { id: "db_row", name: "One Arm Dumbbell Row", pattern: "pull", lvl: 2, eq: [["dumbbells", "bench"], ["dumbbells", "chair"], ["kettlebell", "bench"], ["kettlebell", "chair"]], stress: [],
+  { id: "db_row", name: "One Arm Dumbbell Row", pattern: "pull", lvl: 1, eq: [["dumbbells", "bench"], ["dumbbells", "chair"], ["kettlebell", "bench"], ["kettlebell", "chair"]], stress: [],
     dose: { reps: "10 each arm" },
     start: "One knee and same side hand on a bench, or one hand on a sturdy chair. A dumbbell or kettlebell around 15 to 20 lb.",
     videos: [V("fURsHPHgssI", "Single Arm Dumbbell Row on a Bench: Perfect Form Tutorial", "The Healthy Habit"), V("ufhQhwyrx-4", "How to Do One Arm Dumbbell Row", "BarBend")],
@@ -226,7 +226,7 @@ const EXERCISES = [
     watch: ["Plate loaded machines don't feel like the number on the plates. Go by feel."],
     easier: "band_row", harder: null },
 
-  { id: "cable_row", seat: true, name: "Seated Cable Row", pattern: "pull", lvl: 2, eq: [["cable"], ["machines"]], stress: [],
+  { id: "cable_row", seat: true, name: "Seated Cable Row", pattern: "pull", lvl: 1, eq: [["cable"], ["machines"]], stress: [],
     dose: { reps: "10 to 12" },
     start: "Light weight, knees slightly bent, sitting tall.",
     videos: [V("vwHG9Jfu4sw", "How to do the SEATED CABLE ROW, 2 Minute Tutorial", "Max Euceda"), V("lJoozxC0Rns", "How To Do A Seated Cable Row", "PureGym")],
@@ -336,7 +336,7 @@ const EXERCISES = [
     watch: ["Strong calves help your walking, balance, and circulation."],
     easier: null, harder: null },
 
-  { id: "db_curl", seat: true, name: "Dumbbell Curl", pattern: "arms", lvl: 2, eq: [["dumbbells"]], stress: [],
+  { id: "db_curl", seat: true, name: "Dumbbell Curl", pattern: "arms", lvl: 1, eq: [["dumbbells"]], stress: [],
     dose: { reps: "10" },
     start: "Light dumbbells, around 8 to 12 lb.",
     videos: [V("XE_pHwbst04", "Bicep Curls, Dumbbell Form and Technique", "Fit Father Project"), V("ykJmrZ5v0Oo", "How to Do a Dumbbell Biceps Curl", "Howcast")],
@@ -724,7 +724,7 @@ const EXERCISES = [
     watch: ["If your low back fatigues before your upper back, rest a hand on a bench and row one arm at a time."],
     easier: "db_row", harder: "bb_row" },
 
-  { id: "face_pull", name: "Face Pull", pattern: "shoulders", lvl: 2, eq: [["bands"], ["cable"]], stress: [],
+  { id: "face_pull", name: "Face Pull", pattern: "shoulders", lvl: 1, eq: [["bands"], ["cable"]], stress: [],
     dose: { reps: "12 to 15" },
     start: "A light band anchored at about face height, or a rope on a cable machine.",
     videos: [V("eTCBSFlCJ_s", "How to do a Face Pull, Proper Form and Technique", "NASM"), V("PYj77in44ms", "Band Face Pulls (Exercise Library)", "Horton Barbell")],
@@ -909,7 +909,7 @@ const EXERCISES = [
     watch: ["The bottom is where elbows get hurt. Always control the last few inches."],
     easier: "db_curl", harder: null },
 
-  { id: "leg_extension", seat: true, name: "Leg Extension", pattern: "squat", lvl: 2, eq: [["legmachine"]], stress: ["knees"],
+  { id: "leg_extension", seat: true, name: "Leg Extension", pattern: "squat", lvl: 1, eq: [["legmachine"]], stress: ["knees"],
     dose: { reps: "12 to 15" },
     start: "Light weight on the leg attachment. Pad sitting just above your ankles.",
     videos: [V("JMTcdrd8ddY", "How to Do Leg Extensions The RIGHT Way", "PowerliftingTechnique"), V("xAUvXdHu1sI", "How to do the LEG EXTENSION properly (in just 80 seconds)", "Tim Bullici")],
@@ -918,7 +918,7 @@ const EXERCISES = [
     watch: ["Knee pain under the kneecap means lighter weight or a shorter range. Stop if it's sharp."],
     easier: "seated_knee_ext", harder: null },
 
-  { id: "leg_curl", name: "Leg Curl", pattern: "hinge", lvl: 2, eq: [["legmachine"]], stress: ["knees"],
+  { id: "leg_curl", name: "Leg Curl", pattern: "hinge", lvl: 1, eq: [["legmachine"]], stress: ["knees"],
     dose: { reps: "10 to 12" },
     start: "Light weight. Lying face down or seated, depending on how your attachment works.",
     videos: [V("lUH80pneL5w", "How to do a Lying Leg Curl, Proper Form and Technique", "NASM"), V("S367qaHeYWU", "How to Use Leg Curl Machines (Prone and Seated)", "Fitness 19")],
@@ -927,7 +927,7 @@ const EXERCISES = [
     watch: ["Hamstring cramps are common at first. Stretch, then go lighter."],
     easier: "glute_bridge", harder: null },
 
-  { id: "pushdown", name: "Cable Triceps Pushdown", pattern: "arms", lvl: 2, eq: [["cable"]], stress: [],
+  { id: "pushdown", name: "Cable Triceps Pushdown", pattern: "arms", lvl: 1, eq: [["cable"]], stress: [],
     dose: { reps: "12 to 15" },
     start: "Rope or straight bar on the high pulley. Light enough to keep your elbows still.",
     videos: [V("_w-HpW70nSQ", "HOW TO: Cable Triceps Pushdown, 3 Golden Rules", "ScottHermanFitness"), V("YZngJdQ71k0", "How to Do a Single Arm Tricep Pushdown on the Cable Machine", "Jayd Harrison")],
@@ -945,7 +945,7 @@ const EXERCISES = [
     watch: ["If raising your arms overhead bothers your shoulders, use cable pushdowns instead."],
     easier: "pushdown", harder: "skull_crusher" },
 
-  { id: "hammer_curl", seat: true, name: "Hammer Curl", pattern: "arms", lvl: 2, eq: [["dumbbells"]], stress: [],
+  { id: "hammer_curl", seat: true, name: "Hammer Curl", pattern: "arms", lvl: 1, eq: [["dumbbells"]], stress: [],
     dose: { reps: "10 to 12" },
     start: "The same dumbbells you curl, or a little heavier.",
     videos: [V("CFBZ4jN1CMI", "How to do a Dumbbell Hammer Curl", "NASM"), V("zC3nLlEvin4", "How To: Dumbbell Hammer Curl", "ScottHermanFitness")],

@@ -7,7 +7,7 @@ const Planner = (() => {
     squatAlt: ["seated_knee_ext", "wall_squat", "mini_squat", "sit_to_stand", "leg_extension", "leg_press", "step_up", "split_squat", "goblet_squat", "reverse_lunge", "walking_lunge", "bulgarian_split_squat"],
     hinge: ["seated_leg_raise", "hip_hinge", "glute_bridge", "leg_curl", "hip_thrust", "kb_deadlift", "db_rdl", "bb_rdl", "sl_rdl", "kb_swing", "bb_deadlift"],
     push: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "knee_pushup", "chest_press_machine", "db_floor_press", "db_bench", "pushup", "bb_bench"],
-    pushAlt: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "chest_press_machine", "lm_press", "assisted_dip", "db_bench", "db_shoulder_press", "dip", "standing_db_press", "incline_db_press", "bb_ohp"],
+    pushAlt: ["seated_band_press", "wall_pushup", "band_chest_press", "incline_pushup", "db_floor_press", "chest_press_machine", "lm_press", "assisted_dip", "db_bench", "db_shoulder_press", "dip", "standing_db_press", "incline_db_press", "bb_ohp"],
     pull: ["seated_band_row", "band_row", "lat_pulldown", "inverted_row", "cable_row", "db_row", "lm_row", "db_bent_row", "bb_row"],
     pullAlt: ["seated_band_row", "band_row", "cable_row", "inverted_row", "lat_pulldown", "db_row", "lm_row", "db_bent_row", "bb_row"],
     core: ["seated_march", "seated_twist", "standing_march", "incline_plank", "bird_dog", "dead_bug", "plank", "side_plank", "hanging_knee_raise"],
@@ -154,14 +154,20 @@ const Planner = (() => {
     return Math.max(1, Math.min(cap, base + tune(p).boost));
   }
 
-  // Highest level allowed wins. "mix" rotates through other good options at or near that level.
+  // Does this exercise need real equipment the person owns? Moves that can also be done with just a chair or
+  // nothing at all don't count. People who bought gear should get to use it.
+  function usesGear(p, e) { return e.eq.every(opt => opt.length && !opt.every(k => k === "chair")) && e.eq.some(opt => has(p, opt)); }
+  // Highest level allowed wins, and a move that uses their own equipment counts as one level higher than a
+  // bodyweight move, so it wins a tie and beats a bodyweight move one level up. Never past the level they're allowed.
+  // "mix" rotates through other good options at or near that level.
   function pick(p, ladder, lvl, avoid, salt) {
     const opts = LADDERS[ladder].map(id => EX[id]).filter(e => available(p, e) && e.lvl <= lvl && !avoid.includes(e.id));
     if (!opts.length) return null;
-    const top = Math.max(...opts.map(e => e.lvl));
+    const score = e => e.lvl + (usesGear(p, e) ? 1 : 0);
+    const top = Math.max(...opts.map(score));
     const mix = tune(p).mix;
-    if (!mix) { const best = opts.filter(e => e.lvl === top); return best[best.length - 1]; }
-    const pool = opts.filter(e => e.lvl >= top - 1).sort((a, b) => b.lvl - a.lvl);
+    if (!mix) { const best = opts.filter(e => score(e) === top); return best[best.length - 1]; }
+    const pool = opts.filter(e => score(e) >= top - 1).sort((a, b) => score(b) - score(a));
     return pool[(mix + salt) % pool.length];
   }
 
@@ -208,10 +214,12 @@ const Planner = (() => {
     if (s.cardio) {
       // Hard intervals stay out of plans when a health flag is set. They're still in the library.
       let opts = LADDERS.cardio.map(id => EX[id]).filter(e => available(p, e) && e.lvl <= lvl && !(e.intervals && cautious(p)));
+      // Use their cardio machines first when they have any at this level.
+      if (opts.some(e => usesGear(p, e))) opts = opts.filter(e => usesGear(p, e));
       // All in: rotate through the tougher options they have once they've moved up.
       if (drive(p) === "all" && lvl >= 3 && opts.some(e => e.lvl >= 2)) opts = opts.filter(e => e.lvl >= 2);
       const ex = opts.length ? opts[(label.charCodeAt(0) - 65 + tune(p).mix) % opts.length] : null;
-      if (ex) cardio = { id: ex.id, minutes: s.cardio, note: ex.id === "battle_waves" ? ex.dose.time : ex.intervals ? `${s.cardio} minutes, in ${ex.intervals}` : `${s.cardio} minutes at a talk test pace` };
+      if (ex) cardio = { id: ex.id, minutes: s.cardio, note: ex.id === "battle_waves" ? ex.dose.time : ex.intervals ? `${s.cardio} minutes, in ${ex.intervals}` : `${s.cardio} minutes at a talk test pace${ex.id === "walking" && (p.equipment || []).includes("treadmill") ? ". Your treadmill works great for this" : ""}` };
     }
     return { label, warmupMinutes: s.warm, items, pullup, cardio };
   }
