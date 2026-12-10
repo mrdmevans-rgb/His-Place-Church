@@ -163,9 +163,12 @@ export default async function handler(req, res) {
     if (authed) return authed
     const t = String(req.headers['x-token'] || '')
     if (!/^[a-f0-9]{64}$/.test(t)) throw new Fail('Please sign in.', 401)
-    const row = await run(db.from('fit_tokens').select(`user_id, fit_users(${COLS})`).eq('token', sha(t)).maybeSingle())
+    const row = await run(db.from('fit_tokens').select(`user_id, fit_users(${COLS}, last_seen)`).eq('token', sha(t)).maybeSingle())
     if (!row || !row.fit_users) throw new Fail('Your session expired. Please sign in again.', 401)
-    await db.from('fit_users').update({ last_seen: new Date().toISOString() }).eq('id', row.user_id)
+    // Saving "last seen" costs a second trip to the database, so only do it when it's more than 10 minutes old.
+    const seen = row.fit_users.last_seen ? Date.parse(row.fit_users.last_seen) : 0
+    if (!(Date.now() - seen < 600000)) await db.from('fit_users').update({ last_seen: new Date().toISOString() }).eq('id', row.user_id)
+    delete row.fit_users.last_seen
     authed = row.fit_users
     return authed
   }
@@ -809,16 +812,21 @@ export default async function handler(req, res) {
       // ---------- Admin ----------
       case 'admin_overview': {
         const u = await auth(); admin(u)
-        const pending = await run(db.from('fit_users').select('id, username, display, signup_note, created_at').eq('status', 'pending').order('created_at'))
-        const invs = pending.length ? await run(db.from('fit_config').select('key, value').in('key', pending.map((p) => 'invite:' + p.id))) : []
-        const invBy = Object.fromEntries(invs.map((r) => [parseInt(r.key.slice(7), 10), parseInt(r.value, 10)]))
-        const invNames = await names(Object.values(invBy))
-        const reports = await run(db.from('fit_forum_reports').select('*').eq('resolved', false).order('id', { ascending: false }).limit(50))
+        // Independent lookups run side by side, so the page waits on three trips to the database instead of eight.
+        const [pending, reports, members] = await Promise.all([
+          run(db.from('fit_users').select('id, username, display, signup_note, created_at').eq('status', 'pending').order('created_at')),
+          run(db.from('fit_forum_reports').select('*').eq('resolved', false).order('id', { ascending: false }).limit(50)),
+          run(db.from('fit_users').select('id, username, display, status, suspended, is_admin, created_at, last_seen, stats').eq('status', 'approved').order('display').limit(500))
+        ])
         const tIds = reports.filter((r) => r.kind === 'topic').map((r) => r.target), rIds = reports.filter((r) => r.kind === 'reply').map((r) => r.target)
-        const ts = tIds.length ? await run(db.from('fit_topics').select('id, user_id, title, body, hidden').in('id', tIds)) : []
-        const rs = rIds.length ? await run(db.from('fit_replies').select('id, user_id, topic_id, body, hidden').in('id', rIds)) : []
-        const who = await names([...reports.map((r) => r.reporter_id), ...ts.map((t) => t.user_id), ...rs.map((r) => r.user_id)])
-        const members = await run(db.from('fit_users').select('id, username, display, status, suspended, is_admin, created_at, last_seen, stats').eq('status', 'approved').order('display').limit(500))
+        const [invs, ts, rs] = await Promise.all([
+          pending.length ? run(db.from('fit_config').select('key, value').in('key', pending.map((p) => 'invite:' + p.id))) : [],
+          tIds.length ? run(db.from('fit_topics').select('id, user_id, title, body, hidden').in('id', tIds)) : [],
+          rIds.length ? run(db.from('fit_replies').select('id, user_id, topic_id, body, hidden').in('id', rIds)) : []
+        ])
+        const invBy = Object.fromEntries(invs.map((r) => [parseInt(r.key.slice(7), 10), parseInt(r.value, 10)]))
+        const who = await names([...Object.values(invBy), ...reports.map((r) => r.reporter_id), ...ts.map((t) => t.user_id), ...rs.map((r) => r.user_id)])
+        const invNames = who
         const vcUsed = members.filter((m) => (m.stats?.vc || 0) > 0).length, vcOn = members.filter((m) => m.stats?.vo).length, worn = members.filter((m) => (m.stats?.tired || 0) > 0).length
         return json(res, 200, {
           pending: pending.map((p) => ({ id: p.id, username: p.username, display: p.display, note: p.signup_note || '', created: unix(p.created_at), invited_by: invNames[invBy[p.id]]?.display || null })),
