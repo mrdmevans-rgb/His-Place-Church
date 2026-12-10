@@ -847,6 +847,7 @@
       ${annCard()}
       <div id="instslot">${installCard()}</div>
       ${daveWelcome()}
+      ${chairHint()}
       ${screeningFlags(p).length ? `<div class="banner warn"><b>Doctor first.</b> Your health check flagged something worth asking about. Please get clearance before you push hard. <a href="#/legal">Safety info</a></div>` : ""}
       <div class="cols">
       <div class="card glow"><div class="rings">${rings(st)}<div class="ring-legend">
@@ -896,7 +897,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInstall(); bindDave(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
@@ -998,7 +999,7 @@
     const A = S.active, w = A.w, p = P();
     const all = w.items.concat(w.pullup ? [w.pullup] : []);
     const v = Faith.pick("workout", Faith.dayIndex() + 3);
-    const seated = (p.limits || []).includes("seated");
+    const seated = (p.limits || []).includes("seated") || !!w.seated;
     app.innerHTML = `${header("Workout " + A.label, (A.short ? A.short + " minute version, " : "") + "Week " + A.week + ", phase " + Planner.phaseFor(A.week), { back: "#/today", noGear: true })}
       <div class="wprog" id="wprog"></div>
       ${S.settings.faith ? `<div class="card"><h3>Before you start</h3><p class="small" style="font-style:italic;margin:0">${esc(PRAYERS.before)}</p></div>` : ""}
@@ -1369,11 +1370,13 @@
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><button class="btn small" id="qlog">${I.check} Log a workout</button></div>${tracker()}
         <div class="row wrap" style="margin-top:12px"><span class="pill green">${S.plan.strengthDays} strength days</span>${S.plan.moveDays ? `<span class="pill blue">${S.plan.moveDays} move day${S.plan.moveDays > 1 ? "s" : ""}</span>` : ""}<span class="pill">${S.plan.minutes} min</span>${S.plan.bmi ? `<span class="pill">BMI ${S.plan.bmi}</span>` : ""}</div></div>
       <div class="card"><h2>Program</h2>
-        <div class="seg" id="progseg"><button data-pv="" class="${prog ? "" : "on"}">Built for me</button>${Object.entries(Planner.PROGRAMS).map(([k, v]) => `<button data-pv="${k}" class="${t.program === k ? "on" : ""}">${esc(v.name)}</button>`).join("")}</div>
+        <div class="seg stack" id="progseg"><button data-pv="" class="${prog ? "" : "on"}">Built for me</button>${Planner.programsFor(p).map(([k, v]) => `<button data-pv="${k}" class="${prog && t.program === k ? "on" : ""}">${esc(v.name)}</button>`).join("")}</div>
         <p class="tiny muted">${prog ? esc(prog.blurb) : "Your workouts are picked from your answers, equipment, and anything you're working around, and they step up on their own."}</p>
+        ${prog && prog.weeks && wk > prog.weeks ? `<div class="banner info small"><b>You finished ${esc(prog.name)}.</b> That's ${prog.weeks} weeks of showing up. You can keep going at this level as long as you like, or tap Built for me to get a plan that keeps growing with you.</div>` : ""}
         ${prog ? `<label class="field"><span class="lbl">Started on</span><input type="date" id="pstart" value="${esc(S.plan.startDate)}"></label>
-        <label class="check"><input type="checkbox" id="pextras" ${t.extras ? "checked" : ""}><span>Add the extras after week 4: reverse lunges and the barbell squat on A, curls and lateral raises on B</span></label>
-        <p class="tiny muted" style="margin-bottom:0">Pull up practice moves to negatives and band assisted pull ups in week 4, and to thinner bands in week 9. If you need more time in a stage, use Change on that exercise.</p>` : ""}</div>
+        ${prog.extras ? `<label class="check"><input type="checkbox" id="pextras" ${t.extras ? "checked" : ""}><span>Add the extras after week 4: reverse lunges and the barbell squat on A, curls and lateral raises on B</span></label>` : ""}
+        <p class="tiny muted" style="margin-bottom:0">${prog.note ? esc(prog.note) : "Pull up practice moves to negatives and band assisted pull ups in week 4, and to thinner bands in week 9. If you need more time in a stage, use Change on that exercise."}</p>` : ""}</div>
+      <div class="card"><div class="row between"><div><h3 style="margin:0">Print your plan</h3><p class="small muted" style="margin:4px 0 0">One page for the fridge, with boxes to check off. Handy for anyone who'd rather not use a phone.</p></div><a class="btn small" href="#/printplan">Print</a></div></div>
       <div class="cols">${ws.map(w => `<div class="card routine${w.label === nx ? " isnext" : ""}"><div class="row between"><h2 style="margin:0">Workout ${w.label}</h2>${w.label === nx ? `<span class="pill green">Next up</span>` : ""}</div>
         <ul class="list">${w.items.concat(w.pullup ? [w.pullup] : []).map(row).join("")}${w.cardio ? row(w.cardio) : ""}</ul>
         ${w.label === nx ? `<a class="btn primary block" href="#/workout" style="margin-top:10px">Start Workout ${w.label}</a>` : ""}</div>`).join("")}</div>
@@ -1418,7 +1421,7 @@
       render();
     });
     $$("#progseg [data-pv]").forEach(b => b.onclick = () => {
-      const v = b.dataset.pv; if (v === (t.program || "")) return;
+      const v = b.dataset.pv; if (v === (prog ? t.program : "")) return;
       if (v && !confirm(`Switch to ${Planner.PROGRAMS[v].name}? Your history stays. Week 1 starts today, and you can change the start date after.`)) return;
       tuneSet(x => { x.program = v; });
       S.active = null;
@@ -1650,6 +1653,7 @@
       <div class="card"><h3>Put workouts on your calendar</h3><p class="small muted">Adds your workout days to your phone's calendar with an alert 10 minutes before. It works even without notifications turned on.</p><button class="btn block" id="calbtn">${I.clock} Add to my calendar</button></div>
       <div class="card"><h3>Display</h3>
         <label class="check"><input type="checkbox" id="th" ${S.settings.theme === "light" ? "checked" : ""}><span>Light mode</span></label>
+        <label class="check"><input type="checkbox" id="ez" ${S.settings.easy ? "checked" : ""}><span>Easy Read: bigger text and buttons, stronger contrast, and less motion</span></label>
         <label class="check"><input type="checkbox" id="fa" ${S.settings.faith ? "checked" : ""}><span>Show daily scripture and prayers</span></label></div>
       ${c.token ? `<div class="card"><h3>Your account</h3><p class="small muted">Signed in as ${esc(c.user.display)} (@${esc(c.user.username)}). Your plan and workouts sync to every device you sign in on. ${S.syncedAt ? "Last synced " + ago(S.syncedAt / 1000) + "." : ""}</p>
         <a class="btn block" href="#/account" style="margin-bottom:14px">Sync and account details</a>
@@ -1671,6 +1675,7 @@
     if (arg === "why") setTimeout(() => { const w = $("#whyEdit"); if (w) { w.scrollIntoView({ block: "center" }); w.focus(); } }, 150);
     if (arg === "remind") setTimeout(() => { const r = $("#remcard"); if (r) r.scrollIntoView({ block: "start" }); }, 400);
     $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); };
+    $("#ez").onchange = e => { S.settings.easy = e.target.checked; applyTheme(); save(); toast(e.target.checked ? "Easy Read is on." : "Easy Read is off."); };
     $("#fa").onchange = e => { S.settings.faith = e.target.checked; save(); };
     $("#restart").onclick = () => { if (confirm("Start your plan over at week 1? Your history stays.")) { S.plan.startDate = todayISO(); save(); toast("Back to week 1."); } };
     $("#exp").onclick = exportData; $("#imp").onclick = importData;
@@ -1991,7 +1996,7 @@
     // These mention God or Scripture, so they stay hidden for people who turned faith content off.
     if (S.settings.faith === false && ["rough_day", "tired", "prayer_walk"].includes(id)) return "";
     return `<div class="davecard"><div class="vlabel">${esc(label || "A word from Pastor Dave")}</div><b>${esc(c.title)}</b>
-      <audio controls preload="none" src="audio/dave/${c.id}.m4a?v=39"></audio>
+      <audio controls preload="none" src="audio/dave/${c.id}.m4a?v=40"></audio>
       <details class="tips"><summary>Read it instead</summary><div class="in small">${esc(c.text)}</div></details></div>`;
   }
   // First ten days: a welcome from Dave on Today, plus a word for people who work out seated.
@@ -2129,6 +2134,51 @@
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && pw && pw.timer) { keepAwake(true); pwTick(); } });
   const pwLink = (cls = "btn grow") => S.settings.faith !== false ? `<a class="${cls}" href="#/prayerwalk">Take a prayer walk</a>` : "";
+
+  // People who work out seated or are working around balance, in their first three weeks, on the plan built for them.
+  function chairHint() {
+    const p = P(), lim = p.limits || [];
+    if (!S.plan || S.settings.chairHint || Planner.program(p) || daysAgo(S.plan.startDate) > 21 || !(lim.includes("seated") || lim.includes("balance"))) return "";
+    return `<div class="card" id="chairhint"><span class="pill blue">A program made for you</span><h3 style="margin-top:10px">Try Chair Start</h3>
+      <p class="small">30 days of workouts done from a chair, and it works in a wheelchair too. Each week adds a little. Your history stays if you switch.</p>
+      <div class="row"><button class="btn primary grow" id="chairgo">Start Chair Start</button><button class="btn ghost grow" id="chairno">No thanks</button></div></div>`;
+  }
+  function bindChairHint() {
+    if ($("#chairno")) $("#chairno").onclick = () => { S.settings.chairHint = 1; save(); render(); };
+    if ($("#chairgo")) $("#chairgo").onclick = () => {
+      tuneSet(x => { x.program = "chair_start"; });
+      S.settings.chairHint = 1; S.active = null; S.plan.startDate = todayISO(); save(); toast("You're on Chair Start. Week 1 starts today."); render();
+    };
+  }
+
+  // A one page plan to print, with boxes to check off for the next four weeks.
+  routes.printplan = () => {
+    if (!S.plan) { go("#/today"); return; }
+    const p = P(), wk = week(), L = labelsList(), ws = L.map(l => planWorkout(p, S.plan, l, wk)), prog = Planner.program(p);
+    const seated = (p.limits || []).includes("seated") || ws.some(w => w.seated);
+    const amt = it => it.minutes ? it.minutes + " minutes" : `${it.sets} sets of ${it.reps || it.time}`;
+    const line = it => { const ex = EX[it.id]; return `<li><span class="pbox"></span><div><b>${esc(ex.name)}</b>, ${esc(amt(it).replace(/\.$/, ""))}${it.rest ? `. Rest ${esc(it.rest)}` : ""}<div class="pcue">${esc(ex.cues[0])}</div></div></li>`; };
+    const days = (p.dayList || []).slice().sort((a, b) => a - b);
+    const start = new Date(); start.setDate(start.getDate() - start.getDay());
+    const weeks = [0, 1, 2, 3].map(i => { const d = new Date(start); d.setDate(d.getDate() + i * 7); return d; });
+    const md = d => (d.getMonth() + 1) + "/" + d.getDate();
+    app.innerHTML = `<div class="noprint">${header("Print your plan", "One page for the fridge", { back: "#/plan" })}
+      <div class="card"><p class="small">This shows ${prog ? esc(prog.name) + ", " : ""}week ${wk}. Print it again in a few weeks as your plan grows. On a phone, tap Print, then pick your printer or save it as a PDF to send to someone.</p>
+      <button class="btn primary block" id="pprint">Print</button></div></div>
+      <div class="printpage">
+        <h1>${esc(p.name ? p.name + "'s" : "My")} workout plan</h1>
+        <p class="psub">${esc(prog ? prog.name : APP)}, week ${wk}. Workouts on ${days.length ? days.map(d => DAYS[d]).join(", ") : S.plan.strengthDays + " days a week"}.${p.why ? ` My why: ${esc(p.why)}` : ""}</p>
+        <h2>Warm up first, about ${ws[0].warmupMinutes} minutes</h2>
+        <ul class="plist">${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).slice(0, 4).map(x => `<li><span class="pbox"></span><div>${esc(x)}</div></li>`).join("")}</ul>
+        <div class="pcols">${ws.map(w => `<div><h2>Workout ${w.label}</h2><ul class="plist">${w.items.concat(w.pullup ? [w.pullup] : []).map(line).join("")}${w.cardio ? line(w.cardio) : ""}</ul></div>`).join("")}</div>
+        <p class="pnote">${ws.length > 1 ? `Take turns: ${ws.map(w => w.label).join(", then ")}, then start over. ` : ""}Stop any exercise that causes sharp pain. Ending with a rep or two left in the tank is just right.</p>
+        <h2>Check off each workout</h2>
+        <table class="pgrid"><tr><th>Week of</th>${(days.length ? days : [0, 1, 2].slice(0, S.plan.strengthDays)).map(d => `<th>${days.length ? DAYS[d] : "Day"}</th>`).join("")}<th>Walk or move</th></tr>
+          ${weeks.map(d => `<tr><td>${md(d)}</td>${(days.length ? days : [0, 1, 2].slice(0, S.plan.strengthDays)).map(() => `<td><span class="pbox"></span></td>`).join("")}<td class="pwalk"><span class="pbox"></span><span class="pbox"></span><span class="pbox"></span></td></tr>`).join("")}</table>
+        <p class="pfoot">${APP}, a free fitness app from His Place Church. hpcchurch.church/fit</p>
+      </div>`;
+    $("#pprint").onclick = () => { track("print"); window.print(); };
+  };
 
   // ---------- Dave's story ----------
   const ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -3086,7 +3136,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 39</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 40</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -3321,7 +3371,7 @@
     inp.click();
   }
 
-  function applyTheme() { document.documentElement.dataset.theme = S.settings.theme; const m = $('meta[name="theme-color"]'); if (m) m.content = S.settings.theme === "light" ? "#f2f2f7" : "#000000"; }
+  function applyTheme() { document.documentElement.dataset.theme = S.settings.theme; document.documentElement.classList.toggle("easy", !!S.settings.easy); const m = $('meta[name="theme-color"]'); if (m) m.content = S.settings.theme === "light" ? "#f2f2f7" : "#000000"; }
 
   // ---------- Opened from a notification ----------
   function showNotice(title, body) {

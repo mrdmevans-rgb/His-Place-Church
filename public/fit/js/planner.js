@@ -25,7 +25,9 @@ const Planner = (() => {
     core: ["core"], carry: ["carry", "calves", "arms"], calves: ["carry", "calves", "arms"], arms: ["arms", "shoulders"], cardio: ["cardio"], pullup: ["pullup", "pull"], mobility: ["mobility"], skill: ["skill"] };
 
   const tune = p => Object.assign({ routine: "AB", boost: 0, mix: 0, avoid: [], swap: {}, program: "", extras: false }, p.tune || {});
-  const program = p => PROGRAMS[tune(p).program] || null;
+  const program = p => { const pr = PROGRAMS[tune(p).program]; return pr && !(pr.hideIf && pr.hideIf(p)) ? pr : null; };
+  // Programs this person can pick. Walk With Me is left out for people who work out seated.
+  const programsFor = p => Object.entries(PROGRAMS).filter(([, v]) => !(v.hideIf && v.hideIf(p)));
   const labels = p => program(p) ? program(p).labels : tune(p).routine === "ABC" ? ["A", "B", "C"] : ["A", "B"];
 
   // Set programs people can follow exactly instead of the plan built from their answers.
@@ -49,16 +51,58 @@ const Planner = (() => {
         ? [it("negative_pullup", 3, "3, lowering for 3 to 5 seconds", "Step or bench to start at the top.", PULL_REST), it("band_pullup", 3, "3 to 5", "Thick band to start.", PULL_REST)]
         : [it("band_pullup", 3, "3 to 5", "Use a thinner band each week. Start the block with one unassisted attempt while you're fresh.", PULL_REST), it("negative_pullup", 3, "3, lowering for 3 to 5 seconds", "Keep these going. They build the strength you need at the top.", PULL_REST)],
       rope: (label, week) => ({ id: label === "A" ? "battle_waves" : week >= 4 ? "rope_slam" : "rope_double", minutes: 4, note: (label === "A" ? "Alternating waves. " : week >= 4 ? "Power slams. " : "Double arm waves. ") + ROPE })
+    },
+    // 30 days, all from a chair. Works for wheelchair users. Anyone who can stand safely adds sit to stands in week 3.
+    chair_start: {
+      name: "Chair Start", short: "Chair Start", weeks: 4, seated: true,
+      blurb: "30 days, all from a chair, three days a week. It works in a wheelchair too. Each week adds a little, and if you can stand safely, sit to stands join in at week 3.",
+      note: "Week 1 is 2 easy sets. Week 2 adds a few reps, week 3 goes to 3 sets, and week 4 adds a little more chair cardio. A resistance band set opens up the push and pull moves. They cost about $10 to $15.",
+      labels: ["A", "B"], minutes: 20, warmupMinutes: 4,
+      days: (p, week) => {
+        const sets = week <= 2 ? 2 : 3, rest = week <= 1 ? "60 to 90 seconds" : "60 seconds";
+        const first = week <= 1 ? "Go easy. Week one is about learning the move." : undefined;
+        const c = (ids, amount) => { const id = choose(p, ids); return id ? { id, sets, ...(amount ? (/second/.test(amount) ? { time: amount } : { reps: amount }) : (EX[id].dose.time ? { time: EX[id].dose.time } : { reps: EX[id].dose.reps })), rest, ...(first ? { start: first } : {}) } : null; };
+        const more = week >= 2;
+        const stand = week >= 3 && !(p.limits || []).includes("seated") ? c(["sit_to_stand"], "5 to 8. Use your hands on the chair if you need to.") : null;
+        return {
+          A: [stand, c(["seated_knee_ext"], more ? "12 each leg" : "8 each leg"), c(["seated_band_press", "db_shoulder_press"]), c(["seated_band_row", "band_row"]), c(["seated_twist"], more ? "10 each side" : "6 each side"), c(["seated_calf_raise"], more ? "20" : "12")],
+          B: [c(["seated_leg_raise"], more ? "10 each leg" : "6 each leg"), c(["db_shoulder_press", "seated_band_press"]), c(["band_pull_apart", "seated_band_row"]), c(["seated_march"], more ? "45 seconds" : "30 seconds"), c(["seated_hip_abd", "seated_calf_raise"])]
+        };
+      },
+      cardio: (p, label, week) => { const m = [5, 6, 8, 10][Math.min(3, week - 1)]; return { id: "chair_cardio", minutes: m, note: `${m} minutes of chair cardio at a pace where you can still talk.` }; }
+    },
+    // 8 weeks from 5 minutes of walking to 30, with two quick strength moves to keep the legs and arms strong.
+    walk_with_me: {
+      name: "Walk With Me", short: "Walk With Me", weeks: 8, hideIf: p => (p.limits || []).includes("seated"),
+      blurb: "Eight weeks from a 5 minute walk to a 30 minute walk, three days a week. Each day also has two quick strength moves. Walk anywhere: outside, a store, a hallway, or a treadmill.",
+      note: "The walk grows each week: 5, 8, 10, 13, 16, 20, 25, then 30 minutes. If a week felt hard, use Started on to repeat it. You can break any walk into two shorter ones.",
+      labels: ["A", "B"], minutes: 30, warmupMinutes: 3,
+      days: (p, week) => {
+        const sets = week <= 3 ? 2 : 3, rest = "60 seconds";
+        const c = (ids, reps) => { const id = choose(p, ids); return id ? { id, sets, reps, rest } : null; };
+        return {
+          A: [c(["sit_to_stand"], week <= 3 ? "6 to 8" : "10"), c(["wall_pushup"], week <= 3 ? "8" : "12")],
+          B: [c(["calf_raise"], week <= 3 ? "10" : "15"), c(["standing_hip_abd", "seated_hip_abd"], week <= 3 ? "6 each leg" : "10 each leg")]
+        };
+      },
+      cardio: (p, label, week) => { const m = [5, 8, 10, 13, 16, 20, 25, 30][Math.min(7, week - 1)]; return { id: "walking", minutes: m, note: `Walk ${m} minutes at a pace where you could still hold a conversation. Two shorter walks count too.` }; }
     }
   };
+  // First exercise in the list this person has the gear for and hasn't asked to avoid.
+  function choose(p, ids) {
+    const t = tune(p);
+    return ids.find(id => EX[id] && !t.avoid.includes(id) && !(p.limits || []).some(l => EX[id].stress.includes(l)) && EX[id].eq.some(opt => has(p, opt))) || null;
+  }
 
   function programDay(p, label, week) {
-    const pr = program(p), t = tune(p), ex = t.extras && week >= 5 ? pr.extras : null;
-    let items = (pr.days[label] || pr.days[pr.labels[0]]).map(x => Object.assign({}, ex && ex.replace[x.id] ? ex.replace[x.id] : x));
+    const pr = program(p), t = tune(p), ex = pr.extras && t.extras && week >= 5 ? pr.extras : null;
+    const days = typeof pr.days === "function" ? pr.days(p, week) : pr.days;
+    let items = (days[label] || days[pr.labels[0]]).filter(Boolean).map(x => Object.assign({}, ex && ex.replace[x.id] ? ex.replace[x.id] : x));
     if (ex) items = items.concat((ex[label] || []).map(x => Object.assign({}, x)));
     items.forEach(x => { const c = EX[t.swap[x.id]]; if (c) { x.id = c.id; delete x.start; delete x.time; delete x.reps; Object.assign(x, c.dose.time ? { time: c.dose.time } : { reps: c.dose.reps }); } });
-    items = items.concat(pr.pullup(week).map(x => Object.assign({ pull: true }, x)));
-    return { label, warmupMinutes: pr.warmupMinutes, items, pullup: null, cardio: pr.rope(label, week), program: pr.name };
+    if (pr.pullup) items = items.concat(pr.pullup(week).map(x => Object.assign({ pull: true }, x)));
+    const cardio = pr.rope ? pr.rope(label, week) : pr.cardio ? pr.cardio(p, label, week) : null;
+    return { label, warmupMinutes: pr.warmupMinutes, items, pullup: null, cardio, program: pr.name, seated: !!pr.seated };
   }
 
   function bmi(p) {
@@ -225,5 +269,5 @@ const Planner = (() => {
   ];
   const COOLDOWN = ["Move slowly for 2 minutes and let your breathing settle.", "Seated hamstring stretch, 20 seconds each leg.", "A few deep breaths. You showed up today. That's the win."];
 
-  return { build, workout, PROGRAMS, program, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious };
+  return { build, workout, PROGRAMS, program, programsFor, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious };
 })();
