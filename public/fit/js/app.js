@@ -844,6 +844,7 @@
         <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? `<button class="btn ghost grow" id="cancelw">Cancel workout</button>` : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div></div>`;
     app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""))}
       ${annCard()}
+      <div id="instslot">${installCard()}</div>
       ${screeningFlags(p).length ? `<div class="banner warn"><b>Doctor first.</b> Your health check flagged something worth asking about. Please get clearance before you push hard. <a href="#/legal">Safety info</a></div>` : ""}
       <div class="cols">
       <div class="card glow"><div class="rings">${rings(st)}<div class="ring-legend">
@@ -893,12 +894,53 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInstall(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
   let deferredInstall = null;
-  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; });
+  const isStandalone = () => !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
+  // Per device, not synced: whether this phone already saw the install nudge.
+  const instGet = k => { try { return Number(localStorage["renewed.inst." + k]) || 0; } catch (e) { return 0; } };
+  const instSet = k => { try { localStorage["renewed.inst." + k] = Date.now(); } catch (e) {} };
+  const INST_QUIET = 30 * 864e5;
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; const slot = $("#instslot"); if (slot) { slot.innerHTML = installCard(); bindInstall(); } });
+  window.addEventListener("appinstalled", () => { deferredInstall = null; const slot = $("#instslot"); if (slot) slot.innerHTML = ""; toast("Installed. Look for Renewed Strength on your home screen."); });
+  window.addEventListener("hashchange", () => { const el = $(".instsheet"); if (el) el.remove(); });
+
+  // Android and desktop Chrome or Edge: a one tap install button right on Today.
+  function installCard() {
+    if (isStandalone() || !deferredInstall || Date.now() - instGet("no") < INST_QUIET) return "";
+    return `<div class="card glow" id="instcard"><h3>Put Renewed Strength on your home screen</h3><p class="small">One tap and it opens like a regular app, stays signed in, and works without a signal.</p>
+      <div class="row"><button class="btn primary grow" id="instgo">Install</button><button class="btn ghost grow" id="instno">Not now</button></div></div>`;
+  }
+  function bindInstall() {
+    const clear = () => { const slot = $("#instslot"); if (slot) slot.innerHTML = ""; };
+    if ($("#instgo")) $("#instgo").onclick = async () => {
+      const d = deferredInstall; if (!d) return clear();
+      d.prompt(); const r = await d.userChoice.catch(() => ({})); deferredInstall = null; clear();
+      if (r && r.outcome !== "accepted") { instSet("no"); toast("No problem. It's in Settings any time."); }
+    };
+    if ($("#instno")) $("#instno").onclick = () => { instSet("no"); clear(); toast("No problem. It's in Settings any time."); };
+    setTimeout(iosNudge, 1500);
+  }
+
+  // iPhone and iPad: Apple doesn't let a website install itself, so point at the Share button instead. Shows once a month at most.
+  function iosNudge() {
+    if (devKind() !== "ios" || isStandalone() || !S.community.token || $(".instsheet") || $(".modal-bg")) return;
+    if (!(location.hash === "#/today" || location.hash === "" || location.hash === "#/")) return;
+    if (Date.now() - instGet("ios") < INST_QUIET) return;
+    instSet("ios");
+    const inApp = /FBAN|FBAV|Instagram|Line\/|GSA\//i.test(navigator.userAgent);
+    const el = document.createElement("div");
+    el.className = "instsheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Put the app on your home screen");
+    el.innerHTML = `<button class="iconbtn instx" aria-label="Close">${I.close}</button><div class="insttitle">Put it on your home screen</div>
+      <p class="small">${inApp ? "First open <b>hpcchurch.church/fit</b> in <b>Safari</b>. Then tap <b>Share</b> and <b>Add to Home Screen</b>." : "Tap <b>Share</b> down below. If you don't see it, tap the three dots first. Then tap <b>Add to Home Screen</b>."}</p>
+      <div class="row"><a class="btn small primary grow" href="#/install">Show me how</a><button class="btn small ghost grow instok">Got it</button></div><span class="instarrow" aria-hidden="true"></span>`;
+    document.body.appendChild(el);
+    el.querySelector(".instx").onclick = () => el.remove();
+    el.querySelector(".instok").onclick = () => el.remove();
+  }
   function installHint() {
     const ua = navigator.userAgent;
     if (/iphone|ipad|ipod/i.test(ua)) return "On iPhone: tap the Share button in Safari (the square with an arrow), scroll down, and tap Add to Home Screen.";
@@ -2878,7 +2920,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 36</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 37</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
