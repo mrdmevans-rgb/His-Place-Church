@@ -10,6 +10,20 @@ import { squareJpeg } from '../pages/Account'
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 /* ======================= Prayer wall ======================= */
+// Who a member's prayer request is shared with.
+const SHARE_CHOICES = [
+  ['everyone', 'My church family (members and leaders)'],
+  ['leaders', 'Leaders and pastors only'],
+  ['pastors', 'Pastors only'],
+]
+const SHARE_BADGE = { leaders: 'Leaders only', pastors: 'Pastors only' }
+const shareOf = (p) => p.share || (p.pastors_only ? 'pastors' : 'everyone')
+const SHARED_MSG = {
+  everyone: 'Shared. Your church family is praying with you.',
+  leaders: 'Shared with your leaders and pastors. They are praying for you.',
+  pastors: 'Sent to the pastors. They are praying for you.',
+}
+
 function PrayerCard({ p, praying, onChange }) {
   const me = useMe()
   const { name } = usePeople()
@@ -37,15 +51,15 @@ function PrayerCard({ p, praying, onChange }) {
     <div className={`p-card${p.answered ? ' p-answered' : ''}${p.hidden ? ' m-hidden' : ''}`}>
       <div className="p-item-head">
         <h3>{p.title}</h3>
-        <span className="p-badges">{p.pastors_only && <Badge tone="info">Pastors only</Badge>}{p.answered && <Badge tone="success">Answered</Badge>}{p.hidden && <Badge tone="danger">Hidden</Badge>}</span>
+        <span className="p-badges">{SHARE_BADGE[shareOf(p)] && <Badge tone="info">{SHARE_BADGE[shareOf(p)]}</Badge>}{p.answered && <Badge tone="success">Answered</Badge>}{p.hidden && <Badge tone="danger">Hidden</Badge>}</span>
       </div>
       {p.body && <p className="p-pre">{p.body}</p>}
       {p.answered && p.answered_note && <Notice tone="success"><strong>Praise report: </strong>{p.answered_note}</Notice>}
       {p.answered && mine && <p className="p-small"><Link to={`/portal/praise?prayer=${p.id}`}>Share it as a praise report</Link> so the whole church can rejoice with you.</p>}
       <div className="p-meta">{name(p.author) || 'A member'} · {fmtDateTime(p.created_at)}</div>
       <div className="p-row-actions">
-        {!p.pastors_only && <button className={`button ${iPray ? 'button-primary' : 'button-secondary'} p-pray-btn`} onClick={toggle} aria-pressed={iPray}><Heart size={14} /> {iPray ? "I'm praying" : 'I will pray'}{ids.length > 0 && ` (${ids.length})`}</button>}
-        {!p.pastors_only && <button className="p-link" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Encourage'}</button>}
+        {shareOf(p) !== 'pastors' && <button className={`button ${iPray ? 'button-primary' : 'button-secondary'} p-pray-btn`} onClick={toggle} aria-pressed={iPray}><Heart size={14} /> {iPray ? "I'm praying" : 'I will pray'}{ids.length > 0 && ` (${ids.length})`}</button>}
+        {shareOf(p) !== 'pastors' && <button className="p-link" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Encourage'}</button>}
         {(mine || me.isPastoral) && !p.answered && <button className="p-link" onClick={() => setAnswering(!answering)}>Mark answered</button>}
         {!mine && <ReportButton table="member_prayers" id={p.id} />}
         <HideButton table="member_prayers" row={p} onChange={onChange} />
@@ -65,22 +79,23 @@ export function MemberPrayer() {
   const { rows: praying, reload: rp } = useRows('member_praying', { order: 'created_at' })
   const refresh = () => { reload(); rp() }
   const create = async (v) => {
-    const { data: added, error } = await supabase.from('member_prayers').insert({ title: v.title, body: v.body, pastors_only: !!v.pastors_only }).select('id').single()
+    const share = SHARE_BADGE[v.share] ? v.share : 'everyone'
+    const { data: added, error } = await supabase.from('member_prayers').insert({ title: v.title, body: v.body, share, pastors_only: share === 'pastors' }).select('id').single()
     // Private requests are emailed to the pastors right away.
-    if (!error && v.pastors_only) notify('prayer', added.id)
+    if (!error && share === 'pastors') notify('prayer', added.id)
     if (error) return error
-    setAdding(false); setMsg(v.pastors_only ? 'Sent to the pastors. They are praying for you.' : 'Shared. Your church family is praying with you.'); refresh(); return null
+    setAdding(false); setMsg(SHARED_MSG[share]); refresh(); return null
   }
   return (
     <>
-      <PageHead title="Prayer wall" intro="Share prayer needs with your His Place family, and pray for one another. Only members can see this.">
+      <PageHead title="Prayer wall" intro="Share prayer needs with your His Place family, and pray for one another. Only signed-in members can see this, and you choose who sees each request.">
         {!adding && <button className="button button-primary" onClick={() => { setAdding(true); setMsg('') }}>Share a prayer need</button>}
       </PageHead>
       <Notice tone="success">{msg}</Notice>
       {adding && <div className="p-card"><Form fields={[
         { name: 'title', label: 'Prayer need', required: true, max: 200 },
         { name: 'body', label: 'More details (optional)', type: 'textarea', rows: 3, max: 4000 },
-        { name: 'pastors_only', label: 'Send to the pastors only', type: 'checkbox', help: 'For something private. Only pastors will see it.' },
+        { name: 'share', label: 'Who can see this?', type: 'select', required: true, default: 'everyone', options: SHARE_CHOICES, help: 'Choose leaders or pastors only for something more personal.' },
       ]} onSubmit={create} onCancel={() => setAdding(false)} submitLabel="Share" /></div>}
       <div className="p-toolbar">
         <button className={`chip${view === 'active' ? ' active' : ''}`} onClick={() => setView('active')}>Current needs</button>

@@ -3,8 +3,12 @@
 //   - Saturdays: a few highlights from the week's Read together conversation
 //   - Every day: titles and links for anything new in the areas each member picked, since the last run
 //   - Every day: personal care reminders and prayer updates (see _reminders.js)
-// Only titles go in the email. Details stay inside the portal. The one exception is the
-// Saturday highlights: short excerpts of Read together reflections (never prayer requests).
+//   - Every day: new announcements, in full. Website announcements go to everyone. Leader
+//     announcements go to leaders only, and team ones only to that team.
+// Only titles go in the email. Details stay inside the portal. Prayer requests are never
+// emailed at all: just how many are new, with a link to the Prayer wall. The exceptions are
+// announcements (meant to be read) and the Saturday highlights (short excerpts of Read
+// together reflections, never prayer requests).
 // Vercel Cron sends "Authorization: Bearer CRON_SECRET". Anyone else is turned away.
 import { personalEmails } from './_reminders.js'
 import { hopeDue } from './_hope.js'
@@ -12,6 +16,9 @@ import { checkinEmails } from './_checkin.js'
 import { MEMBER_ROLES, alertAdmins, button, db as getDb, esc, json, layout, realEmail, sendEmails, site, unsubscribeLinks } from './_email.js'
 
 const TZ = 'America/New_York'
+const STAFF_ROLES = ['admin', 'pastor', 'leader']
+// Same names as TEAMS in src/portal/supabase.js.
+const TEAM_LABEL = { worship: 'the worship team', sound: 'the sound team', media: 'the camera and media team', children: "children's ministry", safety: 'the safety team', outreach: 'the outreach team' }
 const localDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 const weekday = (d = new Date()) => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long' }).format(d)
 const when = (iso) => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
@@ -22,20 +29,21 @@ export async function buildDigest(db, { now = new Date(), since } = {}) {
   const isSaturday = weekday(now) === 'Saturday'
   const range = (q) => q.gt('created_at', sinceIso).lte('created_at', nowIso)
 
-  const [week, lessonC, readingC, help, prayers, gatherings, care, praise] = await Promise.all([
+  const [week, lessonC, readingC, help, prayers, gatherings, care, praise, announcements] = await Promise.all([
     isMonday ? db.from('reading_weeks').select('passage, days, note, question').eq('week_of', localDate(now)).maybeSingle().then((r) => r.data) : null,
     range(db.from('lesson_comments').select('author, lesson_id, study_lessons(title, series_id, study_series(status))').eq('hidden', false)).then((r) => r.data || []),
     range(db.from('reading_comments').select('author, reading_weeks(passage)').eq('hidden', false)).then((r) => r.data || []),
     range(db.from('help_posts').select('author, kind, title').eq('hidden', false).eq('status', 'open')).then((r) => r.data || []),
-    range(db.from('member_prayers').select('author, title').eq('hidden', false).eq('pastors_only', false)).then((r) => r.data || []),
+    range(db.from('member_prayers').select('author, share').eq('hidden', false).neq('share', 'pastors')).then((r) => r.data || []),
     range(db.from('gatherings').select('host, title, starts_at').eq('hidden', false).gte('starts_at', nowIso)).then((r) => r.data || []),
     range(db.from('care_pages').select('created_by, title').eq('status', 'open')).then((r) => r.data || []),
     range(db.from('praise_reports').select('author, title').eq('hidden', false)).then((r) => r.data || []),
+    range(db.from('announcements').select('author, title, body, team, show_public, created_at').order('created_at')).then((r) => r.data || []),
   ])
   const highlights = isSaturday ? await weekHighlights(db, now) : []
 
   const [{ data: people }, { data: prefs }] = await Promise.all([
-    db.from('profiles').select('id, full_name, email').eq('active', true).in('role', MEMBER_ROLES),
+    db.from('profiles').select('id, full_name, email, role, teams').eq('active', true).in('role', MEMBER_ROLES),
     db.from('email_prefs').select('*'),
   ])
   const prefOf = Object.fromEntries((prefs || []).map((p) => [p.profile_id, p]))
@@ -46,6 +54,7 @@ export async function buildDigest(db, { now = new Date(), since } = {}) {
     const pr = prefOf[person.id]
     if (!pr || !realEmail(person.email)) continue
     const mine = (id) => id === person.id
+    const isLeader = STAFF_ROLES.includes(person.role)
     const sections = [] // { title, html, text }
 
     if (pr.weekly_reading && week) {
@@ -56,6 +65,18 @@ export async function buildDigest(db, { now = new Date(), since } = {}) {
         text: `This week's reading: ${week.passage}\n${(week.days || []).map((d) => `${d.day}: ${d.passage}`).join('\n')}${week.question ? `\nThink about: ${week.question}` : ''}\n${url('/portal/read')}`,
       })
     }
+    if (pr.announcements !== false) {
+      // Website announcements are for everyone. Leader ones stay with leaders (and their team).
+      const mineToSee = announcements.filter((a) => !mine(a.author) && (a.show_public || (isLeader && (!a.team || (person.teams || []).includes(a.team)))))
+      if (mineToSee.length) {
+        sections.push({
+          title: mineToSee.length === 1 ? `Announcement: ${mineToSee[0].title}` : 'New announcements',
+          html: mineToSee.map((a) => `<div style="margin:0 0 14px;padding:10px 14px;border-left:3px solid #B8862F;background:#F7F2EA"><strong>${esc(a.title)}</strong>${a.show_public ? '' : `<div style="color:#8C8171;font-size:12px">For ${a.team ? esc(TEAM_LABEL[a.team] || a.team) : 'all leaders'}</div>`}${a.body ? `<div style="white-space:pre-wrap;margin-top:6px">${esc(a.body)}</div>` : ''}</div>`).join(''),
+          text: (mineToSee.length === 1 ? 'Announcement' : 'New announcements') + '\n\n' + mineToSee.map((a) => `${a.title}${a.show_public ? '' : ` (for ${a.team ? TEAM_LABEL[a.team] || a.team : 'all leaders'})`}${a.body ? `\n${a.body}` : ''}`).join('\n\n'),
+        })
+      }
+    }
+
     if (pr.discussions) {
       const byLesson = {}
       for (const c of lessonC) {
@@ -86,11 +107,20 @@ export async function buildDigest(db, { now = new Date(), since } = {}) {
       if (items.length) sections.push(list('New on the Help board', items))
     }
     if (pr.prayer_wall) {
-      const items = [
-        ...prayers.filter((p) => !mine(p.author)).map((p) => ({ text: p.title, link: url('/portal/pray') })),
-        ...praise.filter((p) => !mine(p.author)).map((p) => ({ text: `Praise report: ${p.title}`, link: url('/portal/praise') })),
-      ]
-      if (items.length) sections.push(list('New on the Prayer wall', items))
+      // Only a count and a link. Prayer details stay inside the portal.
+      const n = prayers.filter((p) => !mine(p.author) && (p.share === 'everyone' || (p.share === 'leaders' && isLeader))).length
+      const praiseN = praise.filter((p) => !mine(p.author)).length
+      const parts = [n && `${n} new prayer request${n > 1 ? 's' : ''}`, praiseN && `${praiseN} new praise report${praiseN > 1 ? 's' : ''}`].filter(Boolean)
+      if (parts.length) {
+        const what = parts.join(' and ')
+        const there = (n || praiseN) > 1 ? 'There are' : "There's"
+        const link = url(n ? '/portal/pray' : '/portal/praise')
+        sections.push({
+          title: n ? 'New prayer requests' : 'New praise reports',
+          html: `<p>${there} ${what} from your church family. Take a minute to pray with them.</p>${button(link, n ? 'Open the Prayer wall' : 'Read the praise reports')}`,
+          text: `${n ? 'New prayer requests' : 'New praise reports'}\n${there} ${what} from your church family.\n${link}`,
+        })
+      }
     }
     if (pr.gatherings) {
       const items = gatherings.filter((g) => !mine(g.host)).map((g) => ({ text: `${g.title}, ${when(g.starts_at)}`, link: url('/portal/gatherings') }))

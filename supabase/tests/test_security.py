@@ -279,6 +279,21 @@ check('member marks praying', lambda: sql("insert into public.member_praying (pr
 check('applicant cannot see member prayers', lambda: sql("select count(*) from public.member_prayers", as_user=APPL), lambda r: r[0][0] == 0)
 check('member prayers separate from leader prayers', lambda: sql("select count(*) from public.prayers", as_user=MEM), lambda r: r[0][0] == 0)
 
+# choosing who sees a prayer request
+mpl = sql("insert into public.member_prayers (title, share) values ('Leaders only please', 'leaders') returning id", as_user=MEM)[0][0]
+check('leaders-only prayer hidden from other members', lambda: sql("select count(*) from public.member_prayers where id=%s", (mpl,), as_user=MEM2), lambda r: r[0][0] == 0)
+check('leaders see a leaders-only prayer', lambda: sql("select count(*) from public.member_prayers where id=%s", (mpl,), as_user=WORSHIP), lambda r: r[0][0] == 1)
+check('pastors see a leaders-only prayer', lambda: sql("select count(*) from public.member_prayers where id=%s", (mpl,), as_user=PASTOR), lambda r: r[0][0] == 1)
+check('author sees their leaders-only prayer', lambda: sql("select share, pastors_only from public.member_prayers where id=%s", (mpl,), as_user=MEM), lambda r: r[0] == ('leaders', False))
+check('leaders cannot see a pastors-only prayer', lambda: sql("select count(*) from public.member_prayers where id=%s", (mp2,), as_user=WORSHIP), lambda r: r[0][0] == 0)
+check('old "pastors only" box still keeps it private', lambda: sql("select share from public.member_prayers where id=%s", (mp2,), as_user=MEM), lambda r: r[0][0] == 'pastors')
+check('member cannot pray-mark a leaders-only prayer', lambda: sql("insert into public.member_praying (prayer_id, user_id) values (%s, %s)", (mpl, MEM2), as_user=MEM2), 'denied')
+check('unknown share choice refused', lambda: sql("insert into public.member_prayers (title, share) values ('x', 'world')", as_user=MEM), 'denied')
+sql("update public.member_prayers set share='pastors' where id=%s", (mpl,), as_user=MEM)
+check('changing to pastors only updates the old flag', lambda: sql("select pastors_only from public.member_prayers where id=%s", (mpl,), as_user=MEM), lambda r: r[0][0] is True)
+check('then leaders no longer see it', lambda: sql("select count(*) from public.member_prayers where id=%s", (mpl,), as_user=WORSHIP), lambda r: r[0][0] == 0)
+check('new email settings default on', lambda: sql("select column_default from information_schema.columns where table_name='email_prefs' and column_name in ('announcements','prayer_wall') order by column_name"), lambda r: [x[0] for x in r] == ['true', 'true'])
+
 # directory
 check('member names list works for members', lambda: sql("select count(*) from public.member_names()", as_user=MEM), lambda r: r[0][0] >= 2)
 check('member cannot read other profiles directly', lambda: sql("select count(*) from public.profiles", as_user=MEM), lambda r: r[0][0] == 1)
