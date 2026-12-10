@@ -1,10 +1,11 @@
-const CACHE = "renewed-v37";
-const SHELL = ["./", "index.html", "css/app.css?v=37", "js/config.js?v=37", "js/exercises.js?v=37", "js/faith.js?v=37", "js/devotions.js?v=37", "js/planner.js?v=37", "js/coach.js?v=37", "js/app.js?v=37", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+const CACHE = "renewed-v38";
+const SHELL = ["./", "index.html", "css/app.css?v=38", "js/config.js?v=38", "js/exercises.js?v=38", "js/faith.js?v=38", "js/devotions.js?v=38", "js/planner.js?v=38", "js/coach.js?v=38", "js/app.js?v=38", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "renewed-notice").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/")) return;
+  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/") || url.pathname.includes("/audio/")) return;
+  // Audio skips the cache. Phones ask for it in pieces, and a saved whole file can stop iPhones from playing it.
   const keep = r => { if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return r; };
   // Scripts, styles, and icons carry a version number, so the saved copy is always right. Serve it at once.
   if (url.search.includes("v=") || url.pathname.includes("/icons/")) {

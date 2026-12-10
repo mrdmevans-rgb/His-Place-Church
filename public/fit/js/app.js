@@ -404,6 +404,7 @@
     const top = fresh[fresh.length - 1], approvedUser = S.community.token && S.community.user && (S.community.user.status === "approved" || S.community.user.admin);
     confetti();
     modal(`<div class="badgehero">${medal(top)}</div><h2 style="text-align:center">${esc(top.t)}</h2><p class="muted" style="text-align:center">${esc(top.d)}</p><p class="small" style="text-align:center">${esc(Coach.badge(top, coachFacts(), Date.now() / 6e4 | 0))}</p>
+      ${(() => { const b = fresh.slice().reverse().find(x => daveClip(BADGE_CLIP[x.id])); return b ? daveCard(BADGE_CLIP[b.id]) : ""; })()}
       ${fresh.length > 1 ? `<p class="small" style="text-align:center">Plus ${fresh.length - 1} more: ${fresh.slice(0, -1).map(b => esc(b.t)).join(", ")}.</p>` : ""}
       ${verseCard(Faith.random("finish"), "Well done")}
       <button class="btn block" id="bpic">${I.up} Make a picture to share</button>
@@ -479,7 +480,7 @@
     ["tell", "Tell someone I trust", "Saying it out loud takes the shame out of it. That takes courage."]];
   function roughDay() {
     const seed = Math.floor(Date.now() / 864e5), [h, b] = ROUGH[seed % ROUGH.length], v = ROUGH_VERSES[seed % ROUGH_VERSES.length], faith = S.settings.faith !== false;
-    modal(`<h2>${esc(h)}</h2><p>${esc(b)}</p>
+    modal(`<h2>${esc(h)}</h2><p>${esc(b)}</p>${daveCard("rough_day")}
       ${faith ? `<div class="quote small"><i>${esc(v.text)}</i><div class="tiny muted" style="margin-top:4px">${esc(v.ref)}</div></div>` : ""}
       <h3 style="margin-top:16px">Pick one thing to do next</h3><div class="row wrap" style="gap:6px">${ROUGH_NEXT.map(([k, l]) => `<button class="btn small ghost" data-rn="${k}">${l}</button>`).join("")}</div>
       ${S.community.token && isApproved() ? `<details class="tips" style="margin-top:14px"><summary>Want someone to pray with you?</summary><div class="in">
@@ -845,6 +846,7 @@
     app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""))}
       ${annCard()}
       <div id="instslot">${installCard()}</div>
+      ${daveWelcome()}
       ${screeningFlags(p).length ? `<div class="banner warn"><b>Doctor first.</b> Your health check flagged something worth asking about. Please get clearance before you push hard. <a href="#/legal">Safety info</a></div>` : ""}
       <div class="cols">
       <div class="card glow"><div class="rings">${rings(st)}<div class="ring-legend">
@@ -860,9 +862,9 @@
       ${!doneToday && !brk ? tiredCard() : ""}
       ${!brk ? holidayCard() : ""}
       ${!doneToday && (going || (!brk && isDay && !moveDay)) ? upNext : ""}
-      ${!doneToday && !going && !brk && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><button class="btn primary block" id="logmove">Log activity</button></div>` : ""}
+      ${!doneToday && !going && !brk && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><div class="row"><button class="btn primary grow" id="logmove">Log activity</button>${pwLink()}</div></div>` : ""}
       ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
-          <div class="row"><button class="btn grow" id="logmove">Log a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div></div>` : ""}
+          <div class="row"><button class="btn grow" id="logmove">Log a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div>${pwLink("btn ghost block")}</div>` : ""}
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
       </div></div>
       ${guideCard()}
@@ -894,7 +896,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInstall(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInstall(); bindDave(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
@@ -1196,7 +1198,7 @@
   function tiredCard() {
     const last = tiredRecently();
     if (!last || comebackOn() || (S.settings.tiredSeen && S.settings.tiredSeen >= last)) return "";
-    return `<div class="card comeback"><div class="vlabel">You've been worn out lately</div><h3>Want an easier week?</h3><p class="small">You've had to skip exercises because you were worn out in a couple of recent workouts. That usually means you need more recovery, not more grit. An easier week gives you 2 sets of everything and gentler versions, then your full plan comes back.</p>
+    return `<div class="card comeback"><div class="vlabel">You've been worn out lately</div><h3>Want an easier week?</h3>${daveCard("tired")}<p class="small">You've had to skip exercises because you were worn out in a couple of recent workouts. That usually means you need more recovery, not more grit. An easier week gives you 2 sets of everything and gentler versions, then your full plan comes back.</p>
       <p class="small muted">Sleep, water, and eating enough protein make a big difference too.</p>
       <div class="row"><button class="btn primary grow" id="tirgo">Ease up this week</button><button class="btn ghost" id="tirno">I'm okay</button></div></div>`;
   }
@@ -1965,6 +1967,169 @@
     $$("[data-pause]").forEach(b => b.onclick = async () => { const un = b.dataset.un === "1"; if (!un && !confirm(`Pause ${b.dataset.name}? They'll lose access to partners, the forum, and groups until you unpause them.`)) return; try { await api("admin_suspend", { user_id: b.dataset.pause, suspended: !un }); again(); } catch (e) { toast(e.message); } });
   };
 
+  // ---------- A word from Pastor Dave: short recordings at the moments that matter ----------
+  // Recordings live in audio/dave/<id>.m4a. Add an id to DAVE_READY once its file is in place. Nothing shows until then.
+  const DAVE_READY = new Set(["welcome", "seated", "first_workout", "streak4", "wins", "lb10", "lb50", "lb100", "rough_day", "comeback", "tired", "prayer_walk", ...(window.DAVE_READY || [])]);
+  const DAVE_CLIPS = [
+    { id: "welcome", title: "Welcome to Renewed Strength", text: "Hey, it's Pastor Dave. Welcome to Renewed Strength. I want you to know who built this thing. I've fought my weight my whole life. I got all the way up to 557 pounds while I was pastoring a church. Today I'm at 282, and I'm still working at it. So I'm not talking to you from some finish line. I'm right here on the road with you. Your plan starts where you are, not where somebody thinks you ought to be. Some days it'll feel easy, and some days it won't. Either way, show up and do what's in front of you. Small steps, taken over and over, add up to more than you'd believe. I'm glad you're here." },
+    { id: "seated", title: "If you work out from a chair", text: "I want to talk for a minute to anybody doing these workouts from a chair or a wheelchair. You're not on the sidelines here. This plan was built with you in mind, not tacked on at the end. Strength is strength, whether you're standing or sitting. Every press, every row, every march in that chair is real work, and it counts every bit as much as anyone else's. Go at your own pace. If something hurts, swap it out. And when you finish a workout, give yourself some credit. You showed up, and that's what this whole thing is about." },
+    { id: "first_workout", title: "Your first workout", text: "You did it. Your very first workout is in the books, and I mean it when I say that was the hardest one. Starting takes more courage than anything that comes after. Maybe it felt clumsy. Maybe you had to sit down more than you planned. None of that matters. You started, and starting changes things. You might feel a little sore tomorrow. That's normal. It's your body waking up. Drink some water, get some rest, and come back for the next one. I'm proud of you." },
+    { id: "streak4", title: "A month of showing up", text: "Four weeks in a row. A whole month of showing up. You know what that tells me? This isn't a phase anymore. It's becoming part of who you are. Habits get built exactly like this, one week stacked on top of another. Some of those weeks were probably messy, and that's fine. Being consistent beats being perfect every single time. Keep stacking them, and a year from now you'll hardly recognize where you started." },
+    { id: "wins", title: "Wins beyond the scale", text: "You just logged your first win that has nothing to do with the scale, and I love these. Maybe you tied your shoes without sitting down, or climbed the stairs without stopping. Those are the things that actually change your life. The scale is one number, and it has bad days. Not everybody here is trying to lose weight, either. Some folks just want to get up off the floor easier or keep up with the grandkids. Whatever brought you here, these wins are the real story. Keep writing them down." },
+    { id: "lb10", title: "Ten pounds down", text: "Ten pounds. That's a big deal, so don't you dare brush it off. Ten pounds is like a sack of potatoes you've been carrying everywhere you go, and you just set it down. Your knees feel it. Your heart feels it. Even if the mirror hasn't caught up yet, your body knows. Enjoy this one. Then keep doing what got you here. The next ten will come the same way, one day at a time." },
+    { id: "lb50", title: "Fifty pounds down", text: "Fifty pounds. Stop and let that sink in for a second. That's a whole bag of cement you don't have to haul around anymore. People are probably starting to notice. Your clothes fit differently. Maybe the stairs don't wear you out like they used to. This didn't happen by accident. It happened because you kept showing up, even on the days you didn't feel like it. That's faithfulness, and it's paying off. Keep going. I'm cheering for you." },
+    { id: "lb100", title: "One hundred pounds down", text: "One hundred pounds. Hearing about a milestone like this never gets old for me. A hundred pounds is a whole lot of life you're getting back. More energy. Less pain. More good years with the people you love. For me, it was my granddaughters that kept me going. Whoever it is for you, they're getting more of you now. This moment is worth celebrating, so celebrate it. Then get back at it. There's more ahead, and you've already proven you can do hard things." },
+    { id: "rough_day", title: "After a rough day", text: "Hey. Rough day? Here's what I want you to hear. One hard day doesn't undo your progress, and it sure doesn't define you. Shame will try to talk you into quitting. Don't let it. Take a breath and pick one good thing to do next. Drink a glass of water. Take a short walk. Go to bed a little early. That's it. Just the next right thing. God's mercies are new every morning, and so is your fresh start. Tomorrow's a new day, and I'll be right here." },
+    { id: "comeback", title: "Welcome back", text: "Welcome back. I mean that. However long you were gone, what matters most is that you're here right now. Life happens. People get sick, work piles up, family needs you, or you just run out of steam. Coming back takes more grit than never leaving. So let's ease in. Your comeback week is lighter on purpose. Don't try to make up for lost time. Get a few good workouts in and let your body remember what it knows. I'm really glad to see you." },
+    { id: "tired", title: "When you're worn out", text: "Looks like you've been running on empty lately. Being worn out isn't weakness. It's information. Your body's telling you it needs more recovery, not more pushing. Taking an easier week isn't quitting. It's wisdom. Get some extra sleep if you can. Drink your water. Eat real food with some protein in it. Jesus Himself told His disciples to come away and rest a while, and you're allowed to do the same. Ease up, recover, and you'll come back stronger than if you'd kept grinding." },
+    { id: "prayer_walk", title: "Before your prayer walk", text: "Thanks for taking a prayer walk with me. Here's how it works. Every few minutes you'll hear a short prompt. Then just keep moving and talk to God about it, out loud or quietly in your heart. There's no wrong way to do this. If your mind wanders, that's okay. Come back with the next prompt. You might be walking your neighborhood, rolling down a hallway, or sitting in your favorite chair. Wherever you are, God's right there with you. Let's go." }
+  ];
+  const BADGE_CLIP = { w1: "first_workout", s4: "streak4", v1: "wins", l10: "lb10", l50: "lb50", l100: "lb100" };
+  const daveClip = id => DAVE_READY.has(id) ? DAVE_CLIPS.find(c => c.id === id) || null : null;
+  function daveCard(id, label) {
+    const c = daveClip(id); if (!c) return "";
+    // These mention God or Scripture, so they stay hidden for people who turned faith content off.
+    if (S.settings.faith === false && ["rough_day", "tired", "prayer_walk"].includes(id)) return "";
+    return `<div class="davecard"><div class="vlabel">${esc(label || "A word from Pastor Dave")}</div><b>${esc(c.title)}</b>
+      <audio controls preload="none" src="audio/dave/${c.id}.m4a?v=38"></audio>
+      <details class="tips"><summary>Read it instead</summary><div class="in small">${esc(c.text)}</div></details></div>`;
+  }
+  // First ten days: a welcome from Dave on Today, plus a word for people who work out seated.
+  function daveWelcome() {
+    if (!S.plan || S.settings.daveHi || daysAgo(S.plan.startDate) > 10) return "";
+    const ids = ["welcome", ...((P().limits || []).includes("seated") ? ["seated"] : [])].filter(daveClip);
+    if (!ids.length) return "";
+    return `<div class="card glow" id="davehi">${ids.map(id => daveCard(id)).join("")}<button class="btn ghost block" id="davehiok" style="margin-top:10px">Got it</button></div>`;
+  }
+  function bindDave() { if ($("#davehiok")) $("#davehiok").onclick = () => { S.settings.daveHi = Date.now(); save(); render(); }; }
+
+  // ---------- Prayer walk: spoken prompts every few minutes while you walk, roll, or sit ----------
+  const PW_OPEN = { walk: "Let's begin. Take a slow breath in, and let it out. Thank God for this moment, for the breath in your lungs, and for this body, just as it is today.",
+    sit: "Let's begin. Settle in and take a slow breath in, then let it out. Thank God for this moment, for the breath in your lungs, and for this body, just as it is today." };
+  const PW_CLOSE = { walk: "That's our time. Thank God for listening, and for walking with you every step. Carry this peace into the rest of your day. Amen.",
+    sit: "That's our time. Thank God for listening, and for being right there with you through every minute. Carry this peace into the rest of your day. Amen." };
+  const PW = [
+    ["Gratitude", "Name three things you're thankful for today. Small ones count. A hot cup of coffee counts. Thank God for each one."],
+    ["Family", "Bring your family to mind, one person at a time. Ask God to meet each of them right where they are today."],
+    ["Neighbors", { walk: "Look at the homes you're passing. You may not know who lives there, but God does. Ask Him to bless each house and the people inside.", sit: "Picture the homes on your street. You may not know everyone who lives there, but God does. Ask Him to bless each house and the people inside." }],
+    ["Someone hurting", "Think of someone who's hurting right now. Maybe they're sick, grieving, or just worn down. Ask God to comfort them, and ask Him if there's something you could do."],
+    ["Your church", "Pray for your church. The pastors, the volunteers, and the folks in the seats. Ask God to make it a place where anyone can walk in and feel at home."],
+    ["Your health", "Talk to God about your health. Bring Him your aches, your goals, and your worries. Ask for strength for today and wisdom for the choices ahead."],
+    ["Someone far from God", "Bring to mind someone who doesn't know Jesus yet. Pray that God would soften their heart and open a door for them to hear about His love."],
+    ["Your town", "Pray for your town and the people who serve it. Police officers, firefighters, teachers, nurses, and the folks in charge. Ask God to give them wisdom and keep them safe."],
+    ["The kids in your life", "Pray for the children in your life. Kids, grandkids, nieces and nephews, or the little ones at church. Ask God to protect them and draw them close to Him."],
+    ["Honest with God", "Is there something you keep wrestling with? Food, a habit, a worry that won't let go? Tell God about it honestly. He already knows, and He isn't ashamed of you."],
+    ["Look around", { walk: "Notice something around you. The sky, a tree, the birds, the air on your face. Thank God for the world He made.", sit: "Look out a window if you can, or just notice the room around you. Thank God for the good things He's given you to enjoy." }],
+    ["Forgiveness", "Is there anyone you need to forgive? Forgiving doesn't mean what they did was okay. Ask God to help you let it go, a little at a time."],
+    ["Your people", "Think of the people you work with or spend your days around. Ask God to help you be a light to them this week."],
+    ["Just listen", "For the next little while, don't say anything at all. Just listen. Ask God if there's something He wants you to hear."],
+    ["An old friend", "Think of a friend you haven't talked to in a while. Pray for them right now, and maybe send them a quick text when you're done."],
+    ["The world", "Pray for people around the world who don't have enough food, clean water, or a safe place to sleep tonight. Ask God to provide, and to show you how you can help."],
+    ["Mercy", "Take a quiet moment to tell God where you've fallen short lately. Then thank Him that His mercy is bigger than your mistakes."],
+    ["Your partners", "Pray for someone who's on this journey with you. A workout partner, a friend at church, or someone in your group. Ask God to keep them going."],
+    ["Homes and marriages", "Pray for the homes you know, including your own. Ask God to fill them with patience, kindness, and a little more laughter."],
+    ["Believers everywhere", "Pray for Christians in places where they can't worship freely. Ask God to give them courage and keep them safe today."],
+    ["One next step", "Ask God what one step of obedience looks like for you this week. It might be small. Hold onto it, and write it down when you're done."]
+  ];
+  const pwText = (x, mode) => typeof x === "string" ? x : x[mode] || x.walk;
+  let pw = null;
+  function pwPlan(mins, mode) {
+    const n = Math.max(4, Math.min(12, Math.round(mins / 2.5)));
+    const past = S.activities.filter(a => /^Prayer/.test(a.kind || "")).length;
+    const off = (past * 5) % PW.length, mid = [];
+    for (let i = 0; mid.length < n - 1; i++) mid.push(PW[(off + i * 4) % PW.length]);
+    const vs = VERSES.filter(v => v.text.length < 190 && v.tags.some(t => t === "day" || t === "struggle")), v = vs[Math.floor(Math.random() * vs.length)] || VERSES[0];
+    return { mins, mode, total: mins * 6e4, step: mins * 6e4 / n, n, items: [["Begin", PW_OPEN[mode]], ...mid.map(([t, x]) => [t, pwText(x, mode)])], verse: v, idx: -1, start: 0, pausedAt: 0, paused: 0, voice: true, done: false, timer: null };
+  }
+  const pwElapsed = () => !pw ? 0 : (pw.pausedAt || Date.now()) - pw.start - pw.paused;
+  function pwStop() { if (pw && pw.timer) clearInterval(pw.timer); if (pw) pw.timer = null; keepAwake(false); try { if (canSpeak) speechSynthesis.cancel(); } catch (e) { } }
+  function pwSpeak(text) { if (pw && pw.voice) say(text, true); }
+  function pwTick() {
+    if (!pw || pw.done || pw.pausedAt) return;
+    if (!/^#\/prayerwalk/.test(location.hash)) { pwStop(); return; }
+    const el = pwElapsed();
+    if (el >= pw.total) return pwFinish(true);
+    const due = Math.min(pw.n - 1, Math.floor(el / pw.step));
+    if (due > pw.idx) {
+      pw.idx = due; const [, text] = pw.items[due];
+      pwSpeak((due === Math.floor(pw.n / 2) && pw.n >= 6 ? "You're halfway there. " : "") + text);
+    }
+    pwDraw();
+  }
+  const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  function pwDraw() {
+    const box = $("#pwlive"); if (!box || !pw) return;
+    const el = pwElapsed(), [t, text] = pw.items[Math.max(0, pw.idx)], last = pw.idx >= pw.n - 1;
+    $("#pwt", box).textContent = t; $("#pwtext", box).textContent = text;
+    $("#pwleft", box).textContent = mmss(pw.total - el) + " left";
+    $("#pwnext", box).textContent = last ? "Last prompt. Finish strong." : "Next prompt in " + mmss((pw.idx + 1) * pw.step - el);
+    $("#pwbar", box).style.width = Math.min(100, el / pw.total * 100) + "%";
+    const pb = $("#pwpause"); if (pb) pb.textContent = pw.pausedAt ? "Resume" : "Pause";
+  }
+  function pwFinish(full) {
+    if (!pw || pw.done) return;
+    const mins = full ? pw.mins : Math.max(1, Math.round(pwElapsed() / 6e4));
+    pw.done = true; pwStop();
+    if (full) pwSpeak(PW_CLOSE[pw.mode]);
+    const kind = pw.mode === "walk" ? "Prayer walk" : "Prayer time, seated";
+    app.innerHTML = `${header("Amen", full ? "Prayer walk complete" : "Prayer walk", { back: "#/today" })}
+      <div class="card glow" style="text-align:center"><div class="bigcheck">${I.check}</div><h2>${full ? "Well done" : "Good time with God"}</h2>
+        <p class="small">${mins} minute${mins === 1 ? "" : "s"} of moving and praying. Whatever you brought to God today, you can leave it with Him.</p>
+        <button class="btn primary block" id="pwlog">Save it to my activity</button><button class="btn ghost block" id="pwnolog" style="margin-top:8px">Don't log it</button></div>
+      ${S.community.token && isApproved() ? `<div class="card"><h3>Want others praying too?</h3><p class="small muted">Share a prayer request in the forum's Prayer section.</p><a class="btn block" href="#/forum">Go to the forum</a></div>` : ""}`;
+    $("#pwlog").onclick = () => { S.activities.push({ id: uid(), date: todayISO(), kind, minutes: mins }); save(); pw = null; toast("Saved. Every bit counts."); go("#/today"); };
+    $("#pwnolog").onclick = () => { pw = null; go("#/today"); };
+  }
+  routes.prayerwalk = () => {
+    if (pw && !pw.done && pw.start) { pwRun(); return; }
+    const mode = (P().limits || []).includes("seated") ? "sit" : "walk";
+    app.innerHTML = `${header("Prayer walk", "Move and pray", { back: "#/today" })}
+      ${daveCard("prayer_walk")}
+      <div class="card"><p class="small">Every few minutes you'll get a short prayer prompt. In between, keep moving and talk with God about it, out loud or quietly. There's no wrong way to do this.</p>
+        <p class="lbl">How are you joining in?</p>
+        <div class="seg" id="pwmode"><button data-m="walk" class="${mode === "walk" ? "on" : ""}">Walking</button><button data-m="sit" class="${mode === "sit" ? "on" : ""}">Seated or in a wheelchair</button></div>
+        <p class="lbl">How long?</p>
+        <div class="seg" id="pwmins">${[10, 15, 20, 30].map(m => `<button data-v="${m}" class="${m === 15 ? "on" : ""}">${m} min</button>`).join("")}</div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="pwvoice" ${canSpeak ? "checked" : "disabled"}><span>Read the prompts out loud${canSpeak ? "" : " (this browser can't speak)"}</span></label>
+        <p class="tiny muted">Keep this screen open while you go. Your phone stops talking if the screen locks. Turning the brightness down saves battery.</p>
+        <button class="btn primary block" id="pwgo" style="margin-top:6px">Start</button></div>`;
+    let m = mode, mins = 15;
+    $$("#pwmode button").forEach(b => b.onclick = () => { m = b.dataset.m; $$("#pwmode button").forEach(x => x.classList.toggle("on", x === b)); });
+    $$("#pwmins button").forEach(b => b.onclick = () => { mins = Number(b.dataset.v); $$("#pwmins button").forEach(x => x.classList.toggle("on", x === b)); });
+    $("#pwgo").onclick = () => {
+      $$("audio").forEach(a => { try { a.pause(); } catch (e) { } });
+      pw = pwPlan(mins, m); pw.voice = !!($("#pwvoice") && $("#pwvoice").checked); pw.start = Date.now(); pw.idx = 0;
+      track("prayerwalk");
+      // Speak right inside the tap so iPhones allow the voice for the rest of the walk.
+      pwSpeak(pw.items[0][1] + " Here's a verse to carry with you. " + pw.verse.text + " " + pw.verse.ref + ".");
+      pwRun();
+    };
+  };
+  function pwRun() {
+    app.innerHTML = `${header("Prayer walk", pw.mode === "walk" ? "Walking" : "Seated or in a wheelchair", { back: "#/today" })}
+      <div class="card glow pwlive" id="pwlive"><div class="row between"><span class="pill blue" id="pwt"></span><span class="small muted" id="pwleft"></span></div>
+        <p class="pwtext" id="pwtext"></p><div class="pwprog"><i id="pwbar"></i></div><p class="small muted" id="pwnext" style="margin:8px 0 0"></p></div>
+      ${pw.idx === 0 ? `<div class="card verse"><p class="vtext">${esc(pw.verse.text)}</p><p class="vref">${esc(pw.verse.ref)} (KJV)</p></div>` : ""}
+      <div class="row"><button class="btn grow" id="pwpause">Pause</button><button class="btn grow" id="pwskip">Next prompt</button></div>
+      <button class="btn ghost block" id="pwend" style="margin-top:8px">End early</button>`;
+    keepAwake(true);
+    $("#pwpause").onclick = () => {
+      if (pw.pausedAt) { pw.paused += Date.now() - pw.pausedAt; pw.pausedAt = 0; keepAwake(true); }
+      else { pw.pausedAt = Date.now(); try { if (canSpeak) speechSynthesis.cancel(); } catch (e) { } }
+      pwDraw();
+    };
+    $("#pwskip").onclick = () => {
+      if (pw.idx >= pw.n - 1) return pwFinish(true);
+      if (pw.pausedAt) { pw.paused += Date.now() - pw.pausedAt; pw.pausedAt = 0; }
+      pw.start = Date.now() - pw.paused - (pw.idx + 1) * pw.step; pwTick();
+    };
+    $("#pwend").onclick = () => { if (pwElapsed() < 6e4) { pwStop(); pw = null; go("#/today"); } else pwFinish(false); };
+    if (pw.timer) clearInterval(pw.timer);
+    pw.timer = setInterval(pwTick, 1000); pwDraw();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && pw && pw.timer) { keepAwake(true); pwTick(); } });
+  const pwLink = (cls = "btn grow") => S.settings.faith !== false ? `<a class="${cls}" href="#/prayerwalk">Take a prayer walk</a>` : "";
+
   // ---------- Dave's story ----------
   const ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const STORY = [
@@ -1979,6 +2144,7 @@
       <div class="card glow storyhero"><div class="storynums"><div><b>557</b><span>pounds at the start</span></div><div class="arrow">${ARROW}</div><div><b>282</b><span>pounds today</span></div></div>
         <div class="row wrap" style="justify-content:center;gap:8px;margin-top:14px"><span class="pill green">275 pounds gone</span><span class="pill blue">7X shirt to 2X</span><span class="pill gold">About a year and a half</span></div></div>
       <div class="card story">${STORY.map(p => `<p>${esc(p)}</p>`).join("")}<p class="sig">Dave</p></div>
+      ${DAVE_CLIPS.some(c => daveClip(c.id)) ? `<div class="card"><h3>Messages from Pastor Dave</h3>${DAVE_CLIPS.filter(c => daveClip(c.id)).map(c => daveCard(c.id, " ")).join("")}</div>` : ""}
       ${verseCard(VERSES.find(v => v.ref === "Isaiah 40:31") || VERSES[0], "The verse behind the name")}
       <a class="btn primary block" href="${S.profile ? "#/today" : "#/disclaimer"}">${S.profile ? "Back to today" : "Start where you are"}</a>`;
   };
@@ -2122,7 +2288,7 @@
       <div class="row" style="gap:8px;margin:-4px 0 18px"><a class="btn small ghost grow" href="${shift(-1)}" aria-label="Previous day">${I.back} Previous day</a>${isToday ? "" : `<a class="btn small ghost grow" href="#/devotions">Today</a>`}<a class="btn small ghost grow" href="${shift(1)}" aria-label="Next day">Next day</a></div>` : "";
     const back = S.profile ? "#/today" : "#/welcome";
     const visitor = !S.accepted ? `<div class="card glow"><h3>Want one of these every day?</h3><p class="small">Renewed Strength is a free fitness coach for beginners from His Place Church. A plan built for you, short devotionals, and people cheering you on.</p><a class="btn primary block" href="#/welcome">Take a look</a></div>` : "";
-    const top = `${header("Devotionals", "Faith for the journey", { back })}${daily}${visitor}`;
+    const top = `${header("Devotionals", "Faith for the journey", { back })}${daily}${S.profile && S.settings.faith !== false ? `<div class="card"><h3>Prayer walk</h3><p class="small muted">Walk, roll, or sit while a short prayer prompt comes every few minutes. Choose 10 to 30 minutes.</p><a class="btn block" href="#/prayerwalk">Take a prayer walk</a></div>` : ""}${visitor}`;
     if (!S.settings.faith) app.innerHTML = `${header("Devotionals", "Faith for the journey", { back: "#/today" })}<div class="banner info small">Daily scripture is turned off. <a href="#/settings">Turn it on in Settings</a> to see a devotional here and on your Today screen.</div>`;
     else app.innerHTML = top + (S.community.token ? `<p class="lbl">From the church</p><div class="card muted small">Loading...</div>` : "");
     bindDevoShare();
@@ -2239,7 +2405,7 @@
         ${tile(r.exercise.people, "people logging")}${tile(r.exercise.weighins, "weigh ins")}</div>
         <p class="lbl" style="margin-top:14px">Workouts, walks, and cardio logged each day</p>${barChart(r.series, "workouts", "logged", "var(--green)")}</div>
       <div class="card"><h3>Devotionals</h3><div class="stiles">
-        ${tile(r.faith.readers, "people opened Devotionals")}${tile(r.faith.sharers, "people shared something")}${tile(r.faith.posts, "posted by the church")}</div>
+        ${tile(r.faith.readers, "people opened Devotionals")}${r.faith.walkers != null ? tile(r.faith.walkers, "people took a prayer walk") : ""}${tile(r.faith.sharers, "people shared something")}${tile(r.faith.posts, "posted by the church")}</div>
         <p class="tiny muted" style="margin:10px 0 0">The daily devotional also shows on everyone's Today screen, so many people read it without opening the Devotionals page.</p></div>
       <div class="card"><h3>Community</h3><div class="stiles">
         ${tile(r.community.topics, "forum topics")}${tile(r.community.replies, "forum replies")}${tile(r.community.posts, "group posts")}
@@ -2880,7 +3046,7 @@
     const lastDay = [...S.sessions, ...S.activities].map(x => x.date).sort().pop();
     const justBack = lb && lb.until < todayISO() && daysAgo(lb.until) <= 3 && daysAgo(lb.from) - daysAgo(lb.until) >= 2 && gap >= 3;
     if ((gap < 7 && !justBack) || !S.plan || (S.comeback && S.comeback.declined === lastDay)) return "";
-    return `<div class="card comeback glow"><div class="vlabel">Welcome back</div><h3>It's been ${gap} days. Let's ease in.</h3><p class="small">Jumping right back to where you left off is how people get sore, discouraged, or hurt. A comeback week gives you 2 sets of everything and easier versions, then you're back on your full plan.</p>
+    return `<div class="card comeback glow"><div class="vlabel">Welcome back</div><h3>It's been ${gap} days. Let's ease in.</h3>${daveCard("comeback")}<p class="small">Jumping right back to where you left off is how people get sore, discouraged, or hurt. A comeback week gives you 2 sets of everything and easier versions, then you're back on your full plan.</p>
       <div class="row"><button class="btn primary grow" id="cbgo">Start my comeback week</button><button class="btn ghost" id="cbno">No thanks</button></div></div>`;
   }
   function bindComeback() {
@@ -2920,7 +3086,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 37</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 38</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
