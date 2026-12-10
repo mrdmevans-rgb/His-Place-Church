@@ -13,7 +13,7 @@ export function Announcements() {
     <Collection
       table="announcements"
       title="Leader announcements"
-      intro="Updates for all leaders or for one team. Pinned posts stay at the top."
+      intro="Updates for all leaders or for one team. Pinned posts stay at the top. New announcements go out in the next morning email: website ones to everyone, the rest to leaders (or just that team)."
       addLabel="Post an announcement"
       order="pinned"
       fields={[
