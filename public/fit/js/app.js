@@ -985,6 +985,7 @@
         <input type="number" inputmode="numeric" aria-label="Set ${si + 1} ${it.time ? "seconds" : "reps"}" data-f="reps" data-s="${si}" value="${esc(s.reps)}" placeholder="${esc(String(it.time || it.reps).split(" ")[0])}">
         <input type="number" inputmode="decimal" aria-label="Set ${si + 1} weight" data-f="lb" data-s="${si}" value="${esc(s.lb)}" placeholder="${lastWeight(it.id) || "0"}">
         <button class="done ${s.done ? "on" : ""}" data-done="${si}" aria-label="Mark set ${si + 1} done" aria-pressed="${s.done}">${I.check}</button></div>`).join("")}</div>
+      ${holdPlan(it) ? `<button class="btn small block primary" data-hold style="margin-top:6px">${I.clock} Start ${holdPlan(it).secs} second hold${holdPlan(it).sides > 1 ? ", each side" : ""}</button>` : ""}
       <button class="btn small block alldone" data-alldone style="margin-top:6px">${I.check} All sets done</button>
       <div class="row" style="margin-top:6px"><button class="btn small ghost grow" data-skipit>Skip</button><button class="btn small ghost grow" data-adjust>Swap</button></div>
       </div></div>`;
@@ -1017,7 +1018,7 @@
       const refresh = () => { card.classList.toggle("complete", itemDone(rec)); updateProgress(); };
       $$("input[data-f]", card).forEach(inp => inp.oninput = () => { rec.sets[inp.dataset.s][inp.dataset.f] = inp.value; save(); });
       $$("[data-done]", card).forEach(btn => btn.onclick = () => {
-        const s = rec.sets[btn.dataset.done]; s.done = !s.done; clearMid();
+        const s = rec.sets[btn.dataset.done]; s.done = !s.done; clearMid(); stopHold();
         if (s.done) { fillReps(idx, s); $(`input[data-f=reps][data-s="${btn.dataset.done}"]`, card).value = s.reps; }
         btn.classList.toggle("on", s.done); btn.setAttribute("aria-pressed", s.done); save(); refresh();
         const restS = Planner.phaseFor(A.week) === 1 ? 75 : 60, name = EX[rec.id].name, doneN = rec.sets.filter(x => x.done).length;
@@ -1036,13 +1037,14 @@
       };
       if ($("[data-adjust]", card)) $("[data-adjust]", card).onclick = () => adjustModal(rec.id, { idx });
       if ($("[data-skipit]", card)) $("[data-skipit]", card).onclick = () => skipModal(idx);
+      if ($("[data-hold]", card)) $("[data-hold]", card).onclick = () => startHold(idx);
       if ($("[data-unskip]", card)) $("[data-unskip]", card).onclick = () => { rec.skip = false; delete rec.skipWhy; save(); rerenderAt(idx); };
     });
     $$("[data-vid]").forEach(b => b.onclick = () => playVideo(b.dataset.vid, b.dataset.ex));
     if ($("#cardioDone")) $("#cardioDone").onchange = e => { A.cardioDone = e.target.checked; save(); updateProgress(); };
     $("#discard").onclick = () => { if (confirm("Discard this workout? Nothing will be saved.")) { S.active = null; save(); go("#/today"); } };
     $("#quick2").onclick = () => quickLog(todayISO(), A.label);
-    $("#finish").onclick = () => { keepAwake(false); clearMid(); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
+    $("#finish").onclick = () => { keepAwake(false); clearMid(); stopHold(); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
     if ($("#vcoach")) $("#vcoach").onchange = e => { S.settings.voice = e.target.checked; save(); if (S.settings.voice) { keepAwake(true); sayItem(nextOpen(0), "Voice coach is on."); } else { try { speechSynthesis.cancel(); } catch (x) {} keepAwake(false); } };
     if (S.settings.voice) keepAwake(true);
     if ($("#vtest")) $("#vtest").onclick = testVoice;
@@ -2546,12 +2548,22 @@
     finish: ["That's a finished workout. Be proud of yourself today.", "Workout done. You kept a promise to yourself.", "You did it. Rest up, eat well, and I'll see you next time.", "All finished. That's one more day of getting stronger."]
   };
   const cheerSeen = {};
+  let sinceName = 9;
+  const NAMED = ["set", "during", "hold", "exdone", "half", "lastex", "finish", "rest"];
+  const firstName = () => ((P() || {}).name || "").trim().split(/\s+/)[0] || "";
+  function withName(k, line) {
+    sinceName++;
+    const n = firstName();
+    if (!n || S.settings.vname === false || !NAMED.includes(k) || sinceName < 4 || Math.random() > 0.35) return line;
+    sinceName = 0;
+    return `${n}, ${/^I\b|^I'/.test(line) ? line : line[0].toLowerCase() + line.slice(1)}`;
+  }
   // Random, but never one of the last few lines in that group, so it doesn't sound like a recording.
   function pickCheer(k) {
     const list = CHEER[k], seen = cheerSeen[k] || (cheerSeen[k] = []), keep = Math.min(3, list.length - 1);
     const open = list.map((_, i) => i).filter(i => !seen.includes(i)), i = open[Math.floor(Math.random() * open.length)];
     seen.push(i); while (seen.length > keep) seen.shift();
-    return list[i];
+    return withName(k, list[i]);
   }
   const restCheer = () => S.settings.faith !== false && Math.random() < 0.35 ? pickCheer("verse") : pickCheer("rest");
   if (canSpeak) { loadVoices(); try { speechSynthesis.addEventListener("voiceschanged", loadVoices); } catch (e) { } }
@@ -2595,7 +2607,9 @@
       if (left === 1) extra = A.w.cardio ? "Last strength move of the day. Finish strong." : pickCheer("lastex");
       else if (!A.half && done * 2 >= live.length) { A.half = true; save(); extra = pickCheer("half"); }
     }
-    say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.`);
+    const cues = EX[it.id].cues || [], tip = S.settings.vtips !== false && cues.length ? ` Tip. ${cues[(S.sessions.length + idx) % cues.length]}` : "";
+    const hold = holdPlan(it);
+    say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.${tip}${hold ? " Tap start hold when you're in position." : ""}`);
     midSetCue(idx, 40);
   }
   function fillVoices() {
@@ -2610,6 +2624,8 @@
       <label class="field"><span>Voice</span><select id="vname"></select></label>
       <label class="field"><span>Speed</span><select id="vrate">${[["0.85", "Slower"], ["0.95", "Normal"], ["1.08", "A little faster"]].map(([v, t]) => `<option value="${v}" ${v === r ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="check"><input type="checkbox" id="vcheer" ${cheerOn() ? "checked" : ""}><span><b>Encouragement along the way</b><span class="small muted" style="display:block">Cheers you on between sets, at halfway, and on your last exercise${S.settings.faith !== false ? ", with a Bible verse now and then during rest" : ""}.</span></span></label>
+      <label class="check"><input type="checkbox" id="vtips" ${S.settings.vtips !== false ? "checked" : ""}><span><b>Form tips</b><span class="small muted" style="display:block">Reads one tip when each exercise comes up.</span></span></label>
+      <label class="check"><input type="checkbox" id="vnm" ${S.settings.vname !== false ? "checked" : ""}><span><b>Use my first name now and then</b></span></label>
       <div class="row" style="align-items:center"><button class="btn small ghost" id="vprev">Hear it</button><a class="small" href="#/voicetest">Not working? Run a voice check</a></div>
       <details style="margin-top:10px"><summary class="small">Why don't I see more voices?</summary><p class="small muted">On iPhone, apps that run through Safari can only use Apple's standard voices. The Premium and Enhanced voices you can download in your phone's Settings only work for the phone's own features, so they won't show up here. Try a few names in the list and keep the one you like best.</p><p class="small muted">On Android, the voices come from your phone's Text to speech settings. Open Settings, search for Text to speech, and choose Speech Services by Google to hear other options.</p></details></div>`;
   }
@@ -2619,8 +2635,57 @@
     $("#vname").onchange = e => { S.settings.voiceName = e.target.value; save(); testVoice("Hi there. This is how I'll sound during your workouts."); };
     $("#vrate").onchange = e => { S.settings.voiceRate = Number(e.target.value); save(); testVoice("Set one done. Strong work. Rest 60 seconds."); };
     $("#vcheer").onchange = e => { S.settings.cheer = e.target.checked; save(); };
+    $("#vtips").onchange = e => { S.settings.vtips = e.target.checked; save(); };
+    $("#vnm").onchange = e => { S.settings.vname = e.target.checked; save(); };
     $("#vprev").onclick = () => testVoice(`First up, Glute Bridge. 3 sets of 10 reps. ${cheerOn() ? pickCheer("set") : ""}`);
   }
+  // Timed holds (planks, wall sits, stretches). Seconds only; minutes of cardio and rope rounds don't get one.
+  function holdPlan(it) {
+    const t = String(it.time || "");
+    if (!t || /minute|round/.test(t)) return null;
+    const nums = (t.match(/\d+/g) || []).map(Number); if (!nums.length) return null;
+    const secs = nums.length > 1 && S.active && Planner.phaseFor(S.active.week) > 1 ? nums[1] : nums[0];
+    return { secs, sides: /each (side|leg|arm)/.test(t) ? 2 : 1 };
+  }
+  let holdInt = null;
+  function stopHold() { clearInterval(holdInt); holdInt = null; const el = $(".holdt"); if (el) el.remove(); }
+  function startHold(idx) {
+    const A = S.active, rec = A.items[idx], all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []), it = all[idx], plan = holdPlan(it);
+    if (!plan) return;
+    const si = rec.sets.findIndex(x => !x.done); if (si < 0) return;
+    clearMid(); stopHold(); clearInterval(timerInt); const rt = $(".timer"); if (rt) rt.remove();
+    const typed = Number(rec.sets[si].reps) || 0, secs = typed >= 5 && typed <= 300 ? typed : plan.secs;
+    let side = 1, t = secs, phase = "hold", held = 0;
+    const el = document.createElement("div"); el.className = "timer holdt"; document.body.appendChild(el);
+    const draw = () => {
+      el.innerHTML = `<b>${phase === "switch" ? "Switch" : Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0")}</b><div class="grow small">${phase === "switch" ? "Switch sides. Get set." : `Hold${plan.sides > 1 ? (side === 1 ? ", first side" : ", second side") : ""}. Breathe steady.`}</div><button class="btn small" id="h10">+10s</button><button class="btn small ghost" id="hstop">Stop</button>`;
+      $("#h10", el).onclick = () => { if (phase === "hold") { t += 10; draw(); } };
+      $("#hstop", el).onclick = () => finish(true);
+    };
+    const finish = early => {
+      stopHold();
+      const got = early ? held : secs;
+      if (early && got < 5) return toast("Hold stopped.");
+      rec.sets[si].reps = String(got);
+      const inp = $(`.ex[data-idx="${idx}"] input[data-f=reps][data-s="${si}"]`); if (inp) inp.value = rec.sets[si].reps;
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      const btn = $(`.ex[data-idx="${idx}"] [data-done="${si}"]`); if (btn) btn.click();
+    };
+    say(`Go. Hold for ${secs} seconds${plan.sides > 1 ? " on this side" : ""}.`);
+    draw();
+    holdInt = setInterval(() => {
+      if (phase === "switch") { t--; if (t <= 0) { phase = "hold"; side = 2; t = secs; say("Go. Second side."); } draw(); return; }
+      t--; held++;
+      if (t === Math.floor(secs / 2) && secs >= 20 && cheerOn()) say(pickCheer("hold"));
+      else if (t === 10 && secs > 15) say("10 seconds left.");
+      if (t <= 0) {
+        if (plan.sides > 1 && side === 1) { phase = "switch"; t = 5; say("Switch sides."); draw(); return; }
+        return finish(false);
+      }
+      const b = $("b", el); if (b) b.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+    }, 1000);
+  }
+
   // One cheer partway through a set. It waits long enough for someone to get going, and stays quiet if they've already tapped done or are resting.
   let midT = null;
   const clearMid = () => { clearTimeout(midT); midT = null; };
@@ -2736,7 +2801,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 32</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 33</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
