@@ -103,26 +103,34 @@ export default function PortalApp() {
     return () => sub.subscription.unsubscribe()
   }, [])
 
+  // Load by user id, not by the session object. Supabase hands us a fresh session
+  // object on startup and on every token refresh, which used to load everything
+  // two or three times over when the app opened.
+  const userId = session?.user?.id
   const loadProfile = useCallback(async () => {
-    if (!session) { setProfile(null); setPeople({}); return }
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', session.user.id).single()
+    if (!userId) { setProfile(null); setPeople({}); return }
+    // Ask for the profile and the discipleship path at the same time.
+    const [{ data, error }, { data: paths }] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', userId).single(),
+      // Does this person have a discipleship path? (Shows the Discipleship menu item.)
+      supabase.from('disciple_assignments').select('course').eq('member_id', userId),
+    ])
     if (error) { setLoadError(friendlyError(error)); return }
-    // Does this person have a discipleship path? (Shows the Discipleship menu item.)
-    const { data: paths } = await supabase.from('disciple_assignments').select('course').eq('member_id', session.user.id)
     setProfile({ ...data, hasDiscipleship: (paths || []).length > 0 })
     // Note when someone opens the portal (at most once an hour), so leaders can see who's been away.
     if (!data.last_seen_at || Date.now() - new Date(data.last_seen_at) > 3600000) {
-      supabase.from('profiles').update({ last_seen_at: new Date().toISOString() }).eq('id', session.user.id).then(() => {})
+      supabase.from('profiles').update({ last_seen_at: new Date().toISOString() }).eq('id', userId).then(() => {})
     }
-    const { data: all } = await supabase.from('profiles').select('id, full_name, email, phone, role, teams, active')
+    // Members can't read other profiles, but can see fellow members' names. Ask for both together.
+    const isMember = data.active && ['admin', 'pastor', 'leader', 'member'].includes(data.role)
+    const [{ data: all }, names] = await Promise.all([
+      supabase.from('profiles').select('id, full_name, email, phone, role, teams, active'),
+      isMember ? supabase.rpc('member_names').then((r) => r.data) : Promise.resolve(null),
+    ])
     const map = Object.fromEntries((all || []).map((p) => [p.id, p]))
-    if (data.active && ['admin', 'pastor', 'leader', 'member'].includes(data.role)) {
-      // Members can't read other profiles, but can see fellow members' names.
-      const { data: names } = await supabase.rpc('member_names')
-      for (const n of names || []) if (!map[n.id]) map[n.id] = { id: n.id, full_name: n.full_name, active: true, role: 'member' }
-    }
+    for (const n of names || []) if (!map[n.id]) map[n.id] = { id: n.id, full_name: n.full_name, active: true, role: 'member' }
     setPeople(map)
-  }, [session])
+  }, [userId])
   useEffect(() => { loadProfile() }, [loadProfile])
 
   if (!portalConfigured) {
