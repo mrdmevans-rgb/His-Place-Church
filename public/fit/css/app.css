@@ -550,3 +550,8 @@ html.easy:root[data-theme="light"] { --muted: #33333a; --faint: #55555e; --line:
   nav.tabs a { color: var(--tabtext); }
   nav.tabs a.on { color: var(--tabon); }
 }
+
+/* Weight suggestion on each exercise */
+.wtip { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 9px 11px; border-radius: 12px; background: var(--card2); font-size: .86rem; color: var(--text); }
+.wtip svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--accent); }
+.wtip.up { background: color-mix(in srgb, var(--accent) 14%, var(--card2)); }

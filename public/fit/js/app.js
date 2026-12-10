@@ -959,6 +959,42 @@
     save();
   }
 
+  // Natural progression. Reps come first: stay at a weight until every set reaches the top of the rep range.
+  // Only after that happens two workouts in a row, with the workout feeling manageable and no pain, suggest the
+  // smallest practical step up. Pain, a rough day, a hard effort, or a comeback week means stay put or go lighter.
+  const needsGear = ex => ex.eq.every(o => o.length && !o.every(k => k === "chair"));
+  function stepUp(ex, lb) {
+    const k = ex.eq.flat();
+    if (k.some(x => x === "dumbbells" || x === "kettlebell") && !k.some(x => ["cable", "machines", "legmachine", "barbell", "landmine", "ezbar"].includes(x))) return lb < 15 ? 2.5 : 5;
+    if (k.some(x => ["cable", "machines", "legmachine"].includes(x))) return lb < 50 ? 5 : 10;
+    return 5;
+  }
+  function weightTip(it) {
+    const ex = EX[it.id];
+    if (it.time || it.pull || !it.reps || !needsGear(ex) || ex.pattern === "pullup") return null;
+    const nums = String(it.reps).match(/\d+/g); if (!nums) return null;
+    const low = Number(nums[0]), top = Number(nums[1] || nums[0]);
+    const hist = [];
+    for (let i = S.sessions.length - 1; i >= 0 && hist.length < 2; i--) {
+      const ss = S.sessions[i], x = (ss.items || []).find(y => y.id === it.id);
+      if (!x) continue;
+      const lb = Math.max(0, ...x.sets.map(z => Number(z.lb) || 0));
+      if (!lb) { if (!hist.length) return null; break; }
+      hist.push({ ss, lb, reps: x.sets.map(z => Number(z.reps) || low) });
+    }
+    if (!hist.length) return null;
+    const last = hist[0], W = last.lb, fmt = n => (Math.round(n * 10) / 10) + " lb";
+    const seen = `Last time: ${fmt(W)}, ${last.reps.join(", ")} reps.`;
+    const easyDay = h => !h.ss.pain && h.ss.feel !== "Rough" && !(h.ss.effort >= 8);
+    const allTop = h => h.reps.length >= 2 && h.reps.every(r => r >= top);
+    if (comebackOn()) return { lb: W, text: `${seen} It's your comeback week, so stay at ${fmt(W)} or a little lighter.` };
+    if (last.ss.pain) return { lb: W, text: `${seen} You noted pain last time. Stay at ${fmt(W)} or go lighter, and stop if it hurts.` };
+    if (!easyDay(last)) return { lb: W, text: `${seen} That workout felt hard, so stay at ${fmt(W)} today.` };
+    if (!allTop(last)) return { lb: W, text: `${seen} Stay at ${fmt(W)} and work toward ${top} reps on every set. Adding reps comes before adding weight.` };
+    if (!(hist[1] && hist[1].lb === W && allTop(hist[1]) && easyDay(hist[1]))) return { lb: W, text: `${seen} Nice work. Stay at ${fmt(W)} and hit every rep once more. Do that, and you'll be ready to go up next time.` };
+    const up = W + stepUp(ex, W);
+    return { lb: up, up: true, text: `${seen} You've hit every rep two workouts in a row, so try ${fmt(up)} today.${top > low ? ` It's fine if you only get ${low} reps at first.` : ""} If your form slips, go back to ${fmt(W)}.` };
+  }
   function lastWeight(id) {
     for (let i = S.sessions.length - 1; i >= 0; i--) { const it = (S.sessions[i].items || []).find(x => x.id === id); if (it) { const ws = it.sets.map(s => Number(s.lb)).filter(Boolean); if (ws.length) return Math.max(...ws); } }
     return "";
@@ -1029,7 +1065,7 @@
       <button class="ex-hero" data-vid="${vid.id}" data-ex="${ex.id}" style="--pc:${pat(ex)[1]}" aria-label="Play video: ${esc(vid.title)}"><img loading="lazy" src="${thumbHQ(vid.id)}" alt=""><span class="play">${I.play}</span>
         <span class="num">${isPull ? "Pull up practice" : idx + 1}</span><span class="by">${esc(vid.ch)}</span><span class="donebadge">${I.check}</span></button>
       <div class="ex-head">${chip(ex)}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest ${esc(it.rest)}</span></div>
-      <div class="small muted" style="margin-top:4px">${it.start ? "<b>Start with:</b> " + esc(it.start) : esc(ex.start)}</div></div>
+      ${(() => { const t = weightTip(it); return t ? `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>` : `<div class="small muted" style="margin-top:4px">${it.start ? "<b>Start with:</b> " + esc(it.start) : esc(ex.start)}</div>`; })()}</div>
       <div class="ex-body">${ex.videos[1] ? `<button class="linkbtn small" data-vid="${ex.videos[1].id}" data-ex="${ex.id}">${I.play} Another demo from ${esc(ex.videos[1].ch)}</button>` : ""}${tips(ex)}
       <div class="sets"><div class="sethdr"><span>Set</span><span>${it.time ? "Seconds" : "Reps"}</span><span>Weight lb</span><span>Done</span></div>
       ${rec.sets.map((s, si) => `<div class="set"><span class="n">${si + 1}</span>
@@ -1053,6 +1089,8 @@
   function fillReps(idx, s) {
     const all = S.active.w.items.concat(S.active.w.pullup ? [S.active.w.pullup] : []);
     if (!s.reps) s.reps = String(all[idx].time || all[idx].reps).match(/\d+/)?.[0] || "";
+    // A blank weight means they used the same weight as last time. Save it, so their progress history stays complete.
+    if (!s.lb && !all[idx].time) { const w = lastWeight(all[idx].id); if (w) s.lb = String(w); }
   }
 
   function swapInSession(idx, newId) {
@@ -1070,7 +1108,7 @@
       $$("input[data-f]", card).forEach(inp => inp.oninput = () => { rec.sets[inp.dataset.s][inp.dataset.f] = inp.value; save(); });
       $$("[data-done]", card).forEach(btn => btn.onclick = () => {
         const s = rec.sets[btn.dataset.done]; s.done = !s.done; clearMid(); stopHold();
-        if (s.done) { fillReps(idx, s); $(`input[data-f=reps][data-s="${btn.dataset.done}"]`, card).value = s.reps; }
+        if (s.done) { fillReps(idx, s); $(`input[data-f=reps][data-s="${btn.dataset.done}"]`, card).value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${btn.dataset.done}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; }
         btn.classList.toggle("on", s.done); btn.setAttribute("aria-pressed", s.done); save(); refresh();
         const restS = Planner.phaseFor(A.week) === 1 ? 75 : 60, name = EX[rec.id].name, doneN = rec.sets.filter(x => x.done).length;
         if (s.done && !itemDone(rec)) {
@@ -1081,7 +1119,7 @@
         if (itemDone(rec)) { toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead()); }
       });
       if ($("[data-alldone]", card)) $("[data-alldone]", card).onclick = () => {
-        rec.sets.forEach((s, si) => { s.done = true; fillReps(idx, s); const inp = $(`input[data-f=reps][data-s="${si}"]`, card); if (inp) inp.value = s.reps; });
+        rec.sets.forEach((s, si) => { s.done = true; fillReps(idx, s); const inp = $(`input[data-f=reps][data-s="${si}"]`, card); if (inp) inp.value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${si}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; });
         $$("[data-done]", card).forEach(b => { b.classList.add("on"); b.setAttribute("aria-pressed", "true"); });
         save(); refresh(); toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead());
         const nx = card.nextElementSibling; if (nx && nx.classList.contains("ex")) nx.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1996,7 +2034,7 @@
     // These mention God or Scripture, so they stay hidden for people who turned faith content off.
     if (S.settings.faith === false && ["rough_day", "tired", "prayer_walk"].includes(id)) return "";
     return `<div class="davecard"><div class="vlabel">${esc(label || "A word from Pastor Dave")}</div><b>${esc(c.title)}</b>
-      <audio controls preload="none" src="audio/dave/${c.id}.m4a?v=42"></audio>
+      <audio controls preload="none" src="audio/dave/${c.id}.m4a?v=43"></audio>
       <details class="tips"><summary>Read it instead</summary><div class="in small">${esc(c.text)}</div></details></div>`;
   }
   // First ten days: a welcome from Dave on Today, plus a word for people who work out seated.
@@ -3136,7 +3174,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 42</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 43</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
