@@ -72,19 +72,21 @@ export default function MemberHome() {
     ]).then(([reading, nextReading, gatherings, prayers, care, help, progress, answered, emailPrefs]) => setD({ emailChosen: emailPrefs.length > 0, reading: reading[0], nextReading: nextReading[0], gatherings, prayers, care, help, progress: progress[0], answered }))
   }, [me.profile.id])
   const first = (me.profile.full_name || '').split(' ')[0]
-  if (!d) return <p className="p-muted">Loading...</p>
-  const s = d.progress?.study_lessons
+  // The greeting, tiles, and cards that fetch their own data show right away.
+  // Only the summary cards below wait for these queries.
+  const s = d?.progress?.study_lessons
   return (
     <>
       <PageHead title={`Welcome${first ? `, ${first}` : ''}`} intro="Your His Place family, all week long." />
       <div className="m-tiles">{TILES.map(([to, label, Icon]) => <Link key={to} to={to} className="m-tile"><Icon size={22} aria-hidden="true" /><span>{label}</span></Link>)}</div>
-      {!d.emailChosen && !isLoginId(me.profile.email) && <div className="p-card m-email-nudge"><strong>Get email updates?</strong> Choose emails for the weekly reading, new discussions, prayer needs, and more. <Link to="/portal/account#email-updates">Choose your emails</Link></div>}
-      {d.answered.length > 0 && <Notice tone="success">The pastor has answered your question. <Link to="/portal/ask">Read the answer</Link></Notice>}
+      {d && !d.emailChosen && !isLoginId(me.profile.email) && <div className="p-card m-email-nudge"><strong>Get email updates?</strong> Choose emails for the weekly reading, new discussions, prayer needs, and more. <Link to="/portal/account#email-updates">Choose your emails</Link></div>}
+      {d?.answered.length > 0 && <Notice tone="success">The pastor has answered your question. <Link to="/portal/ask">Read the answer</Link></Notice>}
       <PrayerListAsk />
       <ForYou />
       <NewMembers />
       <PrayForOne />
       <DailyQuestion />
+      {!d ? <p className="p-muted">Loading...</p> : <>
       <div className="p-dash-grid">
         <div className="p-card">
           <h2 className="p-card-title">This week's reading</h2>
@@ -122,6 +124,7 @@ export default function MemberHome() {
           </ul>
         </div>
       )}
+      </>}
       <Celebrations compact />
       <InviteNudge />
     </>
