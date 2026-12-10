@@ -62,6 +62,7 @@ export default function Library() {
           <li><strong>Then check the teachers.</strong> Watch the lesson and read the commentary, but test what you hear by the Bible, like the Bereans did (Acts 17:11).</li>
           <li><strong>Apply it.</strong> Ask what it meant to them then, what never changes about God, and what it means for you this week.</li>
         </ol>
+        <p className="p-small">Try it in <Link to="/portal/journal">My study journal</Link>, which walks you through each step. New to the Bible? Start with <Link to="/portal/bible">The Bible at a glance</Link>, and see the <Link to="/portal/toolkit">Bible study toolkit</Link> for free tools.</p>
       </details>
       <div className="p-toolbar">
         <input className="p-search" type="search" placeholder="Search studies" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search studies" />

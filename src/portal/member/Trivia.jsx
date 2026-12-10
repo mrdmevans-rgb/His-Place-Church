@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Check, X } from 'lucide-react'
 import { supabase, friendlyError } from '../supabase'
 import { gatewayUrl } from './shared'
@@ -20,6 +21,7 @@ export default function DailyQuestion() {
   return (
     <div className="p-card m-trivia">
       <h2 className="p-card-title">Daily Bible question</h2>
+      {t.from_reading && <p className="p-meta">From this week's <Link to="/portal/read">Read together</Link> books</p>}
       <p className="m-trivia-q">{t.question}</p>
       <div className="m-trivia-choices" role="group" aria-label="Choose an answer">
         {t.choices.map((c, i) => {

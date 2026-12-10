@@ -106,9 +106,10 @@ export default function Services() {
     { name: 'scripture', label: 'Scripture', half: true },
     { name: 'slides_due', label: 'Slides due to media team', type: 'date', half: true },
     { name: 'notes', label: 'Notes for the teams', type: 'textarea', rows: 3 },
+    { name: 'discussion', label: 'Discussion questions for members', type: 'textarea', rows: 3, max: 3000, help: 'One question per line. Members see these on their home page for the week after this Sunday. The rest of the run sheet stays with leaders.' },
   ]
   const save = async (v) => {
-    const payload = { service_date: v.service_date, speaker: v.speaker, sermon_title: v.sermon_title, scripture: v.scripture, slides_due: v.slides_due, notes: v.notes }
+    const payload = { service_date: v.service_date, speaker: v.speaker, sermon_title: v.sermon_title, scripture: v.scripture, slides_due: v.slides_due, notes: v.notes, discussion: v.discussion || '' }
     const { data, error: err } = editing
       ? await supabase.from('services').update(payload).eq('id', editing.id).select().single()
       : await supabase.from('services').insert(payload).select().single()

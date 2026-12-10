@@ -651,6 +651,58 @@ check('leaders cannot pull it directly either', lambda: sql("select count(*) fro
 check('the Check on list shows when a note went out', lambda: (sql("update public.profiles set checkin_sent_at = now() where id=%s", (MEM2,)), sql("select checkin_sent_at is not null from public.quiet_members() where id=%s", (MEM2,), as_user=WORSHIP))[1], lambda r: r == [(True,)])
 check('check-in notes are on by default', lambda: sql("select checkin_notes from public.email_prefs where profile_id=%s", (MEM,), as_user=MEM), lambda r: r == [(True,)])
 
+# ---------------- Bible growth: study journal, verse of the week, sermon questions, Bible check, reading-linked question ----------------
+j = sql("insert into public.study_journal (passage, observe) values ('John 3:1-21', 'Nicodemus came at night') returning id", as_user=MEM)[0][0]
+check('a member can keep a study journal entry', lambda: sql("select count(*) from public.study_journal where id=%s", (j,), as_user=MEM), lambda r: r[0][0] == 1)
+check("nobody else can read someone's study journal", lambda: sql("select count(*) from public.study_journal", as_user=MEM_B), lambda r: r[0][0] == 0)
+check("not even pastors can read someone's study journal", lambda: sql("select count(*) from public.study_journal", as_user=PASTOR), lambda r: r[0][0] == 0)
+check("you can't edit someone else's journal", lambda: sql("update public.study_journal set observe='x' where id=%s", (j,), as_user=MEM_B), lambda r: r == 0)
+check("you can't write a journal entry as someone else", lambda: sql("insert into public.study_journal (user_id, passage) values (%s, 'Romans 8')", (MEM,), as_user=MEM_B), 'denied')
+check('applicants cannot keep a study journal', lambda: sql("insert into public.study_journal (passage) values ('Romans 8')", as_user=APPL), 'denied')
+check('a passage is required', lambda: sql("insert into public.study_journal (passage) values ('  ')", as_user=MEM), 'denied')
+check('you can delete your own entry', lambda: sql("delete from public.study_journal where id=%s", (j,), as_user=MEM), lambda r: r == 1)
+
+MON = "date_trunc('week', (now() at time zone 'America/New_York')::date)::date"
+check('members cannot add the verse of the week', lambda: sql(f"insert into public.memory_verses (week_of, reference, verse_text) values ({MON}, 'Psalm 119:11', 'Your word I have treasured in my heart')", as_user=MEM), 'denied')
+check('the verse of the week must start on a Monday', lambda: sql(f"insert into public.memory_verses (week_of, reference, verse_text) values ({MON} + 1, 'Psalm 119:11', 'Your word I have treasured in my heart')", as_user=WORSHIP), 'denied')
+check('leaders can add the verse of the week', lambda: sql(f"insert into public.memory_verses (week_of, reference, verse_text) values ({MON}, 'Psalm 119:11', 'Your word I have treasured in my heart')", as_user=WORSHIP), 'ok')
+check('members can read the verse of the week', lambda: sql("select reference from public.memory_verses", as_user=MEM), lambda r: r == [('Psalm 119:11',)])
+check('visitors cannot read it', lambda: sql("select count(*) from public.memory_verses", anon=True), lambda r: r == 'denied' or r[0][0] == 0)
+check('applicants cannot read it', lambda: sql("select count(*) from public.memory_verses", as_user=APPL), lambda r: r[0][0] == 0)
+check("a member can mark that they've learned it", lambda: sql(f"insert into public.memory_progress (week_of) values ({MON})", as_user=MEM), 'ok')
+check("others can't see who learned it", lambda: sql("select count(*) from public.memory_progress", as_user=MEM_B), lambda r: r[0][0] == 0)
+check("you can't mark it for someone else", lambda: sql(f"insert into public.memory_progress (user_id, week_of) values (%s, {MON})", (MEM,), as_user=MEM_B), 'denied')
+check('the verse of the week email is on by default', lambda: sql("select memory_verse from public.email_prefs where profile_id=%s", (MEM,), as_user=MEM), lambda r: r == [(True,)])
+
+check('no Sunday questions until a leader adds them', lambda: sql("select count(*) from public.sermon_followup()", as_user=MEM), lambda r: r[0][0] == 0)
+sql("update public.services set discussion=E'What does living hope mean to you?\nWhere do you need it this week?' where sermon_title='Last week'", as_user=WORSHIP)
+check("members see last Sunday's discussion questions", lambda: sql("select sermon_title, discussion from public.sermon_followup()", as_user=MEM), lambda r: r and r[0][0] == 'Last week' and 'living hope' in r[0][1])
+check('but still not the rest of the run sheet', lambda: sql("select count(*) from public.services", as_user=MEM), lambda r: r[0][0] == 0)
+check('future services are not shown as follow-up', lambda: (sql("update public.services set discussion='Q' where sermon_title='Living hope'", as_user=WORSHIP), sql("select sermon_title from public.sermon_followup()", as_user=MEM))[1], lambda r: r == [('Last week',)])
+check('visitors cannot see the questions', lambda: sql("select count(*) from public.sermon_followup()", anon=True), 'denied')
+check('applicants cannot see the questions', lambda: sql("select count(*) from public.sermon_followup()", as_user=APPL), lambda r: r[0][0] == 0)
+
+check('a member can save a Bible check', lambda: sql("insert into public.bible_checks (score, total, answers) values (14, 20, '{\"q1\": 0}')", as_user=MEM), 'ok')
+check("nobody else can see someone's Bible check", lambda: sql("select count(*) from public.bible_checks", as_user=PASTOR), lambda r: r[0][0] == 0)
+check('a score above the total is refused', lambda: sql("insert into public.bible_checks (score, total) values (21, 20)", as_user=MEM), 'denied')
+check('applicants cannot save a Bible check', lambda: sql("insert into public.bible_checks (score, total) values (1, 20)", as_user=APPL), 'denied')
+check("results can't be changed afterward", lambda: sql("update public.bible_checks set score=20", as_user=MEM), lambda r: r == 0)
+
+check('reading references are read correctly', lambda: sql("select (public.ref_parts('Genesis 12-13')).*, (public.ref_parts('Luke 1:39-80')).*, (public.ref_parts('Psalms 23:1')).*, (public.ref_parts('1 Samuel 17:4')).*"), lambda r: r == [('genesis', 12, 13, 'luke', 1, 1, 'psalm', 23, 23, '1 samuel', 17, 17)])
+sql("""insert into public.reading_weeks (week_of, passage, days) values ('2030-01-07', 'Genesis 7', '[{"day":"Monday","passage":"Genesis 7"},{"day":"Tuesday","passage":"Genesis 7"},{"day":"Wednesday","passage":"Obadiah 1"},{"day":"Thursday","passage":"Genesis 8"},{"day":"Friday","passage":"Genesis 9"}]')""", as_user=WORSHIP)
+sql("""insert into public.reading_weeks (week_of, passage, days) values ('2030-01-14', 'Obadiah 1', '[{"day":"Monday","passage":"Obadiah 1"}]')""", as_user=WORSHIP)
+REF = lambda d: sql("select q.reference from public.trivia_questions q where q.id = public.trivia_question_for(%s)", (d,))[0][0]
+mon = REF('2030-01-07')
+check("the daily question comes from today's chapter when there is one", lambda: mon, lambda r: r.startswith('Genesis 7:'))
+check('it stays the same all day', lambda: REF('2030-01-07'), lambda r: r == mon)
+tue = REF('2030-01-08')
+check("the next day doesn't repeat it", lambda: tue, lambda r: r != mon and r.startswith('Genesis'))
+check("with no question for that chapter, it uses a book from this week's reading", lambda: REF('2030-01-09'), lambda r: r.startswith('Genesis'))
+check('on Saturday it still follows the week', lambda: REF('2030-01-12'), lambda r: r.startswith('Genesis'))
+check('with nothing from the reading, it still gives a question', lambda: REF('2030-01-14'), lambda r: bool(r))
+check('members cannot pick the question themselves', lambda: sql("select public.trivia_question_for('2030-02-01')", as_user=MEM), 'denied')
+check("members still get today's question", lambda: TQ(MEM), lambda r: r and r.get('question'))
+
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail else ''))

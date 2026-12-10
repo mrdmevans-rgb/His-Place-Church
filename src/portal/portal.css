@@ -477,3 +477,34 @@
 .m-checkon-list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
 .m-checkon-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; border-radius: 8px; padding: 10px 12px; }
 .m-checkon-actions { display: flex; gap: 14px; font-weight: 600; }
+
+/* Bible growth: study journal, verse of the week, Sunday questions, the Bible at a glance, toolkit, Bible check */
+.m-journal-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; }
+.m-journal-row { display: flex; flex-direction: column; gap: 2px; color: var(--ink); }
+.m-journal-row:hover { border-color: var(--oxblood); }
+.m-verse-text { margin: 6px 0 8px; padding: 10px 14px; border-left: 3px solid var(--oxblood); background: var(--paper); font-family: 'Source Serif 4', Georgia, serif; font-size: 1.08rem; line-height: 1.55; overflow-wrap: anywhere; }
+.m-verse-ref { margin: 0 0 10px; font-weight: 600; }
+.m-verse-modes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.m-verse-modes .button { padding: 6px 12px; font-size: 14px; }
+.m-followup-qs { padding-left: 22px; margin: 6px 0 10px; line-height: 1.6; }
+.m-followup-qs li { margin-bottom: 6px; }
+.m-eras { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.m-eras li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start; }
+.m-eras p { margin: 4px 0 0; }
+.m-era-num { width: 30px; height: 30px; border-radius: 999px; background: var(--oxblood); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+.m-testament { font-size: 1.05rem; margin: 18px 0 8px; }
+.m-books summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.m-books dl { margin: 12px 0 0; display: grid; gap: 10px; }
+.m-books dt { font-weight: 700; }
+.m-books dd { margin: 2px 0 0; line-height: 1.5; }
+.m-steps { padding-left: 22px; margin: 0; line-height: 1.6; }
+.m-steps li { margin-bottom: 6px; }
+.m-tools { margin: 0; display: grid; gap: 12px; }
+.m-tools dt { font-weight: 700; }
+.m-tools dd { margin: 2px 0 0; line-height: 1.5; }
+.m-check-q { border: 1px solid var(--stone-border); }
+.m-check-q legend { font-weight: 600; padding: 0 4px; line-height: 1.4; }
+.m-check-q .p-check { margin: 6px 0; }
+.m-check-right span { color: var(--sage); font-weight: 700; }
+.m-check-wrong span { color: var(--oxblood); text-decoration: line-through; }
+.m-check-result { border-color: var(--gold); }

@@ -7,6 +7,7 @@ import { Celebrations } from './Community'
 import { PassageLinks, gatewayUrl } from './shared'
 import DailyQuestion from './Trivia'
 import ForYou from './ForYou'
+import { MemoryVerseCard, SermonFollowup } from './Grow'
 import { InviteNudge, NewMembers, PrayForOne, PrayerListAsk } from './Together'
 
 export const CONDUCT = [
@@ -85,6 +86,8 @@ export default function MemberHome() {
       <ForYou />
       <NewMembers />
       <PrayForOne />
+      <SermonFollowup />
+      <MemoryVerseCard />
       <DailyQuestion />
       {!d ? <p className="p-muted">Loading...</p> : <>
       <div className="p-dash-grid">
