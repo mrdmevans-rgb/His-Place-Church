@@ -399,7 +399,14 @@ export default async function handler(req, res) {
       case 'me': {
         const u = await auth()
         const r = await run(db.from('fit_users').select('email').eq('id', u.id).maybeSingle())
-        return json(res, 200, { user: publicUser(u), has_email: r && r.email ? 1 : 0 })
+        // The latest message to everyone, for two weeks, so people without notifications or email still see it.
+        let announce = null
+        try {
+          const c = await run(db.from('fit_config').select('value').eq('key', 'announce').maybeSingle())
+          const v = c ? JSON.parse(c.value) : null
+          if (v && Date.now() - v.id < 14 * 864e5) announce = { id: v.id, title: v.title, body: v.body, link: v.link }
+        } catch (e) { }
+        return json(res, 200, { user: publicUser(u), has_email: r && r.email ? 1 : 0, announce })
       }
       case 'update_me': {
         const u = await auth()
@@ -1011,6 +1018,8 @@ export default async function handler(req, res) {
       case 'admin_broadcast': {
         const u = await auth(); admin(u)
         const title = clean(b.title, 80), body = clean(b.body, 300)
+        const LINKS = { today: 'today', voice: 'settings/voice', holiday: 'holiday', food: 'food', progress: 'log', partners: 'partners', library: 'library' }
+        const link = LINKS[b.link] ? b.link : 'today'
         if (title.length < 2 || body.length < 2) throw new Fail('Add a title and a message.')
         const people = (await run(db.from('fit_users').select('id, email, push_prefs, suspended').eq('status', 'approved'))).filter((x) => !x.suspended)
         const withPush = new Set((await run(db.from('fit_push').select('user_id'))).map((r) => r.user_id))
@@ -1023,7 +1032,8 @@ export default async function handler(req, res) {
         const { error } = await db.from('fit_push_log').insert({ user_id: u.id, kind: 'broadcast', day })
         if (error) throw new Fail('A message already went to everyone today. Try again tomorrow.')
         let devices = 0, emailed = 0
-        try { devices = await pushTo(byPush.map((x) => x.id), { title, body, url: '/fit/#/today', tag: 'broadcast' }, 'admin') } catch (e) { console.error('broadcast push:', e?.message || e) }
+        await run(db.from('fit_config').upsert({ key: 'announce', value: JSON.stringify({ id: Date.now(), title, body, link }) }, { onConflict: 'key' }))
+        try { devices = await pushTo(byPush.map((x) => x.id), { title, body, url: '/fit/#/' + LINKS[link], tag: 'broadcast' }, 'admin') } catch (e) { console.error('broadcast push:', e?.message || e) }
         try { if (byMail.length) emailed = (await sendEmails(byMail.map((x) => coachEmail(x, title, body, 'all')))).sent || 0 } catch (e) { console.error('broadcast email:', e?.message || e) }
         return json(res, 200, { ok: true, ...counts, devices, emailed })
       }
