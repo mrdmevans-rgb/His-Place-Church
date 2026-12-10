@@ -112,9 +112,18 @@ details.tips .in { padding: 0 14px 12px; }
 
 /* Tab bar */
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--bg2) 88%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--line); display: flex; justify-content: space-around; padding: 6px 4px calc(6px + var(--safe-b)); z-index: 20; }
-nav.tabs a { flex: 1; color: var(--faint); text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .68rem; font-weight: 650; padding: 4px 0; max-width: 110px; }
+nav.tabs a { flex: 1; color: var(--tabtext); text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .68rem; font-weight: 650; padding: 4px 0; max-width: 110px; }
 nav.tabs a svg { width: 24px; height: 24px; }
-nav.tabs a.on { color: var(--accent); }
+nav.tabs a.on { color: var(--tabon); }
+/* Higher contrast menu: brighter labels, a solid backing, and a pill behind the icon of the page you're on */
+:root { --tabtext: #c9c9cf; --tabon: #9be15d; --tabbg: #0d0e10; }
+:root[data-theme="light"] { --tabtext: #3a3a42; --tabon: #1d6f2f; --tabbg: #f7f7fa; }
+html.easy:root { --tabtext: #e6e6ea; }
+html.easy:root[data-theme="light"] { --tabtext: #1f1f24; }
+nav.tabs { background: color-mix(in srgb, var(--tabbg) 96%, transparent); border-top-color: color-mix(in srgb, var(--tabtext) 28%, transparent); }
+nav.tabs a { font-size: .74rem; font-weight: 700; }
+nav.tabs a svg { padding: 3px 14px; width: 52px; height: 30px; border-radius: 15px; box-sizing: border-box; }
+nav.tabs a.on svg { background: color-mix(in srgb, var(--tabon) 20%, transparent); }
 
 /* Banners, toasts, modals */
 .banner { border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; font-size: .92rem; }
@@ -534,4 +543,10 @@ html.easy:root[data-theme="light"] { --muted: #33333a; --faint: #55555e; --line:
   .pcue { font-size: 9pt; }
   .pgrid th, .pgrid td { padding: 6px 4px; font-size: 10pt; }
   .plist li, .pgrid tr { break-inside: avoid; }
+}
+@media (min-width: 900px) {
+  nav.tabs a svg { padding: 0; width: 22px; height: 22px; border-radius: 0; }
+  nav.tabs a.on svg { background: none; }
+  nav.tabs a { color: var(--tabtext); }
+  nav.tabs a.on { color: var(--tabon); }
 }
