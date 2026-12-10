@@ -1,5 +1,5 @@
-const CACHE = "renewed-v43";
-const SHELL = ["./", "index.html", "css/app.css?v=43", "js/config.js?v=43", "js/exercises.js?v=43", "js/faith.js?v=43", "js/devotions.js?v=43", "js/planner.js?v=43", "js/coach.js?v=43", "js/app.js?v=43", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+const CACHE = "renewed-v44";
+const SHELL = ["./", "index.html", "css/app.css?v=44", "js/config.js?v=44", "js/exercises.js?v=44", "js/faith.js?v=44", "js/devotions.js?v=44", "js/planner.js?v=44", "js/coach.js?v=44", "js/app.js?v=44", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "renewed-notice").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
@@ -12,15 +12,11 @@ self.addEventListener("fetch", e => {
     e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(keep)));
     return;
   }
-  // Pages: try the network for a fresh copy, but don't keep someone staring at a blank screen on a weak signal.
-  // After 2.5 seconds, show the saved copy and let the fresh one finish in the background for next time.
+  // Pages open instantly from the saved copy, even on a weak signal. A fresh copy downloads in the background for
+  // next time. New versions arrive as a new service worker, and the app reloads itself once it's safe to.
   const net = fetch(e.request).then(keep);
-  const saved = () => caches.match(e.request).then(r => r || caches.match("index.html"));
-  e.respondWith(new Promise(resolve => {
-    let done = false; const finish = r => { if (!done && r) { done = true; resolve(r); } };
-    const t = setTimeout(() => saved().then(r => { if (r) finish(r); }), 2500);
-    net.then(r => { clearTimeout(t); finish(r); }).catch(() => { clearTimeout(t); saved().then(r => finish(r || Response.error())); });
-  }));
+  const saved = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match("index.html"));
+  e.respondWith(saved().then(r => r || net).catch(() => net).catch(() => Response.error()));
   e.waitUntil(net.catch(() => {}));
 });
 
