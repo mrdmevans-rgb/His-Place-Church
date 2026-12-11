@@ -1200,6 +1200,7 @@
         <input type="number" inputmode="decimal" aria-label="Set ${si + 1} weight" data-f="lb" data-s="${si}" value="${esc(s.lb)}" placeholder="${goWeight(it) || "0"}">
         <button class="done ${s.done ? "on" : ""}" data-done="${si}" aria-label="Mark set ${si + 1} done" aria-pressed="${s.done}">${I.check}</button></div>`).join("")}</div>
       ${holdPlan(it) ? `<button class="btn small block primary" data-hold style="margin-top:6px">${I.clock} Start ${holdPlan(it).secs} second hold${holdPlan(it).sides > 1 ? ", each side" : ""}</button>` : ""}
+      ${formOk(ex.id) ? `<button class="btn small block ghost" data-form="${ex.id}" style="margin-top:6px">${I.coach} Check my form with the camera${FORM_EVERYONE ? "" : ` <span class="pill">Beta</span>`}</button>` : ""}
       <button class="btn small block alldone" data-alldone style="margin-top:6px">${I.check} All sets done</button>
       <div class="row" style="margin-top:6px"><button class="btn small ghost grow" data-skipit>Skip</button><button class="btn small ghost grow" data-adjust>Swap</button></div>
       </div></div>`;
@@ -1263,6 +1264,7 @@
       if ($("[data-adjust]", card)) $("[data-adjust]", card).onclick = () => adjustModal(rec.id, { idx });
       if ($("[data-skipit]", card)) $("[data-skipit]", card).onclick = () => skipModal(idx);
       if ($("[data-hold]", card)) $("[data-hold]", card).onclick = () => startHold(idx);
+      if ($("[data-form]", card)) $("[data-form]", card).onclick = e => openForm(e.currentTarget.dataset.form, idx);
       if ($("[data-unskip]", card)) $("[data-unskip]", card).onclick = () => { rec.skip = false; delete rec.skipWhy; save(); rerenderAt(idx); };
     });
     $$("[data-vid]").forEach(b => b.onclick = () => playVideo(b.dataset.vid, b.dataset.ex));
@@ -1649,9 +1651,11 @@
     modal(`<span class="pill">${esc(ex.pattern)}</span><h2 style="margin-top:8px">${esc(ex.name)}</h2>
       <p class="small"><b>Start with:</b> ${esc(ex.start)}</p>${!Planner.available(P(), ex) ? `<div class="banner info small">Not in your plan right now because of your equipment, limitations, or floor setting.</div>` : ""}
       ${videos(ex)}${tips(ex).replace("<details class=\"tips\">", "<details class=\"tips\" open>")}
+      ${formOk(ex.id) ? `<button class="btn small block ghost" data-form style="margin:8px 0">${I.coach} Check my form with the camera${FORM_EVERYONE ? "" : ` <span class="pill">Beta</span>`}</button>` : ""}
       <div class="swaps">${ex.easier ? `<button class="btn small ghost" data-open2="${ex.easier}">Easier: ${esc(EX[ex.easier].name)}</button>` : ""}${ex.harder ? `<button class="btn small ghost" data-open2="${ex.harder}">Harder: ${esc(EX[ex.harder].name)}</button>` : ""}</div>`, (bg, close) => {
       $$("[data-vid]", bg).forEach(b => b.onclick = () => { close(); playVideo(b.dataset.vid, b.dataset.ex); });
       $$("[data-open2]", bg).forEach(b => b.onclick = () => { close(); openExercise(b.dataset.open2); });
+      if ($("[data-form]", bg)) $("[data-form]", bg).onclick = () => { close(); openForm(id); };
     });
   }
 
@@ -3263,6 +3267,38 @@
     const secs = nums.length > 1 && S.active && Planner.phaseFor(S.active.week) > 1 ? nums[1] : nums[0];
     return { secs, sides: /each (side|leg|arm)/.test(t) ? 2 : 1 };
   }
+  // Camera form check. Only some moves can be judged from the side with a phone camera.
+  // While it's new, only admins see it. Flip FORM_EVERYONE to open it to every member.
+  const FORM_EVERYONE = false;
+  const FORM_IDS = new Set("sit_to_stand box_squat goblet_squat bw_squat mini_squat back_squat front_squat lm_squat reverse_lunge split_squat bulgarian_split_squat hip_hinge db_rdl bb_rdl kb_deadlift bb_deadlift glute_bridge hip_thrust pushup knee_pushup incline_pushup wall_pushup plank incline_plank side_plank side_plank_knees wall_squat standing_db_press bb_ohp".split(" "));
+  const formOk = id => FORM_IDS.has(id) && (FORM_EVERYONE || !!(S.community.user && S.community.user.admin));
+  let formLoad = null;
+  function loadForm() {
+    if (window.FormCheck) return Promise.resolve();
+    if (formLoad) return formLoad;
+    const me = document.querySelector('script[src*="js/app.js"]'), v = me && (me.getAttribute("src").match(/v=(\d+)/) || [])[1];
+    formLoad = new Promise((ok, no) => { const el = document.createElement("script"); el.src = "js/formcheck.js" + (v ? "?v=" + v : ""); el.onload = ok; el.onerror = () => { formLoad = null; no(); }; document.head.appendChild(el); });
+    return formLoad;
+  }
+  function openForm(id, idx) {
+    const A = S.active, inWorkout = idx != null && A && A.items[idx];
+    const it = inWorkout ? A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx] : null;
+    const hp = it ? holdPlan(it) : null, nums = it ? String(it.reps || "").match(/\d+/g) : null;
+    stopHold(); clearMid();
+    loadForm().then(() => {
+      FormCheck.open({
+        id, name: EX[id].name, esc, icons: I, say: t => say(t, true),
+        target: hp ? hp.secs : (nums ? Number(nums[nums.length - 1]) : 0),
+        onLog: inWorkout ? value => {
+          const rec = S.active && S.active.items[idx]; if (!rec) return;
+          const si = rec.sets.findIndex(x => !x.done); if (si < 0) return toast("All your sets are already checked off.");
+          rec.sets[si].reps = String(value);
+          const inp = $(`.ex[data-idx="${idx}"] input[data-f=reps][data-s="${si}"]`); if (inp) inp.value = rec.sets[si].reps;
+          const btn = $(`.ex[data-idx="${idx}"] [data-done="${si}"]`); if (btn) btn.click(); else save();
+        } : null
+      });
+    }).catch(() => toast("Form check couldn't load. Check your signal and try again."));
+  }
   let holdInt = null;
   function stopHold() { clearInterval(holdInt); holdInt = null; const el = $(".holdt"); if (el) el.remove(); }
   function startHold(idx) {
@@ -3435,7 +3471,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 52</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 53</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

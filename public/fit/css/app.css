@@ -632,3 +632,16 @@ html.easy:root[data-theme="light"] { --muted: #33333a; --faint: #55555e; --line:
 .hic.s { background: color-mix(in srgb, var(--accent) 18%, var(--card2)); color: var(--accent); }
 .hic.a { background: color-mix(in srgb, var(--blue) 18%, var(--card2)); color: var(--blue); }
 .hin { padding: 0 0 14px 48px; color: var(--text); }
+/* Camera form check */
+.fc { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; color: #fff; }
+.fc-top { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; background: var(--card); color: var(--text); }
+.fc-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.fc-stage video, .fc-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.fc.mirror .fc-stage video, .fc.mirror .fc-stage canvas { transform: scaleX(-1); }
+.fc-big { position: absolute; top: 12px; left: 16px; font-size: clamp(56px, 18vw, 120px); font-weight: 800; line-height: 1; color: var(--green); text-shadow: 0 2px 12px rgba(0,0,0,.8); font-variant-numeric: tabular-nums; }
+.fc-status { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: calc(100% - 32px); background: rgba(0,0,0,.65); color: #fff; padding: 6px 12px; border-radius: 999px; text-align: center; }
+.fc-status:empty { display: none; }
+.fc-status.ok::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-right: 8px; vertical-align: middle; }
+.fc-bar { background: var(--card); color: var(--text); padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+.fc-bar .row { display: flex; align-items: center; flex-wrap: wrap; }
+@media (min-width: 720px) { .fc-bar > * { max-width: 648px; margin-left: auto; margin-right: auto; } }

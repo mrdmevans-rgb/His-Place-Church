@@ -1,0 +1,3 @@
+MediaPipe Tasks Vision 0.10.14 (npm @mediapipe/tasks-vision) and the Pose Landmarker Lite model.
+Copyright Google LLC. Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Used unmodified (source map comment removed) for on-device form check. No video leaves the device.
