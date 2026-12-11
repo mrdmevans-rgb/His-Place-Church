@@ -1836,6 +1836,8 @@
       <div class="card"><h3>Put workouts on your calendar</h3><p class="small muted">Adds your workout days to your phone's calendar with an alert 10 minutes before. It works even without notifications turned on.</p><button class="btn block" id="calbtn">${I.clock} Add to my calendar</button></div>
       <div class="card"><h3>Display</h3>
         <label class="check"><input type="checkbox" id="th" ${S.settings.theme === "light" ? "checked" : ""}><span>Light mode</span></label>
+        <p class="lbl" style="margin-top:10px">Color</p>
+        <div class="swatches" role="radiogroup" aria-label="App color">${ACCENTS.map(([k, name, d, l]) => `<button class="swatch${(S.settings.accent || "green") === k ? " on" : ""}" data-acc="${k}" role="radio" aria-checked="${(S.settings.accent || "green") === k}" style="--sw:${S.settings.theme === "light" ? l : d}"><i>${I.check}</i>${name}</button>`).join("")}</div>
         <label class="check"><input type="checkbox" id="ez" ${S.settings.easy ? "checked" : ""}><span>Easy Read: bigger text and buttons, stronger contrast, and less motion</span></label>
         <label class="check"><input type="checkbox" id="fa" ${S.settings.faith ? "checked" : ""}><span>Show daily scripture and prayers</span></label></div>
       ${c.token ? `<div class="card"><h3>Your account</h3><p class="small muted">Signed in as ${esc(c.user.display)} (@${esc(c.user.username)}). Your plan and workouts sync to every device you sign in on. ${S.syncedAt ? "Last synced " + ago(S.syncedAt / 1000) + "." : ""}</p>
@@ -1857,7 +1859,11 @@
     if (arg === "voice") setTimeout(() => { const r = $("#voicecard"); if (r) r.scrollIntoView({ block: "start" }); }, 400);
     if (arg === "why") setTimeout(() => { const w = $("#whyEdit"); if (w) { w.scrollIntoView({ block: "center" }); w.focus(); } }, 150);
     if (arg === "remind") setTimeout(() => { const r = $("#remcard"); if (r) r.scrollIntoView({ block: "start" }); }, 400);
-    $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); };
+    $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); $$("[data-acc]").forEach(b => { const a = ACCENTS.find(x => x[0] === b.dataset.acc); b.style.setProperty("--sw", S.settings.theme === "light" ? a[3] : a[2]); }); };
+    $$("[data-acc]").forEach(b => b.onclick = () => {
+      S.settings.accent = b.dataset.acc === "green" ? undefined : b.dataset.acc; applyTheme(); save();
+      $$("[data-acc]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); });
+    });
     $("#ez").onchange = e => { S.settings.easy = e.target.checked; applyTheme(); save(); toast(e.target.checked ? "Easy Read is on." : "Easy Read is off."); };
     $("#fa").onchange = e => { S.settings.faith = e.target.checked; save(); };
     $("#restart").onclick = () => { if (confirm("Start your plan over at week 1? Your history stays.")) { S.plan.startDate = todayISO(); save(); toast("Back to week 1."); } };
@@ -3369,7 +3375,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 47</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 48</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -3605,7 +3611,9 @@
     inp.click();
   }
 
-  function applyTheme() { document.documentElement.dataset.theme = S.settings.theme; document.documentElement.classList.toggle("easy", !!S.settings.easy); const m = $('meta[name="theme-color"]'); if (m) m.content = S.settings.theme === "light" ? "#f2f2f7" : "#000000"; }
+  // Accent colors people can pick: [key, name, dark mode color, light mode color]. Must match the CSS.
+  const ACCENTS = [["green", "Green", "#9be15d", "#2f9e44"], ["purple", "Purple", "#b794ff", "#7c3aed"], ["pink", "Pink", "#ff8cc6", "#c2185b"], ["orange", "Orange", "#ff7a1a", "#c2410c"], ["blue", "Blue", "#7f9cff", "#2952cc"], ["gold", "Gold", "#ffc542", "#946200"]];
+  function applyTheme() { document.documentElement.dataset.theme = S.settings.theme; if (S.settings.accent && S.settings.accent !== "green") document.documentElement.dataset.accent = S.settings.accent; else delete document.documentElement.dataset.accent; document.documentElement.classList.toggle("easy", !!S.settings.easy); const m = $('meta[name="theme-color"]'); if (m) m.content = S.settings.theme === "light" ? "#f2f2f7" : "#000000"; }
 
   // ---------- Opened from a notification ----------
   function showNotice(title, body) {
