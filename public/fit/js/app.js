@@ -2376,8 +2376,8 @@
     const weeks = [0, 1, 2, 3].map(i => { const d = new Date(start); d.setDate(d.getDate() + i * 7); return d; });
     const md = d => (d.getMonth() + 1) + "/" + d.getDate();
     app.innerHTML = `<div class="noprint">${header("Print your plan", "One page for the fridge", { back: "#/plan" })}
-      <div class="card"><p class="small">This shows ${prog ? esc(prog.name) + ", " : ""}week ${wk}. Print it again in a few weeks as your plan grows. On a phone, tap Print, then pick your printer or save it as a PDF to send to someone.</p>
-      <button class="btn primary block" id="pprint">Print</button></div></div>
+      <div class="card"><p class="small">This shows ${prog ? esc(prog.name) + ", " : ""}week ${wk}. Print it again in a few weeks as your plan grows. ${needPdf() ? "Tap the button below, then pick Print, or save it or send it to someone." : "On a phone, tap Print, then pick your printer or save it as a PDF to send to someone."}</p>
+      <button class="btn primary block" id="pprint">${needPdf() ? "Make a PDF to print or send" : "Print"}</button></div></div>
       <div class="printpage">
         <h1>${esc(p.name ? p.name + "'s" : "My")} workout plan</h1>
         <p class="psub">${esc(prog ? prog.name : APP)}, week ${wk}. Workouts on ${days.length ? days.map(d => DAYS[d]).join(", ") : S.plan.strengthDays + " days a week"}.${p.why ? ` My why: ${esc(p.why)}` : ""}</p>
@@ -2390,8 +2390,88 @@
           ${weeks.map(d => `<tr><td>${md(d)}</td>${(days.length ? days : [0, 1, 2].slice(0, S.plan.strengthDays)).map(() => `<td><span class="pbox"></span></td>`).join("")}<td class="pwalk"><span class="pbox"></span><span class="pbox"></span><span class="pbox"></span></td></tr>`).join("")}</table>
         <p class="pfoot">${APP}, a free fitness app from His Place Church. hpcchurch.church/fit</p>
       </div>`;
-    $("#pprint").onclick = () => { track("print"); window.print(); };
+    $("#pprint").onclick = () => printOrPdf("My workout plan");
   };
+
+  // iPhone home screen apps ignore the print command, so there we turn the page into a PDF and hand it to the
+  // share sheet, which has Print, Save to Files, Mail, and Messages. Everywhere else the normal print dialog works.
+  const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const needPdf = () => !!window.__forcePdf || (isIOS() && isStandalone());
+  function printOrPdf(title) {
+    track("print");
+    if (!needPdf()) return window.print();
+    makePdf(title).catch(() => toast("Couldn't make the PDF. Try again, or open the app in Safari and print from there."));
+  }
+  let h2cLoad = null;
+  const loadH2C = () => window.html2canvas ? Promise.resolve() : (h2cLoad = h2cLoad || new Promise((ok, no) => {
+    const el = document.createElement("script"); el.src = "vendor/html2canvas-1.4.1/html2canvas.min.js"; el.onload = ok; el.onerror = () => { h2cLoad = null; no(); }; document.head.appendChild(el);
+  }));
+  async function makePdf(title) {
+    const btn = $("#pprint") || $("#dprint"), was = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Making your PDF..."; }
+    const host = document.createElement("div"); host.className = "pdfhost";
+    try {
+      await loadH2C();
+      host.appendChild($(".printpage").cloneNode(true)); document.body.appendChild(host);
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      const page = host.firstChild, scale = 2;
+      const canvas = await html2canvas(page, { scale, backgroundColor: "#ffffff", logging: false });
+      // Letter paper with half inch margins is 540 by 720 points. The page is laid out 720 px wide, so 960 px fit per sheet.
+      const W = page.offsetWidth, H = page.offsetHeight, perPage = W * 720 / 540, top = page.getBoundingClientRect().top;
+      const cuts = [...page.querySelectorAll("li, tr, p, .dstats, .dlines i, table, h1, .pcols > div")].map(e => Math.round(e.getBoundingClientRect().bottom - top)).sort((a, b) => a - b);
+      const ranges = [];
+      if (H <= perPage * 1.15) ranges.push([0, H]);
+      else for (let y = 0; y < H;) {
+        let end = Math.min(H, y + perPage);
+        if (end < H) { const fit = cuts.filter(c => c > y + perPage * 0.5 && c <= end); if (fit.length) end = fit[fit.length - 1] + 2; }
+        ranges.push([y, end]); y = end;
+      }
+      const pages = ranges.map(([a, b]) => {
+        const c = document.createElement("canvas"); c.width = canvas.width; c.height = Math.max(1, Math.round((b - a) * scale));
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(canvas, 0, Math.round(a * scale), c.width, c.height, 0, 0, c.width, c.height);
+        const bin = atob(c.toDataURL("image/jpeg", 0.9).split(",")[1]), bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return { jpg: bytes, w: c.width, h: c.height };
+      });
+      const name = title.replace(/[^\w ]+/g, "").trim() + ".pdf";
+      const file = new File([pdfFromJpegs(pages)], name, { type: "application/pdf" });
+      // Sharing has to start from a tap, and making the PDF took a moment, so it gets its own button.
+      const url = URL.createObjectURL(file);
+      const canShare = navigator.canShare && navigator.canShare({ files: [file] });
+      modal(`<h2>Your PDF is ready</h2><p class="small">${canShare ? "Tap Share, then pick Print to send it to your printer. You can also save it to Files or send it in a text or email." : "Open it, then use your browser's share or print button."}</p>
+        ${canShare ? `<button class="btn primary block" id="pdfshare">${I.share} Share or print</button>` : ""}
+        <a class="btn ${canShare ? "ghost" : "primary"} block" style="margin-top:8px" href="${url}" target="_blank" rel="noopener" download="${esc(name)}">Open the PDF</a>`, bg => {
+        if ($("#pdfshare", bg)) $("#pdfshare", bg).onclick = () => navigator.share({ files: [file], title }).catch(() => {});
+      });
+    } finally {
+      host.remove();
+      if (btn) { btn.disabled = false; btn.innerHTML = was; }
+    }
+  }
+  // A bare bones PDF: one JPEG per letter size page, scaled to fit inside half inch margins.
+  function pdfFromJpegs(pages) {
+    const enc = new TextEncoder(), parts = [], offs = [];
+    let len = 0;
+    const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push("\nendobj\n"); };
+    push("%PDF-1.4\n%\xff\xff\xff\xff\n");
+    const kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+    obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
+    obj(2, () => push(`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`));
+    pages.forEach((pg, i) => {
+      const n = 3 + i * 3, sc = Math.min(540 / pg.w, 720 / pg.h), w = pg.w * sc, h = pg.h * sc, x = 36 + (540 - w) / 2, y = 756 - h;
+      const draw = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+      obj(n, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`));
+      obj(n + 1, () => push(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`));
+      obj(n + 2, () => { push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpg.length} >>\nstream\n`); push(pg.jpg); push("\nendstream"); });
+    });
+    const count = 3 + pages.length * 3, xref = len;
+    push(`xref\n0 ${count}\n0000000000 65535 f \n`);
+    for (let i = 1; i < count; i++) push(String(offs[i]).padStart(10, "0") + " 00000 n \n");
+    push(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(parts, { type: "application/pdf" });
+  }
 
   // ---------- A one or two page summary to hand the doctor ----------
   routes.docreport = () => {
@@ -2418,8 +2498,8 @@
     const measRows = MEAS.map(([k, l]) => { const a = ml.find(m => m[k]), b = [...ml].reverse().find(m => m[k]); return a && b ? { l, a, b, k } : null; }).filter(Boolean);
     const hRow = m => `<tr><td>${long(m.date)}</td><td>${m.sys ? m.sys + "/" + m.dia : ""}</td><td>${m.a1c ? m.a1c + "%" : ""}</td><td>${m.rhr || ""}</td></tr>`;
     app.innerHTML = `<div class="noprint">${header("Report for my doctor", "Your numbers on one page", { back: "#/log" })}
-      <div class="card"><p class="small">Bring this to your next checkup. It shows your weight, your doctor numbers, how often you've been moving, and anything that hurt, so your doctor sees the whole picture in a minute or two. On a phone, tap Print, then pick your printer or save it as a PDF to email or show on your phone.</p>
-      <button class="btn primary block" id="dprint">Print or save as PDF</button>
+      <div class="card"><p class="small">Bring this to your next checkup. It shows your weight, your doctor numbers, how often you've been moving, and anything that hurt, so your doctor sees the whole picture in a minute or two. ${needPdf() ? "Tap the button below, then pick Print, or save it, email it, or keep it on your phone to show." : "On a phone, tap Print, then pick your printer or save it as a PDF to email or show on your phone."}</p>
+      <button class="btn primary block" id="dprint">${needPdf() ? "Make a PDF to print or send" : "Print or save as PDF"}</button>
       <p class="tiny muted" style="margin:10px 0 0">Everything here comes from what you logged in the app. Nothing is sent anywhere unless you print or share it.</p></div></div>
       <div class="printpage docreport">
         <h1>Exercise and health summary${p.name ? ` for ${esc(p.name)}` : ""}</h1>
@@ -2439,7 +2519,7 @@
         <h2>Questions for my doctor</h2>
         <div class="dlines"><i></i><i></i><i></i></div>
       </div>`;
-    $("#dprint").onclick = () => { track("print"); window.print(); };
+    $("#dprint").onclick = () => printOrPdf("Health summary for my doctor");
   };
 
   // ---------- Dave's story ----------
@@ -3471,7 +3551,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 53</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 54</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
