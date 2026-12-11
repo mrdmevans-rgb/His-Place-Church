@@ -149,6 +149,39 @@
       <div class="segs">${PHASES.map((x, i) => `<i><b style="width:${fill(i)}%"></b></i>`).join("")}</div></div>`;
   }
 
+  // Moving a workout day for one week, when life happens. The regular schedule stays the same.
+  const FULLDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const movesList = () => (S.moves || []).filter(m => m && m.id && !(S.deleted || []).includes(m.id));
+  function plannedOn(iso) {
+    const ms = movesList();
+    if (ms.some(m => m.to === iso)) return true;
+    if (ms.some(m => m.from === iso)) return false;
+    return (P().dayList || []).includes(new Date(iso + "T12:00:00").getDay());
+  }
+  const dayName = iso => FULLDAY[new Date(iso + "T12:00:00").getDay()];
+  function shiftDay(from) {
+    const t = todayISO(), end = plusDays(isoOf(weekStart()), 6), mv = movesList().find(m => m.to === from);
+    const opts = []; for (let d = t; d <= end; d = plusDays(d, 1)) if (d !== from && !plannedOn(d) && !S.sessions.some(x => x.date === d)) opts.push(d);
+    const label = d => d === t ? "Today" : d === plusDays(t, 1) ? "Tomorrow" : dayName(d);
+    modal(`<h2>Move ${from === t ? "today's" : dayName(from) + "'s"} workout</h2>
+      <p class="small muted">Life happens. Pick another day this week, and your plan, your week tracker, and your reminders will follow it. Your regular days stay the same next week.</p>
+      ${opts.length ? `<div id="mvopts" style="display:grid;gap:8px">${opts.map(d => `<button class="btn block" data-mv="${d}">${label(d)}, ${esc(fmtDate(d).replace(/^\w+, /, ""))}</button>`).join("")}</div>`
+        : `<div class="banner info small">There aren't any open days left this week. You can still work out any day you're able, and it'll count. If you need a few days off, take a break instead so your streak stays safe.</div>`}
+      ${mv ? `<button class="btn block" id="mvback" style="margin-top:10px">Put it back on ${dayName(mv.from)}</button>` : ""}
+      <button class="btn ghost block" data-close style="margin-top:8px">Never mind</button>`, (bg, close) => {
+      const done = msg => { save(); close(); toast(msg); render(); };
+      const drop = id => { S.moves = movesList().filter(m => m.id !== id); S.deleted = [...(S.deleted || []), id]; };
+      $$("[data-mv]", bg).forEach(b => b.onclick = () => {
+        const to = b.dataset.mv, origin = mv ? mv.from : from;
+        if (mv) drop(mv.id);
+        S.moves = movesList().filter(m => m.from >= plusDays(t, -30));
+        if (origin !== to) S.moves.push({ id: uid(), from: origin, to });
+        done(origin === to ? `Back on ${dayName(to)}.` : `Moved to ${to === t ? "today" : to === plusDays(t, 1) ? "tomorrow" : dayName(to)}. You've got this.`);
+      });
+      if ($("#mvback", bg)) $("#mvback", bg).onclick = () => { drop(mv.id); done(`Back on ${dayName(mv.from)}.`); };
+    });
+  }
+
   // Monday to Sunday: what's done, what's missed, and what's coming, with the workout letter on each planned day.
   function weekDays() {
     const p = P(), ws = weekStart(), today = todayISO(), L = labelsList();
@@ -156,7 +189,7 @@
     const doneToday = S.sessions.some(s => s.date === today) || S.activities.some(a => a.date === today);
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(ws); d.setDate(d.getDate() + i);
-      const iso = isoOf(d), dow = d.getDay(), planned = (p.dayList || []).includes(dow);
+      const iso = isoOf(d), dow = d.getDay(), planned = plannedOn(iso);
       const ss = S.sessions.filter(s => s.date === iso && s.type === "strength"), acts = S.activities.filter(a => a.date === iso);
       let state, tag = "";
       if (ss.length) { state = "done"; tag = ss.map(s => s.label).join(" "); }
@@ -171,12 +204,13 @@
     return `<div class="week">${weekDays().map(x => {
       const inner = x.state === "done" ? I.check : x.state === "up" && x.tag !== "Move" ? esc(x.tag) : x.state === "up" ? I.walk : "";
       const below = x.state === "done" ? (x.tag === "Move" ? "Moved" : "Did " + x.tag) : x.state === "missed" ? "Missed" : x.state === "rest" ? "Rest" : x.tag === "Move" ? "Walk" : "Lift";
-      return `<button class="wd ${x.state}${x.today ? " today" : ""}" data-day="${x.iso}" ${x.past ? "" : "disabled"} aria-label="${DAYS[x.dow]}, ${below}">
+      return `<button class="wd ${x.state}${x.today ? " today" : ""}" data-day="${x.iso}" ${x.past || x.state === "up" ? "" : "disabled"} aria-label="${DAYS[x.dow]}, ${below}${!x.past && x.state === "up" ? ". Tap to move it" : ""}">
         <span class="dn">${x.today ? "Today" : DAYS[x.dow]}</span><i>${inner}</i><span class="dt">${below}</span></button>`; }).join("")}</div>`;
   }
   function bindTracker() {
     $$(".wd[data-day]").forEach(b => b.onclick = () => {
       if (b.classList.contains("done")) return go("#/log");
+      if (b.dataset.day > todayISO()) return shiftDay(b.dataset.day);
       quickLog(b.dataset.day);
     });
   }
@@ -278,7 +312,7 @@
     const dates = [...S.sessions, ...S.activities].map(x => x.date).sort();
     const last = dates[dates.length - 1], gap = last ? daysAgo(last) : null, doneToday = last === todayISO();
     const y = new Date(); y.setDate(y.getDate() - 1); const yIso = isoOf(y);
-    const missedY = (p.dayList || []).includes(y.getDay()) && !dates.includes(yIso) && S.plan.startDate <= yIso;
+    const missedY = plannedOn(yIso) && !dates.includes(yIso) && S.plan.startDate <= yIso;
     const name = p.name ? ", " + p.name : "";
     const cf = coachFacts(), seed = Faith.dayIndex(), mark = daysInMark();
     if (mark && n) { const [t, m] = Coach.daysIn(Object.assign({}, cf, { n: mark, days: daysAgo(S.plan.startDate) }), seed); return { t, m }; }
@@ -430,7 +464,7 @@
     if (!S.profile || !S.plan) return null;
     const st = weekStats(), dates = [...S.sessions, ...S.activities].map(x => x.date).sort();
     return { week: isoOf(weekStart()), done: st.workouts, goal: st.tW, moves: S.activities.filter(a => inThisWeek(a.date)).length, last: dates[dates.length - 1] || null,
-      streak: streakWeeks(), lost: lostLb() || 0, days: P().dayList || [], next: nextLabel(), mins: S.plan.minutes, name: P().name || "",
+      streak: streakWeeks(), lost: lostLb() || 0, days: P().dayList || [], off: movesList().filter(m => m.from >= todayISO()).map(m => m.from), on: movesList().filter(m => m.to >= todayISO()).map(m => m.to), next: nextLabel(), mins: S.plan.minutes, name: P().name || "",
       total: strengthCount(), wins: winsList().length, why: P().why || "", start: S.plan.startDate, hard: hardDay(), faith: S.settings.faith === false ? 0 : 1,
       plateau: plateauNow() ? 1 : 0, ready: readyForMore() === "step" ? 1 : 0, pause: (lastBreak() || {}).until || null,
       vc: S.sessions.filter(x => x.voice && daysAgo(x.date) <= 30).length, vo: S.settings.voice ? 1 : 0, tired: S.sessions.filter(x => daysAgo(x.date) <= 30 && (x.skipped || []).some(k => k.why === "tired")).length };
@@ -445,7 +479,9 @@
     const minutes = ss.reduce((a, s) => a + (s.minutes || 0), 0) + acts.reduce((a, x) => a + (x.minutes || 0), 0);
     const days = new Set([...ss.map(s => s.date), ...acts.map(a => a.date)]).size;
     const plan = S.plan || { strengthDays: 3, moveDays: 0, minutes: 30 };
-    return { workouts, minutes, days, tW: plan.strengthDays, tM: (plan.strengthDays + plan.moveDays) * plan.minutes, tD: plan.strengthDays + plan.moveDays };
+    // Walk days count toward the minutes goal at the walk's length, not a full workout's.
+    const walk = plan.moveDays && S.profile ? Planner.walkMinutes(P(), week()) : plan.minutes;
+    return { workouts, minutes, days, tW: plan.strengthDays, tM: plan.strengthDays * plan.minutes + plan.moveDays * walk, tD: plan.strengthDays + plan.moveDays };
   }
 
   // A week on a break is skipped, not counted and not held against you. One other empty week is forgiven too,
@@ -826,7 +862,7 @@
   // ---------- Today ----------
   routes.today = () => {
     const p = P(), st = weekStats(), dow = new Date().getDay();
-    const isDay = (p.dayList || []).includes(dow);
+    const isDay = plannedOn(todayISO());
     const doneToday = S.sessions.some(s => s.date === todayISO());
     const going = S.active && S.active.date === todayISO();
     const brk = pauseNow();
@@ -842,7 +878,8 @@
         <div class="small muted">${ids.length} exercises${w.cardio ? " plus a cardio finisher" : ""}, about ${going && S.active.short ? S.active.short : holidayMins() || S.plan.minutes} min</div></div></div>
         <ul class="mini">${w.items.map(i => `<li style="--pc:${pat(EX[i.id])[1]}"><span class="grow">${esc(EX[i.id].name)}</span><span class="muted">${i.sets} x ${esc(repsTxt(i))}</span></li>`).join("")}</ul>
         <a class="btn primary block" href="#/workout">${going ? "Pick up where you left off" : "Start workout"}</a>
-        <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? `<button class="btn ghost grow" id="cancelw">Cancel workout</button>` : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div></div>`;
+        <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? `<button class="btn ghost grow" id="cancelw">Cancel workout</button>` : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div>
+        ${!going && isDay ? `<p class="tiny muted" style="text-align:center;margin:10px 0 0">Can't make it today? <button class="linkbtn tiny" id="mvtoday">Move it to another day</button></p>` : ""}</div>`;
     app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""))}
       ${annCard()}
       <div id="instslot">${installCard()}</div>
@@ -882,12 +919,13 @@
       ${readyBanner()}
       ${whyCard()}
       <div class="cols">
-      <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${st.workouts} of ${st.tW} workouts</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a day to log a workout you already did.</p></div>
+      <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${st.workouts} of ${st.tW} workouts</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a past day to log a workout you already did. Tap an upcoming workout day to move it.</p></div>
       ${dailyCard(dailyDevo()) || verseCard(v)}</div>
       ${!standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : ""}
       ${!S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
     if ($("#logmove")) $("#logmove").onclick = () => logActivity();
+    if ($("#mvtoday")) $("#mvtoday").onclick = () => shiftDay(todayISO());
     if ($("#cancelw")) $("#cancelw").onclick = () => {
       const did = S.active && S.active.items.some(it => it.sets.some(x => x.done));
       if (!confirm(did ? "Cancel this workout? The sets you checked off won't be saved." : "Cancel this workout? Nothing has been logged yet.")) return;
@@ -1373,7 +1411,9 @@
       <label class="field"><span>Date</span><input type="date" id="qd" value="${date}" max="${todayISO()}"></label>
       ${feedbackFields(mins)}
       <button class="btn primary block" id="qsave">${I.check} Mark it done</button>
-      <button class="btn ghost block" id="qwalk" style="margin-top:8px">It was a walk or cardio instead</button>`, (bg, close) => {
+      <button class="btn ghost block" id="qwalk" style="margin-top:8px">It was a walk or cardio instead</button>
+      ${date < todayISO() && plannedOn(date) && !S.sessions.some(x => x.date === date) ? `<button class="btn ghost block" id="qshift" style="margin-top:8px">Didn't get to it? Move it to another day</button>` : ""}`, (bg, close) => {
+      if ($("#qshift", bg)) $("#qshift", bg).onclick = () => { close(); setTimeout(() => shiftDay(date), 50); };
       const prev = () => { const d = $("#qd", bg).value || todayISO(); const w = Planner.workout(P(), S.plan, lab, Planner.weekNumber(S.plan, new Date(d + "T12:00:00")));
         $("#qprev", bg).textContent = w.items.map(i => EX[i.id].name).join(", "); };
       $$("[data-l]", bg).forEach(b => b.onclick = () => { lab = b.dataset.l; $$("[data-l]", bg).forEach(x => x.classList.toggle("on", x === b)); prev(); });
@@ -3210,7 +3250,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 45</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 46</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -3220,7 +3260,7 @@
   // ---------- Account and sync ----------
   // One account does two jobs: it runs the accountability groups, and it keeps the same plan and history
   // on every device you sign in on (the website on a computer and the app on a phone).
-  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks"];
+  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks", "moves"];
   let syncReady = false, syncing = false, pushTimer = null, lastPull = 0;
   const pack = () => { const o = {}; SYNC_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = S[k]; }); return o; };
   function schedulePush() { if (!S.community.token || !syncReady) return; clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncPush(); }, 2500); }
@@ -3240,6 +3280,7 @@
     S.measures = union(o.measures, n.measures, "id", true);
     S.health = union(o.health, n.health, "id", true);
     S.breaks = union(o.breaks, n.breaks, "id", true);
+    S.moves = union(o.moves, n.moves, "id", true);
     S.weights = union(o.weights, n.weights, "date", false);
     S.deleted = [...del].slice(-1000);
     S.badges = [...new Set([...(S.badges || []), ...(remote.badges || [])])];
