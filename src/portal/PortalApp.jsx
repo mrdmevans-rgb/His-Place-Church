@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Megaphone, ClipboardList, Heart, FolderOpen, CalendarDays, ListOrdered, Users, Music,
   Wrench, Baby, FileWarning, ShieldCheck, UserCog, LogOut, Menu, X, KeyRound,
-  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Quote, Compass, ListChecks,
+  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Quote, Compass, ListChecks, Languages,
 } from 'lucide-react'
 import { supabase, portalConfigured, friendlyError, roleLabel, toAccountEmail, pendingJoinCount } from './supabase'
 import { PortalContext, Notice, useMe } from './ui'
@@ -32,6 +32,7 @@ import ContentReview from './pages/ContentReview'
 import WalkWithMe from './member/WalkWithMe'
 import { MyDiscipleship, DiscipleshipLeaders, CoursePreview } from './member/Discipleship'
 import { StudyJournal, Verses, BibleOverview, Toolkit, BibleCheck } from './member/Grow'
+const BibleWords = lazy(() => import('./member/BibleWords'))
 
 const NAV = [
   { group: 'Members', show: (m) => m.isMember },
@@ -48,6 +49,7 @@ const NAV = [
   { to: '/portal/discipleship', label: 'Discipleship', icon: Sprout, show: (m) => m.isMember && m.hasDiscipleship, under: 'Grow' },
   { to: '/portal/walk-with-me', label: 'Walk With Me', icon: Footprints, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/ask', label: 'Ask the Pastor', icon: MessageCircleQuestion, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/words', label: 'Bible words', icon: Languages, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/toolkit', label: 'Bible study toolkit', icon: Compass, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/bible-check', label: 'Bible check', icon: ListChecks, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/gatherings', label: 'Gatherings', icon: CalendarHeart, show: (m) => m.isMember, under: 'Connect' },
@@ -357,6 +359,7 @@ function Layout() {
                 <Route path="journal/:entryId" element={<StudyJournal />} />
                 <Route path="bible" element={<BibleOverview />} />
                 <Route path="verses" element={<Verses />} />
+                <Route path="words" element={<Suspense fallback={<p className="p-muted">Loading...</p>}><BibleWords /></Suspense>} />
                 <Route path="toolkit" element={<Toolkit />} />
                 <Route path="bible-check" element={<BibleCheck />} />
                 <Route path="praise" element={<Praise />} />
