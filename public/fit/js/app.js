@@ -898,12 +898,13 @@
       ${brk && !doneToday && !going ? pauseCard(brk) : ""}
       ${!doneToday && !brk ? comebackCard() : ""}
       ${!doneToday && !brk ? tiredCard() : ""}
-      ${!brk ? holidayCard() : ""}
       ${!doneToday && (going || (!brk && isDay && !moveDay)) ? upNext : ""}
       ${!doneToday && !going && !brk && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><div class="row"><button class="btn primary grow" id="logmove">Log activity</button>${pwLink()}</div></div>` : ""}
       ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
           <div class="row"><button class="btn grow" id="logmove">Log a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div>${pwLink("btn ghost block")}</div>` : ""}
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
+      <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${st.workouts} of ${st.tW} workouts</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a past day to log a workout you already did. Tap an upcoming workout day to move it.</p></div>
+      ${!brk ? holidayCard() : ""}
       </div></div>
       ${guideCard()}
       ${recapCard()}
@@ -913,15 +914,12 @@
       ${coachCard()}
       <div id="ptoday"></div>
       <div id="ctoday"></div>
-      ${habitCard()}
-      <div class="card tight row between" style="gap:10px"><span class="small">Rough day with food?</span><button class="btn small ghost" id="rough">I need a reset</button></div>
+      ${habitDays() ? habitCard() : ""}
+      ${quickCard()}
       ${inviteCard()}
-      ${winPrompt()}
       ${readyBanner()}
       ${whyCard()}
-      <div class="cols">
-      <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${st.workouts} of ${st.tW} workouts</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a past day to log a workout you already did. Tap an upcoming workout day to move it.</p></div>
-      ${dailyCard(dailyDevo()) || verseCard(v)}</div>
+      ${dailyCard(dailyDevo()) || verseCard(v)}
       ${!standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : ""}
       ${!S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
@@ -1180,7 +1178,8 @@
       ${verseCard(v, "Keep going")}
       <button class="btn primary block" id="finish">Finish workout</button>
       <button class="btn block" id="quick2" style="margin-top:10px">Did this one already without the app? Log it as done</button>
-      <button class="btn ghost block" id="discard" style="margin-top:10px">Discard this workout</button>`;
+      <button class="btn ghost block" id="discard" style="margin-top:10px">Discard this workout</button>
+      <div class="wnext-space"></div><div class="wnext" id="wnext" role="region" aria-label="Next exercise"></div>`;
     bindSession();
   };
 
@@ -1212,6 +1211,15 @@
     const done = A.items.filter(itemDone).length + (A.w.cardio && A.cardioDone ? 1 : 0);
     const pct = Math.round(done / Math.max(1, total) * 100);
     $("#wprog").innerHTML = `<div class="row between small"><b>${done === total ? "All done. Tap Finish at the bottom." : done + " of " + total + " done"}</b><span class="muted">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>`;
+    // The bottom bar: one tap to the exercise that's up next, or to Finish when everything's checked off.
+    const nb = $("#wnext"); if (!nb) return;
+    const i = nextOpen(0), all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []);
+    let label, go;
+    if (i < A.items.length) { const started = A.items[i].sets.some(x => x.done); label = `${started ? "Keep going" : "Next up"}: ${esc(EX[all[i].id].name)}`; go = `.ex[data-idx="${i}"]`; }
+    else if (A.w.cardio && !A.cardioDone) { label = `Next up: ${esc(EX[A.w.cardio.id].name)}`; go = "#cardioCard"; }
+    else { label = "Everything's checked off"; go = null; }
+    nb.innerHTML = `<div class="grow"><b>${label}</b><span>${done} of ${total} done</span></div><button class="btn ${go ? "" : "primary"}" id="wnextgo">${go ? "Go" : "Finish"}</button>`;
+    $("#wnextgo").onclick = () => { if (!go) return $("#finish").click(); const el = $(go); if (el) el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); };
   }
 
   function fillReps(idx, s) {
@@ -1693,8 +1701,11 @@
       <div class="card" id="photos"></div>
       <div class="card"><h3>Badges</h3><p class="tiny muted" style="margin:-4px 0 8px">Tap a badge you've earned to make a picture to share.</p>${badgeShelf()}</div>
       <div class="card"><div class="row between"><h3 style="margin:0">History</h3><button class="btn small" id="adda">Log activity</button></div>
-        <ul class="list">${hist.length ? hist.map(h => `<li><div class="row between"><div><b>${h.k === "s" ? "Workout " + esc(h.label) : esc(h.kind)}</b><div class="small muted">${fmtDate(h.date)}, ${h.minutes || 0} min${h.effort ? ", effort " + h.effort + "/10" : ""}${h.feel ? ", felt " + esc(h.feel.toLowerCase()) : ""}${h.quick ? ", logged as done" : ""}</div>${h.notes ? `<div class="small" style="margin-top:4px">${esc(h.notes)}</div>` : ""}${h.pain ? `<div class="small" style="color:var(--red)">Noted pain</div>` : ""}</div>
-          <button class="btn small ghost" data-del="${h.k}:${h.id}" aria-label="Delete entry">Delete</button></div>${h.k === "s" ? `<details class="tips" style="margin-top:8px"><summary>Details</summary><div class="in small">${(h.items || []).map(it => `<div><b>${esc(EX[it.id] ? EX[it.id].name : it.id)}</b>: ${it.sets.map(s => s.reps + (s.lb ? " x " + s.lb + " lb" : "")).join(", ") || "no sets logged"}</div>`).join("")}</div></details>` : ""}</li>`).join("") : `<li class="muted small">Your workouts will show up here.</li>`}</ul></div>`;
+        <div class="hlist">${hist.length ? hist.map(h => `<details class="hrow"><summary><span class="hic ${h.k === "s" ? "s" : "a"}">${h.k === "s" ? I.dumbbell : I.walk}</span><span class="grow"><b>${h.k === "s" ? "Workout " + esc(h.label) : esc(h.kind)}</b><span class="tiny muted">${fmtDate(h.date)}, ${h.minutes || 0} min${h.pain ? ", noted pain" : ""}</span></span></summary>
+          <div class="hin small">${[h.effort ? "Effort " + h.effort + " out of 10" : "", h.feel ? "Felt " + esc(h.feel.toLowerCase()) : "", h.quick ? "Logged as done" : ""].filter(Boolean).join(". ")}
+          ${h.k === "s" ? `<div style="margin-top:6px">${(h.items || []).map(it => `<div><b>${esc(EX[it.id] ? EX[it.id].name : it.id)}</b>: ${it.sets.map(s => s.reps + (s.lb ? " x " + s.lb + " lb" : "")).join(", ") || "no sets logged"}</div>`).join("")}</div>` : ""}
+          ${h.notes ? `<div style="margin-top:6px"><i>${esc(h.notes)}</i></div>` : ""}${h.pain ? `<div style="color:var(--red);margin-top:6px">Noted pain</div>` : ""}
+          <button class="btn small ghost" data-del="${h.k}:${h.id}" style="margin-top:10px">Delete this entry</button></div></details>`).join("") : `<p class="muted small" style="margin:8px 0 0">Your workouts will show up here.</p>`}</div></div>`;
     $("#addw").onclick = () => modal(`<h2>Log weight</h2><div class="twocol"><label class="field"><span>Weight (lb)</span><input type="number" id="wv" inputmode="decimal" min="70" max="1200" value="${cur || ""}"></label><label class="field"><span>Date</span><input type="date" id="wd" value="${todayISO()}" max="${todayISO()}"></label></div><button class="btn primary block" id="ws">Save</button>`, (bg, close) => {
       $("#ws", bg).onclick = () => { const lb = Number($("#wv", bg).value); if (!lb) return toast("Enter a weight."); const d = $("#wd", bg).value || todayISO(); S.weights = S.weights.filter(x => x.date !== d).concat({ date: d, lb }); save(); close(); render(); };
     });
@@ -2483,8 +2494,10 @@
       };
     });
   }
+  const emptyRow = (title, hint, btn) => `<div class="card tight row between" style="gap:10px"><div class="grow"><b class="small">${title}</b><div class="tiny muted">${hint}</div></div>${btn}</div>`;
   function winsCard() {
     const list = winsList();
+    if (!list.length) return emptyRow("Wins beyond the scale", "Things you can do now that you couldn't before", `<button class="btn small" id="addwin">${I.plus} Log a win</button>`);
     return `<div class="card"><div class="row between"><h3 style="margin:0">Wins beyond the scale</h3><button class="btn small" id="addwin">${I.plus} Log a win</button></div>
       ${list.length ? `<p class="small muted" style="margin:8px 0">${list.length} win${list.length > 1 ? "s" : ""} so far. These are the moments that tell you it's working.</p><ul class="list">${list.slice(0, 8).map(w => `<li class="row between"><div><b class="small">${esc(w.text || WIN_TEXT[w.key] || "")}</b><div class="tiny muted">${fmtDate(w.date)}</div></div><button class="btn small ghost" data-delwin="${w.id}" aria-label="Delete win">Delete</button></li>`).join("")}</ul>`
         : `<p class="small muted" style="margin:8px 0 0">Tying your shoes without sitting down. Fitting in a booth. Walking to the mailbox without stopping. Log these when they happen. On slow scale weeks, they'll remind you how far you've come.</p>`}</div>`;
@@ -2493,6 +2506,13 @@
     if ($("#addwin")) $("#addwin").onclick = () => addWin();
     $$("[data-winq]").forEach(b => b.onclick = () => addWin(b.dataset.winq));
     $$("[data-delwin]").forEach(b => b.onclick = () => { if (!confirm("Delete this win?")) return; const id = b.dataset.delwin; S.wins = (S.wins || []).filter(w => w.id !== id); S.deleted = [...(S.deleted || []), id]; save(); render(); });
+  }
+  function quickCard() {
+    const q = (attrs, icon, title, sub) => `<button class="qbtn" ${attrs}>${icon}<b>${title}</b><span>${sub}</span></button>`;
+    return `<div class="card tight"><div class="vlabel" style="margin-bottom:8px">Quick actions</div><div class="qgrid">
+      ${habitDays() ? "" : `<a class="qbtn" href="#/food">${I.check}<b>Food habit</b><span>One small change this week</span></a>`}
+      ${q('id="rough"', I.heart, "Rough day?", "A fresh start with food")}
+      ${q('data-winq=""', I.star, "Log a win", "Something you can do now")}</div></div>`;
   }
   function winPrompt() {
     if (strengthCount() < 2) return "";
@@ -3020,6 +3040,7 @@
   const measList = () => (S.measures || []).filter(m => !(S.deleted || []).includes(m.id)).sort((a, b) => a.date < b.date ? -1 : 1);
   function measCard() {
     const list = measList(), first = list[0], last = list[list.length - 1];
+    if (!list.length) return emptyRow("Measurements", "Inches often drop when the scale won't. Measure once a month.", `<button class="btn small" id="addm">${I.plus} Measure</button>`);
     const firstOf = k => list.find(m => m[k]), lastOf = k => [...list].reverse().find(m => m[k]);
     const rows = MEAS.filter(([k]) => lastOf(k)).map(([k, l]) => { const a = firstOf(k)[k], b = lastOf(k)[k], d = Math.round((a - b) * 10) / 10; return `<div class="mrow"><span>${l}</span><b>${b}"</b>${list.length > 1 && d ? `<span class="${d > 0 ? "good" : "muted"}">${d > 0 ? "-" + d : "+" + Math.abs(d)}"</span>` : "<span></span>"}</div>`; });
     const totalIn = MEAS.reduce((t, [k]) => { const a = firstOf(k), b = lastOf(k); return a && b && a !== b ? t + (a[k] - b[k]) : t; }, 0);
@@ -3031,6 +3052,8 @@
   const HEALTH = [["sys", "Blood pressure", m => `${m.sys}/${m.dia}`], ["a1c", "A1C", m => `${m.a1c}%`], ["rhr", "Resting pulse", m => `${m.rhr} bpm`]];
   function healthCard() {
     const list = healthList(), firstOf = k => list.find(m => m[k]), lastOf = k => [...list].reverse().find(m => m[k]);
+    if (!list.length) return `<div class="card tight"><div class="row between" style="gap:10px"><div class="grow"><b class="small">Doctor numbers</b><div class="tiny muted">Blood pressure, A1C, and resting pulse. Only you can see these.</div></div><button class="btn small" id="addh">${I.plus} Add</button></div>
+      ${S.sessions.length || S.weights.length ? `<a class="linkbtn small" href="#/docreport" style="margin-top:6px">${I.log} Report for my doctor</a>` : ""}</div>`;
     const rows = HEALTH.filter(([k]) => lastOf(k)).map(([k, l, show]) => { const a = firstOf(k), b = lastOf(k); return `<div class="mrow"><span>${l}</span><b>${show(b)}</b><span class="muted tiny">${a !== b ? "was " + show(a) : fmtDate(b.date)}</span></div>`; });
     return `<div class="card"><div class="row between"><h3 style="margin:0">Doctor numbers</h3><button class="btn small" id="addh">${I.plus} Add</button></div>
       ${rows.length ? `<div class="mgrid">${rows.join("")}</div><p class="tiny muted" style="margin:8px 0 0">Only you can see these. Your doctor is the one to tell you what they mean for you.</p>`
@@ -3093,11 +3116,13 @@
     const list = await photosAll();
     if (list === null) { box.innerHTML = `<h3>Progress photos</h3><p class="small muted" style="margin:0">This browser can't store photos. Try the app from your home screen, or Safari or Chrome.</p>`; return; }
     photoUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
-    box.innerHTML = `<div class="row between"><h3 style="margin:0">Progress photos</h3><label class="btn small">${I.plus} Add<input type="file" id="pfile" accept="image/*" hidden></label></div>
+    box.classList.toggle("tight", !list.length);
+    if (!list.length) box.innerHTML = `<div class="row between" style="gap:10px"><div class="grow"><b class="small">Progress photos</b><div class="tiny muted">Same spot, same clothes, once a month. Kept only on this device, never uploaded.</div></div><label class="btn small">${I.plus} Add<input type="file" id="pfile" accept="image/*" hidden></label></div>`;
+    else box.innerHTML = `<div class="row between"><h3 style="margin:0">Progress photos</h3><label class="btn small">${I.plus} Add<input type="file" id="pfile" accept="image/*" hidden></label></div>
       <p class="tiny muted" style="margin:6px 0 10px">${I.check} Only on this device. Never uploaded, never synced, and not in backups.</p>
       ${list.length ? `${list.length > 1 ? `<div class="compare"><figure><img src="${purl(list[0].blob)}" alt="First photo"><figcaption>${fmtDate(list[0].date)}</figcaption></figure><figure><img src="${purl(list[list.length - 1].blob)}" alt="Latest photo"><figcaption>${fmtDate(list[list.length - 1].date)}</figcaption></figure></div>` : ""}
         <div class="pgrid">${list.slice().reverse().map(p => `<button data-ph="${p.id}" aria-label="Photo from ${fmtDate(p.date)}"><img src="${purl(p.blob)}" alt=""></button>`).join("")}</div>`
-        : `<p class="small muted" style="margin:0">Take one today, same spot and same clothes each time, once a month. Months from now you'll be glad you did. Most people say these mean more to them than the scale.</p>`}`;
+        : `<p class="small muted" style="margin:0">Same spot, same clothes, once a month. Most people say these mean more to them than the scale.</p>`}`;
     $("#pfile", box).onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       try { const blob = await shrink(f); await photoTx("readwrite", st => st.put({ id: uid(), date: todayISO(), blob })); toast("Saved on this device."); drawPhotos(); }
@@ -3392,7 +3417,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 50</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 51</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

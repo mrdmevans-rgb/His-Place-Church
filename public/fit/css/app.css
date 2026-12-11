@@ -598,3 +598,37 @@ html.easy:root[data-theme="light"] { --muted: #33333a; --faint: #55555e; --line:
 .wtip svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--accent); }
 .wtip.up { background: color-mix(in srgb, var(--accent) 14%, var(--card2)); }
 :root[data-theme="light"] .swatch i svg { color: #fff; }
+
+/* Quick actions on Today */
+.qgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.qbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; background: var(--card2); border: 0; border-radius: 14px; padding: 12px; color: var(--text); font: inherit; cursor: pointer; text-decoration: none; min-height: 88px; }
+.qbtn svg { width: 22px; height: 22px; color: var(--accent); margin-bottom: 4px; }
+.qbtn b { font-size: .9rem; }
+.qbtn span { font-size: .74rem; color: var(--muted); line-height: 1.25; }
+.qbtn:active { transform: scale(.98); }
+
+/* Workout: next exercise bar */
+.wnext { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 10px 16px calc(10px + var(--safe-b)); background: color-mix(in srgb, var(--bg2) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); }
+.wnext b { display: block; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wnext span { display: block; font-size: .78rem; color: var(--muted); }
+.wnext .grow { min-width: 0; }
+.wnext .btn { flex: none; min-width: 92px; }
+.wnext-space { height: 84px; }
+.ex, #cardioCard { scroll-margin-top: 76px; }
+@media (min-width: 900px) { .wnext { left: 50%; transform: translateX(-50%); max-width: 720px; border: 1px solid var(--line); border-radius: 16px 16px 0 0; } }
+
+/* Progress: history rows */
+.hlist { margin-top: 8px; }
+.hrow { border-top: 1px solid var(--line); }
+.hrow:first-child { border-top: 0; }
+.hrow summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 0; cursor: pointer; }
+.hrow summary::-webkit-details-marker { display: none; }
+.hrow summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint); transform: rotate(45deg); margin: -4px 4px 0 0; transition: transform .2s; }
+.hrow[open] summary::after { transform: rotate(225deg); margin-top: 4px; }
+.hrow summary .grow b { display: block; }
+.hrow summary .grow span { display: block; }
+.hic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.hic svg { width: 18px; height: 18px; }
+.hic.s { background: color-mix(in srgb, var(--accent) 18%, var(--card2)); color: var(--accent); }
+.hic.a { background: color-mix(in srgb, var(--blue) 18%, var(--card2)); color: var(--blue); }
+.hin { padding: 0 0 14px 48px; color: var(--text); }
