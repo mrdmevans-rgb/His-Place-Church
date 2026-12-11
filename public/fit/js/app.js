@@ -987,14 +987,48 @@
     const seen = `Last time: ${fmt(W)}, ${last.reps.join(", ")} reps.`;
     const easyDay = h => !h.ss.pain && h.ss.feel !== "Rough" && !(h.ss.effort >= 8);
     const allTop = h => h.reps.length >= 2 && h.reps.every(r => r >= top);
-    if (comebackOn()) return { lb: W, text: `${seen} It's your comeback week, so stay at ${fmt(W)} or a little lighter.` };
-    if (last.ss.pain) return { lb: W, text: `${seen} You noted pain last time. Stay at ${fmt(W)} or go lighter, and stop if it hurts.` };
-    if (!easyDay(last)) return { lb: W, text: `${seen} That workout felt hard, so stay at ${fmt(W)} today.` };
-    if (!allTop(last)) return { lb: W, text: `${seen} Stay at ${fmt(W)} and work toward ${top} reps on every set. Adding reps comes before adding weight.` };
-    if (!(hist[1] && hist[1].lb === W && allTop(hist[1]) && easyDay(hist[1]))) return { lb: W, text: `${seen} Nice work. Stay at ${fmt(W)} and hit every rep once more. Do that, and you'll be ready to go up next time.` };
+    const lbs = n => (Math.round(n * 10) / 10) + (n === 1 ? " pound" : " pounds"), heard = `Last time you did ${lbs(W)}.`;
+    if (comebackOn()) return { lb: W, text: `${seen} It's your comeback week, so stay at ${fmt(W)} or a little lighter.`, voice: `${heard} It's your comeback week, so stay there or go a little lighter.` };
+    if (last.ss.pain) return { lb: W, text: `${seen} You noted pain last time. Stay at ${fmt(W)} or go lighter, and stop if it hurts.`, voice: `${heard} You noted pain last time, so stay there or go lighter, and stop if it hurts.` };
+    if (!easyDay(last)) return { lb: W, text: `${seen} That workout felt hard, so stay at ${fmt(W)} today.`, voice: `${heard} That one felt hard, so stay at ${lbs(W)} today.` };
+    if (!allTop(last)) return { lb: W, text: `${seen} Stay at ${fmt(W)} and work toward ${top} reps on every set. Adding reps comes before adding weight.`, voice: `${heard} Stay there today and work toward ${top} reps on every set.` };
+    if (!(hist[1] && hist[1].lb === W && allTop(hist[1]) && easyDay(hist[1]))) return { lb: W, text: `${seen} Nice work. Stay at ${fmt(W)} and hit every rep once more. Do that, and you'll be ready to go up next time.`, voice: `${heard} Nice work. Stay there and hit every rep one more time, and you'll be ready to go up.` };
     const up = W + stepUp(ex, W);
-    return { lb: up, up: true, text: `${seen} You've hit every rep two workouts in a row, so try ${fmt(up)} today.${top > low ? ` It's fine if you only get ${low} reps at first.` : ""} If your form slips, go back to ${fmt(W)}.` };
+    return { lb: up, up: true, text: `${seen} You've hit every rep two workouts in a row, so try ${fmt(up)} today.${top > low ? ` It's fine if you only get ${low} reps at first.` : ""} If your form slips, go back to ${fmt(W)}.`, voice: `${heard} You've hit every rep two workouts in a row, so try ${lbs(up)} today.` };
   }
+  // Strength history: the heaviest weight logged for each exercise in each workout, oldest first.
+  const topLb = it => Math.max(0, ...(it.sets || []).map(z => Number(z.lb) || 0));
+  function liftLog(skip) {
+    const out = {};
+    S.sessions.filter(ss => ss.type === "strength" && ss.id !== skip).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).forEach(ss => (ss.items || []).forEach(it => {
+      const lb = topLb(it); if (!lb || !EX[it.id]) return;
+      const e = out[it.id] || (out[it.id] = { id: it.id, first: lb, firstDate: ss.date, best: lb, bestDate: ss.date, times: 0, pbs: 0 });
+      e.times++; if (lb > e.best) { e.best = lb; e.bestDate = ss.date; e.pbs++; }
+    }));
+    return out;
+  }
+  function newBests(rec) {
+    const before = liftLog(rec.id);
+    return (rec.items || []).map(it => ({ id: it.id, lb: topLb(it), prev: before[it.id] && before[it.id].best })).filter(b => b.prev && b.lb > b.prev);
+  }
+  function recordBests(rec) {
+    const bests = newBests(rec); if (!bests.length) return bests;
+    S.wins = (S.wins || []).filter(w => !(w.key === "pb" && w.date === rec.date && bests.some(b => b.id === w.ex)));
+    bests.forEach(b => S.wins.push({ id: uid(), date: rec.date, key: "pb", ex: b.id, text: `New best: ${EX[b.id].name} at ${b.lb} lb, up from ${b.prev} lb` }));
+    save(); return bests;
+  }
+  function strengthCard() {
+    const list = Object.values(liftLog()).sort((a, b) => (b.best - b.first) / b.first - (a.best - a.first) / a.first || b.times - a.times);
+    if (!list.length) return "";
+    const pbs = list.reduce((a, e) => a + e.pbs, 0), grew = list.filter(e => e.best > e.first);
+    const row = e => `<li class="row between"><div><b class="small">${esc(EX[e.id].name)}</b><div class="tiny muted">${e.best > e.first ? `${e.first} lb to ${e.best} lb since you started` : `${e.best} lb so far. Your next best is coming.`}</div></div>${e.best > e.first ? `<span class="pill green">+${Math.round((e.best - e.first) * 10) / 10} lb</span>` : ""}</li>`;
+    return `<div class="card" id="strength"><h3 style="margin:0">Getting stronger</h3>
+      <p class="small muted" style="margin:8px 0">${pbs ? `${pbs} personal best${pbs > 1 ? "s" : ""} so far, across ${grew.length} exercise${grew.length > 1 ? "s" : ""}. Strength shows up here long before it shows up in the mirror.` : "Keep logging your weights. Each time you lift more than ever before, it'll show up here and in your wins."}</p>
+      <ul class="list">${list.slice(0, 8).map(row).join("")}</ul>
+      ${list.length > 8 ? `<details><summary class="small">Show all ${list.length}</summary><ul class="list">${list.slice(8).map(row).join("")}</ul></details>` : ""}</div>`;
+  }
+  // The weight to fill in: the natural progression suggestion when there is one, otherwise the last weight used.
+  const goWeight = it => { const t = weightTip(it); return t ? Math.round(t.lb * 10) / 10 : lastWeight(it.id); };
   function lastWeight(id) {
     for (let i = S.sessions.length - 1; i >= 0; i--) { const it = (S.sessions[i].items || []).find(x => x.id === id); if (it) { const ws = it.sets.map(s => Number(s.lb)).filter(Boolean); if (ws.length) return Math.max(...ws); } }
     return "";
@@ -1070,7 +1104,7 @@
       <div class="sets"><div class="sethdr"><span>Set</span><span>${it.time ? "Seconds" : "Reps"}</span><span>Weight lb</span><span>Done</span></div>
       ${rec.sets.map((s, si) => `<div class="set"><span class="n">${si + 1}</span>
         <input type="number" inputmode="numeric" aria-label="Set ${si + 1} ${it.time ? "seconds" : "reps"}" data-f="reps" data-s="${si}" value="${esc(s.reps)}" placeholder="${esc(String(it.time || it.reps).split(" ")[0])}">
-        <input type="number" inputmode="decimal" aria-label="Set ${si + 1} weight" data-f="lb" data-s="${si}" value="${esc(s.lb)}" placeholder="${lastWeight(it.id) || "0"}">
+        <input type="number" inputmode="decimal" aria-label="Set ${si + 1} weight" data-f="lb" data-s="${si}" value="${esc(s.lb)}" placeholder="${goWeight(it) || "0"}">
         <button class="done ${s.done ? "on" : ""}" data-done="${si}" aria-label="Mark set ${si + 1} done" aria-pressed="${s.done}">${I.check}</button></div>`).join("")}</div>
       ${holdPlan(it) ? `<button class="btn small block primary" data-hold style="margin-top:6px">${I.clock} Start ${holdPlan(it).secs} second hold${holdPlan(it).sides > 1 ? ", each side" : ""}</button>` : ""}
       <button class="btn small block alldone" data-alldone style="margin-top:6px">${I.check} All sets done</button>
@@ -1090,7 +1124,7 @@
     const all = S.active.w.items.concat(S.active.w.pullup ? [S.active.w.pullup] : []);
     if (!s.reps) s.reps = String(all[idx].time || all[idx].reps).match(/\d+/)?.[0] || "";
     // A blank weight means they used the same weight as last time. Save it, so their progress history stays complete.
-    if (!s.lb && !all[idx].time) { const w = lastWeight(all[idx].id); if (w) s.lb = String(w); }
+    if (!s.lb && !all[idx].time) { const w = goWeight(all[idx]); if (w) s.lb = String(w); }
   }
 
   function swapInSession(idx, newId) {
@@ -1324,7 +1358,7 @@
         if (S.settings.voice) rec.voice = 1;
         S.sessions.push(rec); S.active = null; save(); close();
         if (f.share) shareCheckin(rec);
-        afterWorkout(rec);
+        afterWorkout(rec, recordBests(rec));
       };
     });
   }
@@ -1360,13 +1394,14 @@
 
   function lostLb() { const p = P(); const c = currentWeight(); return p.startLb && c ? Math.round((p.startLb - c) * 10) / 10 : null; }
 
-  function afterWorkout(rec) {
+  function afterWorkout(rec, bests = []) {
     const v = rec.feel === "Rough" || rec.pain ? Faith.random("struggle") : Faith.random("finish");
     const n = strengthCount();
     if (!rec.pain && rec.feel !== "Rough") confetti();
     modal(`<div class="bigcheck">${I.check}</div><h2 style="text-align:center">Logged. Well done.</h2><p class="muted" style="text-align:center">${esc(Coach.after(coachFacts({ total: n, rough: rec.feel === "Rough" }), Date.now() / 6e4 | 0))}</p>
       ${rec.pain ? `<div class="banner stop small">You noted pain. Skip or swap that exercise next time, and if it's sharp, swelling, or sticks around more than a couple of days, check with your doctor or a physical therapist.</div>` : ""}
       ${rec.effort >= 9 ? `<div class="banner warn small">That felt very hard. Next time, try lighter weights or fewer reps. Building up slowly keeps you safe and consistent.</div>` : ""}
+      ${bests.length ? `<div class="banner info small" style="margin-bottom:10px"><b>${bests.length > 1 ? "New personal bests!" : "New personal best!"}</b> ${bests.map(b => `${esc(EX[b.id].name)}: ${b.lb} lb, up from ${b.prev} lb.`).join(" ")} We added ${bests.length > 1 ? "them" : "it"} to your wins.</div>` : ""}
       ${verseCard(v, "A word for you")}
       ${S.settings.faith ? `<p class="small" style="font-style:italic">${esc(rec.feel === "Rough" ? PRAYERS.hard : PRAYERS.after)}</p>` : ""}
       ${S.community.token && isApproved() ? `<p class="small muted" style="text-align:center">Your accountability partners will see this workout.</p>` : ""}
@@ -1543,6 +1578,7 @@
         ${lost >= 4 ? `<p class="small" style="margin:10px 0 0">${pctLost() >= 1 ? `That's ${pctLost()}% of your starting weight. ` : ""}It's like setting down ${weighsLike(lost)} you used to carry everywhere.</p>` : ""}
         ${ws.length > 1 ? chart(ws) : `<p class="small muted" style="margin:10px 0 0">Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.</p>`}</div>
       ${winsCard()}
+      ${strengthCard()}
       ${measCard()}
       ${healthCard()}
       <div class="card" id="photos"></div>
@@ -2981,8 +3017,8 @@
       else if (!A.half && done * 2 >= live.length) { A.half = true; save(); extra = pickCheer("half"); }
     }
     const cues = EX[it.id].cues || [], tip = S.settings.vtips !== false && cues.length ? ` Tip. ${cues[(S.sessions.length + idx) % cues.length]}` : "";
-    const hold = holdPlan(it);
-    say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.${tip}${hold ? " Tap start hold when you're in position." : ""}`);
+    const hold = holdPlan(it), wt = weightTip(it), heavy = wt ? ` ${wt.voice}` : "";
+    say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.${heavy}${tip}${hold ? " Tap start hold when you're in position." : ""}`);
     midSetCue(idx, 40);
   }
   function fillVoices() {
@@ -3174,7 +3210,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 44</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 45</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
