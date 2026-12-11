@@ -67,6 +67,11 @@ function localNow(tz, d = new Date()) {
   return { iso: `${g('year')}-${g('month')}-${g('day')}`, dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), hour: Number(g('hour')) % 24 }
 }
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+// The moment a local calendar day starts, as a UTC timestamp. Good to the hour, which covers US time zones.
+function dayStartUtc(iso, tz) {
+  const guess = Date.parse(iso + 'T00:00:00Z'), l = localNow(tz, new Date(guess))
+  return new Date(guess - (Date.parse(l.iso + 'T00:00:00Z') + l.hour * 3600e3 - guess)).toISOString()
+}
 const mondayOf = (iso, dow) => addDays(iso, -((dow + 6) % 7))
 const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5)
 
@@ -82,13 +87,15 @@ function statsView(u) {
 function cleanStats(s) {
   if (!s || typeof s !== 'object') return null
   const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : null)
+  const dates = (v) => (Array.isArray(v) ? v.map(date).filter(Boolean).slice(0, 14) : [])
   const n = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)))
   return { week: date(s.week), done: n(s.done, 14), goal: n(s.goal, 7) || 3, moves: n(s.moves, 14), last: date(s.last), streak: n(s.streak, 520),
     lost: Math.max(-999, Math.min(999, Math.round((Number(s.lost) || 0) * 10) / 10)), days: Array.isArray(s.days) ? s.days.map(Number).filter((d) => d >= 0 && d <= 6).slice(0, 7) : [],
     next: /^[ABC]$/.test(s.next) ? s.next : 'A', mins: n(s.mins, 120), name: clean(s.name, 30),
     total: n(s.total, 10000), wins: n(s.wins, 10000), why: clean(s.why, 160), start: date(s.start), hard: date(s.hard),
     faith: s.faith === 0 ? 0 : 1, plateau: s.plateau ? 1 : 0, ready: s.ready ? 1 : 0, pause: date(s.pause),
-    vc: n(s.vc, 100), vo: s.vo ? 1 : 0, tired: n(s.tired, 100) }
+    vc: n(s.vc, 100), vo: s.vo ? 1 : 0, tired: n(s.tired, 100),
+    off: dates(s.off), on: dates(s.on) }
 }
 
 export default async function handler(req, res) {
@@ -349,9 +356,10 @@ export default async function handler(req, res) {
     }
   }
 
-  async function logActivity(uid, kind) {
+  // Each day is counted on the person's own calendar, not London's.
+  async function logActivity(u, kind) {
     if (!ACT_KINDS.has(kind)) return
-    try { await db.from('fit_activity').upsert({ user_id: uid, day: new Date().toISOString().slice(0, 10), kind }, { onConflict: 'user_id,day,kind', ignoreDuplicates: true }) } catch (e) { /* table not there yet */ }
+    try { await db.from('fit_activity').upsert({ user_id: u.id, day: localNow(u.tz).iso, kind }, { onConflict: 'user_id,day,kind', ignoreDuplicates: true }) } catch (e) { /* table not there yet */ }
   }
 
 
@@ -437,7 +445,7 @@ export default async function handler(req, res) {
         // The person's own plan, history, and settings, so the website and the phone app match.
         const u = await auth()
         const row = await run(db.from('fit_users').select('app_data, app_data_at').eq('id', u.id).single())
-        await logActivity(u.id, 'open')
+        await logActivity(u, 'open')
         return json(res, 200, { data: row.app_data || null, at: row.app_data_at ? new Date(row.app_data_at).getTime() : 0 })
       }
       case 'sync_put': {
@@ -1079,14 +1087,16 @@ export default async function handler(req, res) {
       }
       case 'track': {
         const u = await auth()
-        await logActivity(u.id, String(b.kind || ''))
+        await logActivity(u, String(b.kind || ''))
         return json(res, 200, { ok: true })
       }
       case 'admin_activity': {
         const u = await auth(); admin(u)
         const days = [7, 30, 90].includes(parseInt(b.days, 10)) ? parseInt(b.days, 10) : 30
-        const today = new Date().toISOString().slice(0, 10)
-        const start = addDays(today, -(days - 1)), sinceIso = start + 'T00:00:00Z'
+        // Days follow the admin's own time zone, so "today" doesn't roll over at 7 or 8 in the evening in Ohio.
+        const today = localNow(u.tz).iso
+        const start = addDays(today, -(days - 1)), sinceIso = dayStartUtc(start, u.tz), since = Date.parse(sinceIso)
+        const onOrAfter = (t) => !!t && Date.parse(t) >= since
         const list = []; for (let d = start; d <= today; d = addDays(d, 1)) list.push(d)
         const count = async (q) => { const { count: n } = await q; return n || 0 }
         // Supabase returns at most 1000 rows per request, so read big lists a page at a time.
@@ -1129,9 +1139,9 @@ export default async function handler(req, res) {
           days, start, today, tracking,
           people: {
             members: approved.length, pending: users.filter((x) => x.status === 'pending').length,
-            joined: users.filter((x) => x.created_at >= sinceIso).length,
-            active: users.filter((x) => x.last_seen >= sinceIso).length,
-            today: users.filter((x) => String(x.last_seen).slice(0, 10) === today).length,
+            joined: users.filter((x) => onOrAfter(x.created_at)).length,
+            active: users.filter((x) => onOrAfter(x.last_seen)).length,
+            today: users.filter((x) => x.last_seen && localNow(u.tz, new Date(x.last_seen)).iso === today).length,
             signins, reminders: new Set(pushRows.map((r) => r.user_id)).size
           },
           exercise: { workouts, moves, minutes, weighins, people: loggers.size },
@@ -1249,7 +1259,8 @@ export default async function handler(req, res) {
           const viaPush = pushIds.has(u.id), viaMail = !viaPush && !!u.email && pr.mail !== false
           if (!viaPush && !viaMail) continue
           const goal = s.goal || 3
-          const planned = (s.days || []).includes(ln.dow)
+          // A workout moved for one week counts on the new day and not on the old one.
+          const planned = (s.on || []).includes(ln.iso) || ((s.days || []).includes(ln.dow) && !(s.off || []).includes(ln.iso))
           const done = s.week === mondayOf(ln.iso, ln.dow) ? s.done || 0 : 0
           const loggedToday = s.last === ln.iso
           if (s.pause && s.pause >= ln.iso) continue
