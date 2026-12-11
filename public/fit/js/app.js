@@ -1682,7 +1682,7 @@
     app.innerHTML = `${header("Progress", "Every step counts")}
       <div class="card statgrid"><div class="stat"><b>${total}</b><span>Workouts</span></div><div class="stat"><b>${mins}</b><span>Minutes</span></div><div class="stat"><b>${streakWeeks()}</b><span>Week streak</span></div></div>
       <div class="card"><div class="row between"><h3 style="margin:0">Weight</h3><button class="btn small" id="addw">Log weight</button></div>
-        ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:var(--green)">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b>${lost >= 5 ? ` <button class="linkbtn small" id="sharelb">Share</button>` : ""}</div>` : ""}${p.goalLb ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
+        ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:${lost > 0 ? "var(--green)" : "var(--text)"}">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b>${lost >= 5 ? ` <button class="linkbtn small" id="sharelb">Share</button>` : ""}</div>` : ""}${p.goalLb ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
         ${lost >= 4 ? `<p class="small" style="margin:10px 0 0">${pctLost() >= 1 ? `That's ${pctLost()}% of your starting weight. ` : ""}It's like setting down ${weighsLike(lost)} you used to carry everywhere.</p>` : ""}
         ${ws.length > 1 ? chart(ws) : `<p class="small muted" style="margin:10px 0 0">Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.</p>`}</div>
       ${winsCard()}
@@ -2599,6 +2599,7 @@
     if (!S.community.token) return;
     let r; try { r = await api("devotions"); } catch (e) { if (location.hash.startsWith("#/devotions")) app.innerHTML = (S.settings.faith ? top : header("Devotionals", "", { back: "#/today" })) + `<p class="lbl">From the church</p><div class="card small muted">${esc(navigator.onLine ? e.message : "You're offline. Posts from the church show up here when you're back online.")}</div>`; return; }
     if (!location.hash.startsWith("#/devotions")) return;
+    r.devotions = Array.isArray(r.devotions) ? r.devotions : [];
     if (r.devotions[0]) { S.settings.devoSeen = r.devotions[0].id; save(false); }
     app.innerHTML = (S.settings.faith ? top : `${header("Devotionals", "Faith for the journey", { back: "#/today" })}`) + `
       ${r.admin || r.devotions.length ? `<p class="lbl">From the church</p>` : ""}
@@ -3391,7 +3392,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 49</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 50</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -3670,6 +3671,17 @@
   applyTheme();
   if (S.plan && S.profile) { const fresh = Planner.build(S.profile, S.plan.startDate); S.plan = Object.assign(fresh, { startDate: S.plan.startDate }); }
   render();
+  // The year of devotionals is the biggest file, so it loads after the first screen is up, then fills in.
+  (() => {
+    if (typeof DAILY !== "undefined") return;
+    const me = document.querySelector('script[src*="js/app.js"]'), v = me && (me.getAttribute("src").match(/v=(\d+)/) || [])[1];
+    const el = document.createElement("script"); el.src = "js/devotions.js" + (v ? "?v=" + v : ""); el.async = true;
+    el.onload = () => {
+      const name = (location.hash.replace(/^#\/?/, "") || "today").split("/")[0], typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+      if (["today", "devotions"].includes(name) && !$(".modal-bg") && !typing) render();
+    };
+    document.head.appendChild(el);
+  })();
   if (S.community.token) syncPull(true);
   // Refresh who's signed in each time the app opens or comes back, so a new admin, an approval, or a name change shows right away.
   async function refreshMe() {
