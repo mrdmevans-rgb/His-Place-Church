@@ -2180,10 +2180,19 @@
   ];
   const BADGE_CLIP = { w1: "first_workout", s4: "streak4", v1: "wins", l10: "lb10", l50: "lb50", l100: "lb100" };
   const daveClip = id => DAVE_READY.has(id) ? DAVE_CLIPS.find(c => c.id === id) || null : null;
-  function daveCard(id, label) {
+  // Each message is meant for a moment: a first workout, a milestone, a hard day. It's shown then, remembered,
+  // and only after that does it show up in the Messages from Pastor Dave list for that person.
+  function daveGot() {
+    const got = new Set(["welcome", ...(S.settings.daveGot || [])]);
+    if ((P().limits || []).includes("seated")) got.add("seated");
+    (S.badges || []).forEach(b => { if (BADGE_CLIP[b]) got.add(BADGE_CLIP[b]); });
+    return got;
+  }
+  function daveCard(id, label, listing) {
     const c = daveClip(id); if (!c) return "";
     // These mention God or Scripture, so they stay hidden for people who turned faith content off.
     if (S.settings.faith === false && ["rough_day", "tired", "prayer_walk"].includes(id)) return "";
+    if (!listing && !(S.settings.daveGot || []).includes(id)) { S.settings.daveGot = [...(S.settings.daveGot || []), id]; save(); }
     return `<div class="davecard"><div class="vlabel">${esc(label || "A word from Pastor Dave")}</div><b>${esc(c.title)}</b>
       <audio controls preload="none" src="audio/dave/${c.id}.m4a?v=44"></audio>
       <details class="tips"><summary>Read it instead</summary><div class="in small">${esc(c.text)}</div></details></div>`;
@@ -2432,7 +2441,14 @@
       <div class="card glow storyhero"><div class="storynums"><div><b>557</b><span>pounds at the start</span></div><div class="arrow">${ARROW}</div><div><b>282</b><span>pounds today</span></div></div>
         <div class="row wrap" style="justify-content:center;gap:8px;margin-top:14px"><span class="pill green">275 pounds gone</span><span class="pill blue">7X shirt to 2X</span><span class="pill gold">About a year and a half</span></div></div>
       <div class="card story">${STORY.map(p => `<p>${esc(p)}</p>`).join("")}<p class="sig">Dave</p></div>
-      ${DAVE_CLIPS.some(c => daveClip(c.id)) ? `<div class="card"><h3>Messages from Pastor Dave</h3>${DAVE_CLIPS.filter(c => daveClip(c.id)).map(c => daveCard(c.id, " ")).join("")}</div>` : ""}
+      ${(() => {
+        const admin = !!(S.community.user && S.community.user.admin), got = daveGot();
+        const mine = DAVE_CLIPS.filter(c => daveClip(c.id) && (admin || got.has(c.id))).map(c => daveCard(c.id, " ", true)).filter(Boolean);
+        const more = DAVE_CLIPS.filter(c => daveClip(c.id) && !got.has(c.id)).length;
+        if (!mine.length) return "";
+        return `<div class="card"><h3>Messages from Pastor Dave</h3>${admin ? `<p class="tiny muted" style="margin-top:-4px">You can see all of these because you're an admin. Members only see the ones they've reached.</p>` : ""}${mine.join("")}
+          ${!admin && more ? `<p class="small muted" style="margin:10px 0 0">Pastor Dave has more to say along the way. Each message shows up when the moment's right, like after your first workout or a big milestone, and then it's saved here for you.</p>` : ""}</div>`;
+      })()}
       ${verseCard(VERSES.find(v => v.ref === "Isaiah 40:31") || VERSES[0], "The verse behind the name")}
       <a class="btn primary block" href="${S.profile ? "#/today" : "#/disclaimer"}">${S.profile ? "Back to today" : "Start where you are"}</a>`;
   };
@@ -3375,7 +3391,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 48</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 49</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
