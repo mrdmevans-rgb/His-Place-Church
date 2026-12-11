@@ -3225,7 +3225,7 @@
     }
     const cues = EX[it.id].cues || [], tip = S.settings.vtips !== false && cues.length ? ` Tip. ${cues[(S.sessions.length + idx) % cues.length]}` : "";
     const hold = holdPlan(it), wt = weightTip(it), heavy = wt ? ` ${wt.voice}` : "";
-    say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.${heavy}${tip}${hold ? " Tap start hold when you're in position." : ""}`);
+    say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.${heavy}${tip}${hold ? " Tap start hold and I'll count you in." : ""}`);
     midSetCue(idx, 40);
   }
   function fillVoices() {
@@ -3271,11 +3271,15 @@
     const si = rec.sets.findIndex(x => !x.done); if (si < 0) return;
     clearMid(); stopHold(); clearInterval(timerInt); const rt = $(".timer"); if (rt) rt.remove();
     const typed = Number(rec.sets[si].reps) || 0, secs = typed >= 5 && typed <= 300 ? typed : plan.secs;
-    let side = 1, t = secs, phase = "hold", held = 0;
+    // A few seconds to get set first. It takes a moment to grab the bar or get down into a plank.
+    const READY = 5;
+    let side = 1, t = READY, phase = "ready", held = 0;
     const el = document.createElement("div"); el.className = "timer holdt"; document.body.appendChild(el);
     const draw = () => {
-      el.innerHTML = `<b>${phase === "switch" ? "Switch" : Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0")}</b><div class="grow small">${phase === "switch" ? "Switch sides. Get set." : `Hold${plan.sides > 1 ? (side === 1 ? ", first side" : ", second side") : ""}. Breathe steady.`}</div><button class="btn small" id="h10">+10s</button><button class="btn small ghost" id="hstop">Stop</button>`;
-      $("#h10", el).onclick = () => { if (phase === "hold") { t += 10; draw(); } };
+      const wait = phase !== "hold";
+      el.innerHTML = `<b>${wait ? t : Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0")}</b><div class="grow small">${phase === "switch" ? "Switch sides. Get set." : phase === "ready" ? `Get in position.${plan.sides > 1 ? " First side." : ""}` : `Hold${plan.sides > 1 ? (side === 1 ? ", first side" : ", second side") : ""}. Breathe steady.`}</div>${wait ? `<button class="btn small" id="hgo">Go now</button>` : `<button class="btn small" id="h10">+10s</button>`}<button class="btn small ghost" id="hstop">Stop</button>`;
+      if (wait) $("#hgo", el).onclick = () => go1();
+      else $("#h10", el).onclick = () => { t += 10; draw(); };
       $("#hstop", el).onclick = () => finish(true);
     };
     const finish = early => {
@@ -3287,10 +3291,24 @@
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
       const btn = $(`.ex[data-idx="${idx}"] [data-done="${si}"]`); if (btn) btn.click();
     };
-    say(`Go. Hold for ${secs} seconds${plan.sides > 1 ? " on this side" : ""}.`);
+    // Start the actual hold, either when the count runs out or when they tap Go now.
+    const go1 = () => {
+      const second = phase === "switch";
+      phase = "hold"; t = secs;
+      if (second) { side = 2; say("Go. Second side."); }
+      else say(`Go. Hold for ${secs} seconds${plan.sides > 1 ? " on this side" : ""}.`);
+      if (navigator.vibrate) navigator.vibrate(150);
+      draw();
+    };
+    say(`Get set. ${t}`);
     draw();
     holdInt = setInterval(() => {
-      if (phase === "switch") { t--; if (t <= 0) { phase = "hold"; side = 2; t = secs; say("Go. Second side."); } draw(); return; }
+      if (phase !== "hold") {
+        t--;
+        if (t <= 0) return go1();
+        if (t <= 3 || phase === "ready") say(String(t));
+        return draw();
+      }
       t--; held++;
       if (t === Math.floor(secs / 2) && secs >= 20 && cheerOn()) say(pickCheer("hold"));
       else if (t === 10 && secs > 15) say("10 seconds left.");
@@ -3417,7 +3435,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 51</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 52</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
