@@ -679,7 +679,7 @@
     const fn = routes[name] || routes.today;
     const showTabs = !["welcome", "disclaimer", "setup", "workout", "story", "install"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
-    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (["forum", "community", "challenges", "devotions"].includes(name) && a.dataset.r === "partners")));
+    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions"].includes(name) && a.dataset.r === "partners")));
     window.scrollTo(0, 0);
     fn(arg);
   }
@@ -906,6 +906,7 @@
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
       </div></div>
       ${guideCard()}
+      ${recapCard()}
       ${setupCard()}
       ${checkinCard()}
       <div id="dtoday"></div>
@@ -935,7 +936,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
@@ -1055,6 +1056,61 @@
     bests.forEach(b => S.wins.push({ id: uid(), date: rec.date, key: "pb", ex: b.id, text: `New best: ${EX[b.id].name} at ${b.lb} lb, up from ${b.prev} lb` }));
     save(); return bests;
   }
+  // Month by month: what someone did, in numbers they can be proud of and share.
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const ymOf = iso => iso.slice(0, 7), monthName = ym => MONTHS[Number(ym.slice(5, 7)) - 1];
+  const prevYm = ym => { const d = new Date(ym + "-15T12:00:00"); d.setMonth(d.getMonth() - 1); return isoOf(d).slice(0, 7); };
+  function weightOn(iso) { const w = [...S.weights].filter(x => x.date <= iso).sort((a, b) => a.date < b.date ? -1 : 1).pop(); return w ? w.lb : null; }
+  function monthStats(ym) {
+    const inM = x => x && x.date && ymOf(x.date) === ym;
+    const ss = S.sessions.filter(inM), acts = S.activities.filter(inM);
+    const workouts = ss.filter(x => x.type === "strength").length, moves = acts.length;
+    const minutes = ss.reduce((a, x) => a + (x.minutes || 0), 0) + acts.reduce((a, x) => a + (Number(x.minutes) || 0), 0);
+    const days = new Set([...ss, ...acts].map(x => x.date)).size;
+    const before = weightOn(plusDays(ym + "-01", -1)) || (S.plan && ymOf(S.plan.startDate) === ym ? Number(P().startLb) || null : null) || ([...S.weights].filter(inM).sort((a, b) => a.date < b.date ? -1 : 1)[0] || {}).lb || null;
+    const after = [...S.weights].filter(inM).sort((a, b) => a.date < b.date ? -1 : 1).pop();
+    const lost = before && after ? Math.round((before - after.lb) * 10) / 10 : 0;
+    const ws = winsList().filter(inM), pbs = ws.filter(w => w.key === "pb").length;
+    return { ym, workouts, moves, minutes, days, lost, pbs, wins: ws.length - pbs, any: workouts + moves > 0 };
+  }
+  function recapLines(m) {
+    const parts = [];
+    if (m.moves) parts.push(m.moves > 1 ? `${m.moves} walks and cardio sessions` : "1 walk or cardio session");
+    if (m.minutes) parts.push(`${m.minutes.toLocaleString()} active minutes`);
+    if (m.lost > 0) parts.push(`${m.lost} pounds down`);
+    if (m.pbs) parts.push(`${m.pbs} personal best${m.pbs > 1 ? "s" : ""}`);
+    if (m.wins) parts.push(`${m.wins} win${m.wins > 1 ? "s" : ""} beyond the scale`);
+    return parts;
+  }
+  function recapPicture(m) {
+    const name = monthName(m.ym), rest = recapLines(m).filter(x => !(m.workouts && /walk/.test(x)));
+    const card = m.workouts ? { big: String(m.workouts), title: `workout${m.workouts > 1 ? "s" : ""} in ${name}` } : { big: `${m.minutes} min`, title: `active in ${name}` };
+    shareCard({ ...card, sub: rest.length ? rest.slice(0, 3).join(". ") + "." : "Showing up, one day at a time." });
+  }
+  function recapCard() {
+    const t = todayISO(); if (Number(t.slice(8)) > 7) return "";
+    const ym = prevYm(ymOf(t)); if (S.settings.recapSeen === ym) return "";
+    const m = monthStats(ym); if (!m.any) return "";
+    const lines = recapLines(m);
+    return `<div class="card glow"><span class="pill green">Your ${monthName(ym)}</span>
+      <h2 style="margin-top:10px">${m.workouts ? `${m.workouts} workout${m.workouts > 1 ? "s" : ""}` : `${m.minutes} active minutes`} in ${monthName(ym)}</h2>
+      ${lines.length ? `<ul class="mini">${lines.filter(x => m.workouts || !/active minutes/.test(x)).map(x => `<li><span class="grow">${esc(x[0].toUpperCase() + x.slice(1))}</span></li>`).join("")}</ul>` : ""}
+      <p class="small muted">${m.days} active day${m.days > 1 ? "s" : ""} in all. That's what showing up looks like.</p>
+      <div class="row" style="gap:8px"><button class="btn primary grow" data-recap="${ym}">${I.up} Share it</button><button class="btn ghost grow" id="recapok">Got it</button></div></div>`;
+  }
+  function monthsCard() {
+    const t = todayISO(), out = []; let ym = ymOf(t);
+    for (let i = 0; i < 6; i++) { const m = monthStats(ym); if (m.any) out.push(m); ym = prevYm(ym); }
+    if (!out.length) return "";
+    return `<div class="card"><h3 style="margin:0">Month by month</h3><ul class="list" style="margin-top:8px">${out.map(m => `<li class="row between" style="gap:10px"><div class="grow"><b class="small">${monthName(m.ym)}${m.ym === ymOf(t) ? " so far" : ""}</b>
+      <div class="tiny muted">${[m.workouts ? `${m.workouts} workout${m.workouts > 1 ? "s" : ""}` : "", ...recapLines(m)].filter(Boolean).slice(0, 4).join(", ")}</div></div>
+      <button class="btn small ghost" data-recap="${m.ym}" aria-label="Share ${monthName(m.ym)}">${I.up}</button></li>`).join("")}</ul></div>`;
+  }
+  function bindRecap() {
+    $$("[data-recap]").forEach(b => b.onclick = () => recapPicture(monthStats(b.dataset.recap)));
+    if ($("#recapok")) $("#recapok").onclick = () => { S.settings.recapSeen = prevYm(ymOf(todayISO())); save(); render(); };
+  }
+
   function strengthCard() {
     const list = Object.values(liftLog()).sort((a, b) => (b.best - b.first) / b.first - (a.best - a.first) / a.first || b.times - a.times);
     if (!list.length) return "";
@@ -1441,13 +1497,25 @@
     modal(`<div class="bigcheck">${I.check}</div><h2 style="text-align:center">Logged. Well done.</h2><p class="muted" style="text-align:center">${esc(Coach.after(coachFacts({ total: n, rough: rec.feel === "Rough" }), Date.now() / 6e4 | 0))}</p>
       ${rec.pain ? `<div class="banner stop small">You noted pain. Skip or swap that exercise next time, and if it's sharp, swelling, or sticks around more than a couple of days, check with your doctor or a physical therapist.</div>` : ""}
       ${rec.effort >= 9 ? `<div class="banner warn small">That felt very hard. Next time, try lighter weights or fewer reps. Building up slowly keeps you safe and consistent.</div>` : ""}
-      ${bests.length ? `<div class="banner info small" style="margin-bottom:10px"><b>${bests.length > 1 ? "New personal bests!" : "New personal best!"}</b> ${bests.map(b => `${esc(EX[b.id].name)}: ${b.lb} lb, up from ${b.prev} lb.`).join(" ")} We added ${bests.length > 1 ? "them" : "it"} to your wins.</div>` : ""}
+      ${bests.length ? `<div class="banner info small" style="margin-bottom:10px"><b>${bests.length > 1 ? "New personal bests!" : "New personal best!"}</b> ${bests.map(b => `${esc(EX[b.id].name)}: ${b.lb} lb, up from ${b.prev} lb.`).join(" ")} We added ${bests.length > 1 ? "them" : "it"} to your wins.
+        <div class="row wrap" style="gap:8px;margin-top:10px">${S.community.token && isApproved() ? `<button class="btn small" id="pbtell">Tell my partners</button>` : ""}<button class="btn small ghost" id="pbpic">Make a picture</button></div></div>` : ""}
       ${verseCard(v, "A word for you")}
       ${S.settings.faith ? `<p class="small" style="font-style:italic">${esc(rec.feel === "Rough" ? PRAYERS.hard : PRAYERS.after)}</p>` : ""}
       ${S.community.token && isApproved() ? `<p class="small muted" style="text-align:center">Your accountability partners will see this workout.</p>` : ""}
       ${!S.settings.pushOn ? `<a class="btn block" href="#/settings" data-close style="margin-bottom:8px">${I.bell} Get workout day reminders</a>` : ""}
       <button class="btn primary block" data-close>Done</button>`);
+    if (bests.length) bindBests(bests);
     go("#/today");
+  }
+  function bindBests(bests) {
+    const top = bests.slice().sort((a, b) => (b.lb - b.prev) - (a.lb - a.prev))[0];
+    if ($("#pbtell")) $("#pbtell").onclick = e => {
+      const btn = e.currentTarget; btn.disabled = true;
+      const body = (bests.length > 1 ? "New personal bests today. " : "New personal best today. ") + bests.map(b => `${EX[b.id].name}: ${b.lb} lb, up from ${b.prev} lb.`).join(" ");
+      api("share_milestone", { body }).then(r => { btn.textContent = r.partners ? "Sent" : "No partners yet"; toast(r.partners ? "Your partners will see it." : "You don't have a partner yet. Find one on the Partners page."); })
+        .catch(err => { btn.disabled = false; toast(err.message || "That didn't go through. Try again in a minute."); });
+    };
+    if ($("#pbpic")) $("#pbpic").onclick = () => shareCard({ big: `${top.lb} lb`, title: `New best on ${EX[top.id].name}`, sub: `Up from ${top.prev} lb. Getting stronger, one workout at a time.` });
   }
 
   function logActivity(date) {
@@ -1619,6 +1687,7 @@
         ${ws.length > 1 ? chart(ws) : `<p class="small muted" style="margin:10px 0 0">Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.</p>`}</div>
       ${winsCard()}
       ${strengthCard()}
+      ${monthsCard()}
       ${measCard()}
       ${healthCard()}
       <div class="card" id="photos"></div>
@@ -2294,6 +2363,55 @@
     $("#pprint").onclick = () => { track("print"); window.print(); };
   };
 
+  // ---------- A one or two page summary to hand the doctor ----------
+  routes.docreport = () => {
+    if (!S.plan) { go("#/today"); return; }
+    const p = P(), t = todayISO(), hl = healthList(), ml = measList();
+    const wl = [...S.weights].sort((a, b) => a.date < b.date ? -1 : 1);
+    const startLb = Number(p.startLb) || (wl[0] && wl[0].lb) || null, cur = currentWeight();
+    const lowest = wl.length ? Math.min(...wl.map(w => w.lb)) : null;
+    const long = iso => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    // Twelve weeks, oldest first.
+    const ws0 = weekStart(), weeks = [];
+    for (let i = 11; i >= 0; i--) {
+      const a = new Date(ws0); a.setDate(a.getDate() - i * 7); const from = isoOf(a), to = plusDays(from, 6);
+      if (to < S.plan.startDate) continue;
+      const inW = x => x.date >= from && x.date <= to, ss = S.sessions.filter(inW), acts = S.activities.filter(inW);
+      weeks.push({ from, str: ss.filter(x => x.type === "strength").length, moves: acts.length, mins: ss.reduce((q, x) => q + (x.minutes || 0), 0) + acts.reduce((q, x) => q + (Number(x.minutes) || 0), 0), now: from === isoOf(ws0) });
+    }
+    const full = weeks.filter(w => !w.now), avg = k => full.length ? Math.round(full.reduce((q, w) => q + w[k], 0) / full.length * 10) / 10 : 0;
+    const lifts = Object.values(liftLog()).filter(e => e.best > e.first).sort((a, b) => (b.best - b.first) / b.first - (a.best - a.first) / a.first).slice(0, 6);
+    const since90 = plusDays(t, -90);
+    const pain = S.sessions.filter(x => x.date >= since90 && (x.pain || (x.skipped || []).some(k => k.why === "hurt"))).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 8);
+    const efforts = S.sessions.filter(x => x.date >= since90 && x.effort), effAvg = efforts.length ? Math.round(efforts.reduce((q, x) => q + x.effort, 0) / efforts.length * 10) / 10 : 0;
+    const limits = (p.limits || []).filter(l => l !== "seated");
+    const measRows = MEAS.map(([k, l]) => { const a = ml.find(m => m[k]), b = [...ml].reverse().find(m => m[k]); return a && b ? { l, a, b, k } : null; }).filter(Boolean);
+    const hRow = m => `<tr><td>${long(m.date)}</td><td>${m.sys ? m.sys + "/" + m.dia : ""}</td><td>${m.a1c ? m.a1c + "%" : ""}</td><td>${m.rhr || ""}</td></tr>`;
+    app.innerHTML = `<div class="noprint">${header("Report for my doctor", "Your numbers on one page", { back: "#/log" })}
+      <div class="card"><p class="small">Bring this to your next checkup. It shows your weight, your doctor numbers, how often you've been moving, and anything that hurt, so your doctor sees the whole picture in a minute or two. On a phone, tap Print, then pick your printer or save it as a PDF to email or show on your phone.</p>
+      <button class="btn primary block" id="dprint">Print or save as PDF</button>
+      <p class="tiny muted" style="margin:10px 0 0">Everything here comes from what you logged in the app. Nothing is sent anywhere unless you print or share it.</p></div></div>
+      <div class="printpage docreport">
+        <h1>Exercise and health summary${p.name ? ` for ${esc(p.name)}` : ""}</h1>
+        <p class="psub">Printed ${long(t)}. Started a guided exercise plan on ${long(S.plan.startDate)}. ${S.plan.strengthDays} strength workouts a week planned, about ${S.plan.minutes} minutes each${S.plan.moveDays ? `, plus ${S.plan.moveDays} walking day${S.plan.moveDays > 1 ? "s" : ""}` : ""}. Everything below was logged by the patient in ${APP}, a free exercise app from His Place Church, and is self reported.</p>
+        <div class="${(startLb || cur) && hl.length ? "dtop" : ""}"><div>${startLb || cur ? `<h2>Weight</h2><div class="dstats">
+          ${startLb ? `<div><span>At the start</span><b>${startLb} lb</b></div>` : ""}${cur ? `<div><span>Most recent</span><b>${cur} lb</b>${wl.length ? `<em>${long(wl[wl.length - 1].date)}</em>` : ""}</div>` : ""}
+          ${startLb && cur && startLb !== cur ? `<div><span>Change</span><b>${cur < startLb ? "Down " : "Up "}${Math.abs(Math.round((startLb - cur) * 10) / 10)} lb</b></div>` : ""}${lowest && lowest < cur ? `<div><span>Lowest logged</span><b>${lowest} lb</b></div>` : ""}</div>` : ""}</div>
+        <div>${hl.length ? `<h2>Blood pressure, A1C, and resting pulse</h2><table class="dtable"><tr><th>Date</th><th>Blood pressure</th><th>A1C</th><th>Resting pulse</th></tr>${(hl.length > 8 ? [hl[0], ...hl.slice(-7)] : hl).map(hRow).join("")}</table>${hl.length > 8 ? `<p class="pnote">Showing the first reading and the latest seven of ${hl.length}.</p>` : ""}` : ""}</div></div>
+        ${measRows.length ? `<h2>Measurements, in inches</h2><table class="dtable"><tr><th></th><th>First</th><th>Latest</th></tr>${measRows.map(x => `<tr><td>${esc(x.l)}</td><td>${x.a[x.k]} (${long(x.a.date)})</td><td>${x.b[x.k]} (${long(x.b.date)})</td></tr>`).join("")}</table>` : ""}
+        <h2>Activity, week by week</h2>
+        ${full.length ? `<p class="psub">Over the last ${full.length} full week${full.length > 1 ? "s" : ""}: ${avg("str")} strength workouts and ${Math.round(avg("mins"))} active minutes a week on average${efforts.length ? `. Average effort in the last 90 days was ${effAvg} out of 10` : ""}.</p>` : ""}
+        <div class="${weeks.length > 6 ? "dcols" : ""}">${(weeks.length > 6 ? [weeks.slice(0, Math.ceil(weeks.length / 2)), weeks.slice(Math.ceil(weeks.length / 2))] : [weeks]).map(half => `<table class="dtable"><tr><th>Week of</th><th>Workouts</th><th>Walks, cardio</th><th>Minutes</th></tr>${half.map(w => `<tr><td>${long(w.from).replace(/, \d{4}$/, "")}${w.now ? " (so far)" : ""}</td><td>${w.str}</td><td>${w.moves}</td><td>${w.mins}</td></tr>`).join("")}</table>`).join("")}</div>
+        ${lifts.length ? `<h2>Strength gains</h2><table class="dtable"><tr><th>Exercise</th><th>First weight</th><th>Best weight</th></tr>${lifts.map(e => `<tr><td>${esc(EX[e.id].name)}</td><td>${e.first} lb</td><td>${e.best} lb</td></tr>`).join("")}</table>` : ""}
+        <h2>Pain and limits</h2>
+        <p class="psub">${limits.length ? `Working around: ${limits.map(l => esc(partName(l).toLowerCase())).join(", ")}. ` : ""}${pain.length ? `Pain or discomfort was noted in ${pain.length} workout${pain.length > 1 ? "s" : ""} in the last 90 days:` : "No pain was noted in any workout in the last 90 days."}</p>
+        ${pain.length ? `<table class="dtable"><tr><th>Date</th><th>What happened</th></tr>${pain.map(x => { const sk = (x.skipped || []).filter(k => k.why === "hurt").map(k => EX[k.id] ? EX[k.id].name : "").filter(Boolean); return `<tr><td>${long(x.date)}</td><td class="dleft">${[x.pain ? "Marked something hurt" : "", sk.length ? "Skipped because it didn't feel right: " + esc(sk.join(", ")) : "", x.notes ? "Note: " + esc(x.notes.slice(0, 140)) : ""].filter(Boolean).join(". ")}</td></tr>`; }).join("")}</table>` : ""}
+        <h2>Questions for my doctor</h2>
+        <div class="dlines"><i></i><i></i><i></i></div>
+      </div>`;
+    $("#dprint").onclick = () => { track("print"); window.print(); };
+  };
+
   // ---------- Dave's story ----------
   const ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const STORY = [
@@ -2893,7 +3011,8 @@
     const rows = HEALTH.filter(([k]) => lastOf(k)).map(([k, l, show]) => { const a = firstOf(k), b = lastOf(k); return `<div class="mrow"><span>${l}</span><b>${show(b)}</b><span class="muted tiny">${a !== b ? "was " + show(a) : fmtDate(b.date)}</span></div>`; });
     return `<div class="card"><div class="row between"><h3 style="margin:0">Doctor numbers</h3><button class="btn small" id="addh">${I.plus} Add</button></div>
       ${rows.length ? `<div class="mgrid">${rows.join("")}</div><p class="tiny muted" style="margin:8px 0 0">Only you can see these. Your doctor is the one to tell you what they mean for you.</p>`
-        : `<p class="small muted" style="margin:8px 0 0">Blood pressure, A1C, and resting heart rate often get better before the scale shows much. Add your numbers after a checkup and watch them change. Only you can see these.</p>`}</div>`;
+        : `<p class="small muted" style="margin:8px 0 0">Blood pressure, A1C, and resting heart rate often get better before the scale shows much. Add your numbers after a checkup and watch them change. Only you can see these.</p>`}
+      ${S.sessions.length || S.weights.length || list.length ? `<a class="btn block" href="#/docreport" style="margin-top:12px">${I.log} Report for my doctor</a>` : ""}</div>`;
   }
   function healthModal() {
     const list = healthList();
@@ -3250,7 +3369,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 46</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 47</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
