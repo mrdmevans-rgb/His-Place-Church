@@ -508,3 +508,14 @@
 .m-check-right span { color: var(--sage); font-weight: 700; }
 .m-check-wrong span { color: var(--oxblood); text-decoration: line-through; }
 .m-check-result { border-color: var(--gold); }
+
+/* Bible words */
+.m-word summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.m-word summary strong { font-size: 1.05rem; }
+.m-word p { line-height: 1.6; margin: 6px 0; }
+.m-word-orig { list-style: none; padding: 0; margin: 12px 0 4px; display: grid; gap: 6px; }
+.m-word-orig li { line-height: 1.5; }
+.m-word-orig a { white-space: nowrap; }
+.m-word-script { font-size: 1.25rem; font-family: 'SBL Greek', 'Noto Serif', 'Times New Roman', serif; }
+.m-word-h { font-size: 0.95rem; margin: 14px 0 2px; }
+.m-word-refs { display: flex; flex-wrap: wrap; gap: 6px 14px; }

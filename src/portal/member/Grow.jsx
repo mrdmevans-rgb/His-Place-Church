@@ -372,6 +372,7 @@ export function Toolkit() {
       <div className="p-card">
         <h2 className="p-card-title">Habits that help</h2>
         <ul className="m-steps">
+          <li><strong>Check what a word really means.</strong> Some Bible words don't mean today what they meant then. <Link to="/portal/words">Bible words</Link> explains the ones people misunderstand most.</li>
           <li><strong>Read whole chapters.</strong> A verse makes the most sense inside its paragraph and chapter.</li>
           <li><strong>Let Scripture explain Scripture.</strong> Clear passages help explain harder ones. Cross references point you to them.</li>
           <li><strong>Learn one verse a week.</strong> The <Link to="/portal/verses">verse of the week</Link> is on your home page.</li>
@@ -454,3 +455,4 @@ export function BibleCheck() {
     </>
   )
 }
+
