@@ -884,3 +884,8 @@ html.easy main > *, html.easy .rings .arc { animation: none; }
   nav.tabs a svg { padding: 3px 10px; width: 44px; }
 }
 @media (max-width: 359px) { nav.tabs a { font-size: .62rem; } nav.tabs a svg { padding: 3px 6px; width: 36px; } }
+/* Food search */
+.fsearch input { font-size: 1.05rem; min-height: 52px; border-radius: 14px; padding-left: 14px; }
+.fways .btn svg { width: 16px; height: 16px; vertical-align: -3px; }
+.fentry .chev svg { width: 14px; height: 14px; transform: rotate(180deg); color: var(--muted); }
+.pnut { margin: 4px 0 12px; }

@@ -2993,23 +2993,92 @@
     });
   }
 
-  // Pick from foods you've had before, or one of the other ways in.
+  // Search your own foods and the USDA food database together, or use one of the other ways in.
+  let fdcCache = {};
   function addFood(date, meal) {
     const foods = Object.values(S.foods || {}).sort((a, b) => (b.fav - a.fav) || (b.uses - a.uses) || (b.at - a.at));
-    const row = (f, i) => `<li><button class="fentry" data-fpick="${i}"><span class="grow"><b class="small">${f.fav ? I.star + " " : ""}${esc(f.name)}</b><span class="tiny muted">${esc(f.unit)}</span></span><span class="tiny muted">${macShown("cal") ? Math.round(f.n.cal) + " cal" : ""}</span></button></li>`;
+    const mine = (f, i) => `<li><button class="fentry" data-fpick="${i}"><span class="grow"><b class="small">${f.fav ? I.star + " " : ""}${esc(f.name)}</b><span class="tiny muted">${esc(f.unit)}</span></span><span class="tiny muted">${macShown("cal") ? Math.round(f.n.cal) + " cal" : ""}</span></button></li>`;
+    const usda = (f, i) => `<li><button class="fentry" data-dpick="${i}"><span class="grow"><b class="small">${esc(f.name)}</b><span class="tiny muted">${f.brand ? esc(f.brand) + ", " : ""}${macShown("cal") ? Math.round(f.per100.cal) + " cal per 100 g" : "per 100 g"}</span></span><span class="chev" aria-hidden="true"></span></button></li>`;
     modal(`<h2>Add food</h2>
-      <label class="field"><span>Meal</span><select id="amel">${MEALS.map(([k, l]) => `<option value="${k}" ${meal === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-      <div class="fways"><button class="btn small" id="aw-type">${I.plus} Type it in</button><button class="btn small" id="aw-say">${I.chat || I.plus} Describe it</button><button class="btn small" id="aw-scan">Scan barcode</button><button class="btn small" id="aw-label">Snap a label</button></div>
-      ${foods.length ? `<input type="search" id="asrch" placeholder="Search foods you've had" style="margin:12px 0 4px"><ul class="list" id="alist">${foods.slice(0, 40).map(row).join("")}</ul>` : `<p class="small muted" style="margin-top:12px">Foods you log show up here, so next time it's one tap.</p>`}`, (bg, close) => {
-      const m = () => $("#amel", bg).value;
-      const bindPicks = () => $$("[data-fpick]", bg).forEach(b => b.onclick = () => { const f = foods[+b.dataset.fpick]; close(); confirmFoods([{ name: f.name, unit: f.unit, servings: 1, n: f.n, upc: f.upc }], date, m(), "manual"); });
-      bindPicks();
-      if ($("#asrch", bg)) $("#asrch", bg).oninput = e => { const q = e.target.value.trim().toLowerCase(); $("#alist", bg).innerHTML = foods.map((f, i) => [f, i]).filter(([f]) => !q || f.name.toLowerCase().includes(q)).slice(0, 40).map(([f, i]) => row(f, i)).join("") || `<li class="small muted">Nothing yet by that name. Type it in, describe it, or scan it.</li>`; bindPicks(); };
-      $("#aw-type", bg).onclick = () => { close(); foodForm({}, f => confirmFoods([f], date, m(), "manual")); };
-      $("#aw-say", bg).onclick = () => { close(); describeFood(date, m()); };
+      <div class="fsearch"><input type="search" id="asrch" placeholder="Search any food, like frozen strawberries" autocomplete="off" enterkeyhint="search"></div>
+      <div id="ares">${foods.length ? `<p class="lbl">Your foods</p><ul class="list">${foods.slice(0, 12).map(mine).join("")}</ul>` : `<p class="small muted">Type a food above and pick the closest match. You'll choose how much, and the nutrition fills in for you.</p>`}</div>
+      <label class="field" style="margin-top:12px"><span>Meal</span><select id="amel">${MEALS.map(([k, l]) => `<option value="${k}" ${meal === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <p class="lbl">Other ways</p>
+      <div class="fways"><button class="btn small" id="aw-scan">${I.scan} Scan barcode</button><button class="btn small" id="aw-say">${I.chat} Describe it</button><button class="btn small" id="aw-label">${I.camera} Snap a label</button><button class="btn small" id="aw-type">${I.plus} Type it in</button></div>`, (bg, close) => {
+      const m = () => $("#amel", bg).value, res = $("#ares", bg);
+      let found = [], timer = null, seq = 0;
+      const bind = () => {
+        $$("[data-fpick]", bg).forEach(b => b.onclick = () => { const f = foods[+b.dataset.fpick]; close(); confirmFoods([{ name: f.name, unit: f.unit, servings: 1, n: f.n, upc: f.upc }], date, m(), "manual"); });
+        $$("[data-dpick]", bg).forEach(b => b.onclick = () => { const f = found[+b.dataset.dpick]; close(); portionPick(f, date, m()); });
+      };
+      const draw = (q, state) => {
+        const mineHits = foods.map((f, i) => [f, i]).filter(([f]) => !q || f.name.toLowerCase().includes(q.toLowerCase())).slice(0, q ? 6 : 12);
+        const gen = found.map((f, i) => [f, i]).filter(([f]) => f.kind === "generic"), br = found.map((f, i) => [f, i]).filter(([f]) => f.kind === "brand");
+        res.innerHTML = (mineHits.length ? `<p class="lbl">Your foods</p><ul class="list">${mineHits.map(([f, i]) => mine(f, i)).join("")}</ul>` : "")
+          + (state === "loading" ? `<div class="thinking"><i></i><span>Searching the food database...</span></div>` : "")
+          + (state === "error" ? `<div class="banner warn small" style="margin-top:10px">${esc(found.err || "The food database didn't answer.")} You can describe it or type it in below.</div>` : "")
+          + (gen.length ? `<p class="lbl">Common foods</p><ul class="list">${gen.map(([f, i]) => usda(f, i)).join("")}</ul>` : "")
+          + (br.length ? `<p class="lbl">Brands</p><ul class="list">${br.map(([f, i]) => usda(f, i)).join("")}</ul>` : "")
+          + (state === "done" && !found.length && !mineHits.length ? `<p class="small muted" style="margin-top:10px">No matches for that. Try fewer words, like "strawberries frozen", or describe it below.</p>` : "")
+          + (found.length ? `<p class="tiny muted" style="margin-top:8px">Nutrition from USDA FoodData Central.</p>` : "");
+        bind();
+      };
+      bind();
+      $("#asrch", bg).oninput = e => {
+        const q = e.target.value.trim(); clearTimeout(timer); found = [];
+        if (q.length < 3) return draw(q, "");
+        if (!S.community.token || !navigator.onLine) return draw(q, "");
+        const key = q.toLowerCase();
+        if (fdcCache[key]) { found = fdcCache[key]; return draw(q, "done"); }
+        draw(q, "loading");
+        timer = setTimeout(async () => {
+          const my = ++seq;
+          try { const r = await api("food_search", { q }); if (my !== seq) return; found = r.foods || []; fdcCache[key] = found; draw(q, "done"); }
+          catch (err) { if (my !== seq) return; found = []; found.err = err.message; draw(q, "error"); }
+        }, 450);
+      };
+      setTimeout(() => { try { $("#asrch", bg).focus(); } catch (e) {} }, 80);
+      $("#aw-type", bg).onclick = () => { close(); foodForm({ name: $("#asrch", bg).value.trim() }, f => confirmFoods([f], date, m(), "manual")); };
+      $("#aw-say", bg).onclick = () => { close(); describeFood(date, m(), $("#asrch", bg).value.trim()); };
       $("#aw-scan", bg).onclick = () => { close(); scanFlow(date, m()); };
       $("#aw-label", bg).onclick = () => { close(); photoHelp("label", date, { meal: m() }); };
     });
+  }
+
+  // How much did you have? Portions come from the database (like "1 cup, thawed"), plus grams and ounces.
+  async function portionPick(f, date, meal) {
+    let portions = (f.portions || []).slice();
+    const done = () => {
+      const base = [...portions, { label: "100 g", g: 100 }, { label: "1 oz", g: 28.35 }, { label: "1 g", g: 1 }];
+      const seen = new Set(), list = base.filter(p => { const k = p.label.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+      const per = g => Object.fromEntries(Object.entries(f.per100).map(([k, v]) => [k, Math.round(v * g / 100 * 1000) / 1000]));
+      const lab = p => p.label === "1 g" ? "grams" : p.label + (/\bg$/.test(p.label) ? "" : ` (${Math.round(p.g)} g)`);
+      modal(`<h2>${esc(f.name)}</h2>${f.brand ? `<p class="small muted" style="margin-top:-4px">${esc(f.brand)}</p>` : ""}
+        <p class="lbl">How much?</p>
+        <div class="twocol"><label class="field"><span>Amount</span><input type="number" id="pamt" min="0" step="any" inputmode="decimal" value="1"></label>
+        <label class="field"><span>Portion</span><select id="ppor">${list.map((p, i) => `<option value="${i}">${esc(lab(p))}</option>`).join("")}</select></label></div>
+        <div class="card tight pnut" id="pnut"></div>
+        <button class="btn primary block" id="pgo">Next</button>
+        <p class="tiny muted" style="margin-top:10px">Nutrition from USDA FoodData Central. Check the package when you have it, since brands vary.</p>`, (bg, close) => {
+        const sel = $("#ppor", bg), amt = $("#pamt", bg);
+        const cur = () => { const p = list[+sel.value], a = Math.max(0, Number(amt.value) || 0); return { p, a, n: per(p.g) }; };
+        const show = () => { const { p, a, n } = cur(); $("#pnut", bg).innerHTML = `<b class="small">${p.label === "1 g" ? (Math.round(a * 10) / 10) + " g" : (a ? (Math.round(a * 100) / 100) + " x " : "") + esc(lab(p))}</b><div class="small" style="margin-top:4px">${esc(macLine(n, a))}</div>`; };
+        sel.onchange = () => { if (list[+sel.value].label === "1 g" && Number(amt.value) <= 10) amt.value = 100; show(); };
+        amt.oninput = show; show();
+        $("#pgo", bg).onclick = () => {
+          const { p, a, n } = cur(); if (!(a > 0)) return toast("Enter how much you had.");
+          close();
+          // Grams log as one serving of the whole amount, so the log reads "150 g" instead of "150 x 1 g".
+          if (p.label === "1 g") return confirmFoods([{ name: f.name, unit: Math.round(a) + " g", servings: 1, n: per(a) }], date, meal, "usda");
+          confirmFoods([{ name: f.name, unit: lab(p), servings: Math.round(a * 100) / 100, n }], date, meal, "usda");
+        };
+      });
+    };
+    if (f.kind === "generic" && !portions.length) {
+      toast("Getting portion sizes...");
+      try { const r = await api("food_portions", { id: f.id }); portions = r.portions || []; } catch (e) { /* grams and ounces still work */ }
+    }
+    done();
   }
 
   // Type a food in by hand. Numbers are per serving.
@@ -3170,10 +3239,10 @@
       $("#php", bg).onchange = e => run(e.target.files[0]);
     });
   }
-  function describeFood(date, meal) {
+  function describeFood(date, meal, startText = "") {
     if (!aiReady()) return;
     modal(`<h2>Describe it</h2><p class="small muted">Say it like you'd tell a friend, and I'll estimate it for you to check.</p>
-      <label class="field"><span>What did you eat?</span><textarea id="dtx" rows="3" maxlength="600" placeholder="Two scrambled eggs, a slice of wheat toast with butter, and black coffee"></textarea></label>
+      <label class="field"><span>What did you eat?</span><textarea id="dtx" rows="3" maxlength="600" placeholder="Two scrambled eggs, a slice of wheat toast with butter, and black coffee">${esc(startText)}</textarea></label>
       <button class="btn primary block" id="dgo">Estimate it</button><div id="dout" aria-live="polite"></div>`, (bg, close) => {
       $("#dgo", bg).onclick = async () => {
         const text = $("#dtx", bg).value.trim(); if (!text) return toast("Type what you ate first.");
@@ -4139,7 +4208,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 58</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 59</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
