@@ -1195,6 +1195,7 @@
     bindSession();
   };
 
+  const PROG_ICON = { "": I.bolt, fullbody_pullup: I.dumbbell, chair_start: I.heart, grandkid_ready: I.group, walk_with_me: I.walk };
   const itemDone = rec => rec.skip || rec.sets.every(s => s.done);
 
   function exCard(it, idx, isPull) {
@@ -1711,7 +1712,9 @@
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><button class="btn small" id="qlog">${I.check} Log a workout</button></div>${tracker()}
         <div class="row wrap" style="margin-top:12px"><span class="pill green">${S.plan.strengthDays} strength days</span>${S.plan.moveDays ? `<span class="pill blue">${S.plan.moveDays} move day${S.plan.moveDays > 1 ? "s" : ""}</span>` : ""}<span class="pill">${S.plan.minutes} min</span>${S.plan.bmi ? `<span class="pill">BMI ${S.plan.bmi}</span>` : ""}</div></div>
       <div class="card"><h2>Program</h2>
-        <div class="seg stack" id="progseg"><button data-pv="" class="${prog ? "" : "on"}">Built for me</button>${Planner.programsFor(p).map(([k, v]) => `<button data-pv="${k}" class="${prog && t.program === k ? "on" : ""}">${esc(v.name)}</button>`).join("")}</div>
+        <div class="progpick" id="progseg" role="radiogroup" aria-label="Program">${[["", { name: "Built for me" }], ...Planner.programsFor(p)].map(([k, v]) => { const on = k ? !!prog && t.program === k : !prog, ic = PROG_ICON[k] || I.star;
+          const meta = !k ? "Adapts to you as you grow" : [v.weeks ? v.weeks + " weeks" : "Ongoing", v.seated ? "seated" : ""].filter(Boolean).join(", ");
+          return `<button data-pv="${k}" class="ptile${on ? " on" : ""}${k ? "" : " wide"}" role="radio" aria-checked="${on}"><span class="pic">${ic}</span><span class="ptxt"><b>${esc(v.short || v.name)}</b><small>${esc(meta)}</small></span><span class="pchk" aria-hidden="true">${I.check}</span></button>`; }).join("")}</div>
         <p class="tiny muted">${prog ? esc(prog.blurb) : "Your workouts are picked from your answers, equipment, and anything you're working around, and they step up on their own."}</p>
         ${prog && prog.weeks && wk > prog.weeks ? `<div class="banner info small"><b>You finished ${esc(prog.name)}.</b> That's ${prog.weeks} weeks of showing up. You can keep going at this level as long as you like, or tap Built for me to get a plan that keeps growing with you.</div>` : ""}
         ${prog ? `<label class="field"><span class="lbl">Started on</span><input type="date" id="pstart" value="${esc(S.plan.startDate)}"></label>
