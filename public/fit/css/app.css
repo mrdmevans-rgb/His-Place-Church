@@ -990,3 +990,29 @@ a.fentry { text-decoration: none; color: inherit; }
 .wtip[hidden] { display: none; }
 .fseg a.on, .mseg button.on { background: var(--accent); color: var(--onacc); box-shadow: none; }
 :root[data-theme="light"] .fseg a.on, :root[data-theme="light"] .mseg button.on { color: #fff; }
+
+/* Library, v61: journey tiles and a one-line filter row */
+.jgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.jtile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); color: var(--text); text-decoration: none; min-width: 0; }
+.jtile.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 12px; }
+.jtile:active { transform: scale(.98); }
+.jtile .pic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); flex: none; }
+.jtile .pic svg { width: 18px; height: 18px; }
+.jtile .ptxt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jtile b { font-size: .92rem; line-height: 1.2; }
+.jtile small { font-size: .74rem; color: var(--muted); line-height: 1.25; }
+.lsearch { margin-bottom: 10px; }
+.lfilt { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px 14px; padding: 2px 16px 4px; scrollbar-width: none; }
+.lfilt::-webkit-scrollbar { display: none; }
+.lfilt button { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: .86rem; font-weight: 700; padding: 8px 14px; border-radius: 99px; cursor: pointer; min-height: 38px; }
+.lfilt button.on { background: var(--accent); border-color: var(--accent); color: var(--onacc); }
+:root[data-theme="light"] .lfilt button.on { color: #fff; }
+.jtile, .jtile.wide { flex-direction: row; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; }
+.jtile .pic { width: 30px; height: 30px; border-radius: 9px; }
+.jtile .pic svg { width: 16px; height: 16px; }
+.jtile b { font-size: .86rem; }
+.jtile small { font-size: .7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jtile .ptxt { flex: 1; }
+.fsearch input { -webkit-appearance: none; appearance: none; border: 1px solid var(--line); }
+.jtile { min-height: 54px; }
+.jtile b { font-size: .88rem; }
