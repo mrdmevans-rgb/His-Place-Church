@@ -4,6 +4,8 @@
 //
 // Needs the same Vercel environment variables as api/admin.js:
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+// Food search uses the USDA's free FoodData Central database. Set USDA_API_KEY (free from api.data.gov);
+// without it the shared DEMO_KEY is used, which only allows a few searches an hour.
 // Menu, plate, and label photo help also needs ANTHROPIC_API_KEY. Without it, those features say they aren't set up yet.
 import { createClient } from '@supabase/supabase-js'
 import { createHash, createHmac, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'crypto'
@@ -282,6 +284,67 @@ export default async function handler(req, res) {
   const MAC_MAX = { cal: 5000, p: 400, c: 600, f: 400, fib: 150, sug: 400, na: 20000 }
   const cleanMac = (n) => Object.fromEntries(MAC.map((k) => [k, macNum((n || {})[k], MAC_MAX[k])]))
   // Open Food Facts is a free, open database of packaged foods (data under the Open Database License).
+  // USDA FoodData Central: everyday foods (Foundation, SR Legacy, and the survey foods) plus brand name products.
+  // Nutrition comes back per 100 grams. Portions like "1 cup" come with their gram weight.
+  const FDC = 'https://api.nal.usda.gov/fdc/v1'
+  const fdcKey = () => process.env.USDA_API_KEY || 'DEMO_KEY'
+  const FDC_NUM = { cal: ['208', '957', '958'], p: ['203'], c: ['205'], f: ['204'], fib: ['291'], sug: ['269', '269.3'], na: ['307'] }
+  function fdcPer100(list) {
+    const out = {}
+    for (const [k, nums] of Object.entries(FDC_NUM)) {
+      for (const num of nums) {
+        const hit = (list || []).find((x) => String(x.nutrientNumber ?? (x.nutrient && x.nutrient.number) ?? '') === num)
+        const v = hit ? Number(hit.value ?? hit.amount) : NaN
+        if (Number.isFinite(v)) { out[k] = v; break }
+      }
+    }
+    return out
+  }
+  const fdcName = (d) => { const t = clean(d, 90); return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : 'Food' }
+  async function fdcGet(path) {
+    const r = await fetch(`${FDC}${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(fdcKey())}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) })
+    if (r.status === 429) throw new Fail('The food database is busy right now. Try again in a little while, or type it in.', 503)
+    if (!r.ok) throw new Fail("The food database didn't answer. Try again, or type it in.", 502)
+    return r.json()
+  }
+  async function foodSearch(q) {
+    const enc = encodeURIComponent(q)
+    const [gen, brand] = await Promise.all([
+      fdcGet(`/foods/search?query=${enc}&pageSize=10&dataType=${encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS)')}`),
+      fdcGet(`/foods/search?query=${enc}&pageSize=6&dataType=Branded`).catch(() => ({ foods: [] }))
+    ])
+    const seen = new Set()
+    const pick = (f, kind) => {
+      const per100 = fdcPer100(f.foodNutrients)
+      if (per100.cal == null) return null
+      const name = fdcName(f.description), key = name.toLowerCase() + '|' + (f.brandOwner || f.brandName || '')
+      if (seen.has(key)) return null
+      seen.add(key)
+      const item = { id: f.fdcId, kind, name, per100: cleanMac(per100) }
+      if (kind === 'brand') {
+        const br = clean(f.brandName || f.brandOwner, 50)
+        item.brand = br === br.toUpperCase() ? br.toLowerCase().replace(/\b[a-z]/g, (ch) => ch.toUpperCase()) : br
+        const g = Number(f.servingSize), unit = String(f.servingSizeUnit || '').toLowerCase()
+        if (g > 0 && g < 2000 && ['g', 'grm', 'ml', 'mlt'].includes(unit)) item.portions = [{ label: clean(f.householdServingFullText, 40) || 'serving', g }]
+      }
+      return item
+    }
+    return [...(gen.foods || []).map((f) => pick(f, 'generic')), ...(brand.foods || []).map((f) => pick(f, 'brand'))].filter(Boolean).slice(0, 14)
+  }
+  async function foodPortions(id) {
+    const d = await fdcGet(`/food/${id}`)
+    const portions = []
+    for (const x of d.foodPortions || []) {
+      const g = Number(x.gramWeight)
+      if (!(g > 0 && g < 3000)) continue
+      const unit = x.measureUnit && x.measureUnit.name && x.measureUnit.name !== 'undetermined' ? x.measureUnit.name : ''
+      const amt = Number(x.amount) || 1
+      const label = clean(x.portionDescription && !/^quantity not specified$/i.test(x.portionDescription) ? x.portionDescription : [amt, unit, x.modifier].filter(Boolean).join(' '), 60)
+      if (label && !/^[\d.\s]+$/.test(label) && !portions.some((p) => p.label === label)) portions.push({ label, g: Math.round(g * 10) / 10 })
+    }
+    return { name: fdcName(d.description), portions: portions.slice(0, 12) }
+  }
+
   async function upcLookup(code) {
     const url = `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,serving_size,serving_quantity,nutriments`
     const r = await fetch(url, { headers: { 'User-Agent': 'RenewedStrength/1.0 (church fitness app)' }, signal: AbortSignal.timeout(8000) })
@@ -832,6 +895,18 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         if (code.length < 8 || code.length > 14) throw new Fail("That doesn't look like a barcode number.")
         const food = await upcLookup(code)
         return json(res, 200, food ? { found: 1, food: { ...food, upc: code } } : { found: 0 })
+      }
+      case 'food_search': {
+        await auth(); await throttle('fsearch', 240, 3600)
+        const q = clean(b.q, 80)
+        if (q.length < 2) return json(res, 200, { foods: [] })
+        return json(res, 200, { foods: await foodSearch(q) })
+      }
+      case 'food_portions': {
+        await auth(); await throttle('fportion', 240, 3600)
+        const id = parseInt(b.id, 10)
+        if (!(id > 0)) throw new Fail('Pick a food first.')
+        return json(res, 200, await foodPortions(id))
       }
       case 'food_ai': {
         const u = await auth(); approved(u)
