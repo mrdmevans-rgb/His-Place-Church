@@ -788,3 +788,27 @@ html.easy main > *, html.easy .rings .arc { animation: none; }
 .tour-dots i.on { width: 22px; background: var(--accent); }
 .playfor { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 9px 11px; border-radius: 12px; font-size: .86rem; background: color-mix(in srgb, var(--red) 12%, var(--card2)); }
 .playfor svg { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--red); }
+
+/* Journey challenges */
+.journey { margin-top: 10px; }
+.journey svg { width: 100%; height: auto; display: block; overflow: visible; }
+.journey .jroad { fill: none; stroke: var(--line, #d9dee5); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 2 10; }
+.journey .jdone { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 45%, transparent)); }
+.journey .jstops circle { fill: var(--card, #fff); stroke: var(--line, #c9d0d9); stroke-width: 3; }
+.journey .jstops circle.on { stroke: var(--accent); fill: var(--accent); }
+.journey .jme circle { fill: var(--gold, #e0a526); stroke: var(--card, #fff); stroke-width: 3; }
+.journey .jme .jpulse { fill: none; stroke: var(--gold, #e0a526); stroke-width: 2; transform-origin: center; animation: jpulse 2.2s ease-out infinite; }
+@keyframes jpulse { from { transform: scale(1); opacity: .8; } to { transform: scale(2.4); opacity: 0; } }
+.journey .jstat { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
+.journey .jstat b { font-size: 1.8rem; font-family: var(--display, inherit); }
+.journey .jstop { margin-top: 8px; font-size: .92rem; }
+@media (prefers-reduced-motion: reduce) { .journey .jme .jpulse { animation: none; opacity: 0; } }
+
+/* Working out together */
+.livebar { margin: 0 0 12px; }
+.livebar .liverow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--card, #fff); border: 1px solid var(--edge, var(--line, #e3e7ec)); box-shadow: var(--glow, none); margin-bottom: 8px; }
+.livedot { width: 10px; height: 10px; border-radius: 50%; background: #2fb36b; box-shadow: 0 0 0 0 rgba(47,179,107,.6); animation: livedot 1.8s infinite; flex: none; }
+.livedot.off { background: var(--muted, #9aa3ad); animation: none; box-shadow: none; }
+@keyframes livedot { 70% { box-shadow: 0 0 0 9px rgba(47,179,107,0); } 100% { box-shadow: 0 0 0 0 rgba(47,179,107,0); } }
+@media (prefers-reduced-motion: reduce) { .livedot { animation: none; } }
+@media print { .livebar { display: none !important; } }

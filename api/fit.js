@@ -277,6 +277,9 @@ export default async function handler(req, res) {
 
   // ---------- Church challenges ----------
   const METRICS = ['workouts', 'minutes', 'days', 'wins', 'pounds']
+  // Bible journeys a challenge can follow. Every 20 active minutes moves the church one mile.
+  const JOURNEYS = { emmaus: 7, jericho: 15, bethlehem: 90, damascus: 135 }
+  const MIN_PER_MILE = 20
   const isoDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null)
   // What one person added to a challenge, worked out from their own synced log between the two dates.
   function contribution(c, d) {
@@ -305,7 +308,7 @@ export default async function handler(req, res) {
       const who = mem.filter((m) => m.challenge_id === c.id).map((m) => m.user_id)
       let total = 0, mine = 0
       who.forEach((id) => { const v = byId[id] ? contribution(c, byId[id]) : 0; total += v; if (id === uid) mine = v })
-      return { id: c.id, title: c.title, body: c.body, metric: c.metric, goal: c.goal, start: c.start_date, end: c.end_date,
+      return { id: c.id, title: c.title, body: c.body, metric: c.metric, goal: c.goal, start: c.start_date, end: c.end_date, journey: JOURNEYS[c.journey] ? c.journey : null,
         people: who.length, total: Math.round(total * 10) / 10, mine: Math.round(mine * 10) / 10, joined: who.includes(uid) ? 1 : 0 }
     })
   }
@@ -700,6 +703,48 @@ export default async function handler(req, res) {
         await run(db.from('fit_partners').delete().eq('id', p.id))
         return json(res, 200, { ok: true })
       }
+      // ---------- Working out together ----------
+      // While someone is in a workout, the app sends a small status every so often. Active partners
+      // who share workouts can see it for a few minutes after the last update, cheer, and join in.
+      case 'live_set': {
+        const u = await auth(); approved(u)
+        if (b.off || !u.share_workouts) {
+          await run(db.from('fit_live').delete().eq('user_id', u.id))
+          return json(res, 200, { ok: true })
+        }
+        const st = b.state && typeof b.state === 'object' ? b.state : {}
+        const num = (v, max) => Math.max(0, Math.min(max, parseInt(v, 10) || 0))
+        const state = { title: clean(st.title, 60), ex: clean(st.ex, 60), step: num(st.step, 60), of: num(st.of, 60), sets: num(st.sets, 300), total: num(st.total, 300), mins: num(st.mins, 600) }
+        await run(db.from('fit_live').upsert({ user_id: u.id, state, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }))
+        return json(res, 200, { ok: true })
+      }
+      case 'live_get': {
+        const u = await auth(); approved(u)
+        const pairs = await run(db.from('fit_partners').select('id, a_id, b_id').eq('status', 'active').or(`a_id.eq.${u.id},b_id.eq.${u.id}`))
+        if (!pairs.length) return json(res, 200, { live: [], cheers: [], partners: 0 })
+        const other = (p) => (p.a_id === u.id ? p.b_id : p.a_id)
+        const fresh = new Date(Date.now() - 3 * 60 * 1000).toISOString()
+        const rows = await run(db.from('fit_live').select('user_id, state, updated_at').in('user_id', pairs.map(other)).gte('updated_at', fresh))
+        const people = rows.length ? await run(db.from('fit_users').select('id, display, share_workouts, suspended').in('id', rows.map((r) => r.user_id))) : []
+        const byId = Object.fromEntries(people.filter((p) => p.share_workouts && !p.suspended).map((p) => [p.id, p]))
+        const live = rows.filter((r) => byId[r.user_id] && r.state && r.state.title).map((r) => ({ pair: pairs.find((p) => other(p) === r.user_id).id, display: byId[r.user_id].display, state: r.state, at: unix(r.updated_at) }))
+        const since = new Date(Math.max(Date.now() - 30 * 60 * 1000, (parseInt(b.since, 10) || 0) * 1000)).toISOString()
+        const cm = await run(db.from('fit_partner_msgs').select('id, pair_id, from_id, body, created_at').in('pair_id', pairs.map((p) => p.id)).neq('from_id', u.id).eq('kind', 'cheer').gt('created_at', since).order('id').limit(10))
+        const names = cm.length ? await run(db.from('fit_users').select('id, display').in('id', [...new Set(cm.map((m) => m.from_id))])) : []
+        const cheers = cm.map((m) => ({ id: m.id, display: (names.find((n) => n.id === m.from_id) || {}).display || 'Your partner', body: m.body, at: unix(m.created_at) }))
+        return json(res, 200, { live, cheers, partners: pairs.length, now: Math.floor(Date.now() / 1000) })
+      }
+      case 'live_invite': {
+        const u = await auth(); approved(u)
+        if (!u.share_workouts) throw new Fail('Turn on sharing workouts with partners in Settings first.')
+        const row = await run(db.from('fit_live').select('invited_at').eq('user_id', u.id).maybeSingle())
+        if (row && row.invited_at && Date.now() - new Date(row.invited_at).getTime() < 2 * 3600 * 1000) throw new Fail('You already invited your partners in the last two hours.')
+        const pairs = await run(db.from('fit_partners').select('a_id, b_id').eq('status', 'active').or(`a_id.eq.${u.id},b_id.eq.${u.id}`))
+        if (!pairs.length) throw new Fail('Add an accountability partner first, then you can work out together.')
+        await run(db.from('fit_live').upsert({ user_id: u.id, invited_at: new Date().toISOString() }, { onConflict: 'user_id' }))
+        const sent = await pushTo(pairs.map((p) => (p.a_id === u.id ? p.b_id : p.a_id)), { title: `${u.display} is working out now`, body: 'Want to work out together? Start yours and you will see each other as you go.', url: '/fit/#/workout', tag: 'live' + u.id })
+        return json(res, 200, { ok: true, partners: pairs.length, sent })
+      }
       case 'partner_thread': {
         const u = await auth(); approved(u); const p = await pairFor(b.id, u.id)
         const msgs = await run(db.from('fit_partner_msgs').select('id, from_id, kind, body, created_at').eq('pair_id', p.id).order('id', { ascending: false }).limit(60))
@@ -905,13 +950,14 @@ export default async function handler(req, res) {
       }
       case 'admin_challenge_save': {
         const u = await auth(); admin(u)
-        const title = clean(b.title, 80), body = clean(b.body, 1000), metric = METRICS.includes(b.metric) ? b.metric : null
-        const start = isoDay(b.start), end = isoDay(b.end), goal = Math.max(0, Math.min(10000000, parseInt(b.goal, 10) || 0))
+        const journey = JOURNEYS[b.journey] ? b.journey : null
+        const title = clean(b.title, 80), body = clean(b.body, 1000), metric = journey ? 'minutes' : METRICS.includes(b.metric) ? b.metric : null
+        const start = isoDay(b.start), end = isoDay(b.end), goal = journey ? JOURNEYS[journey] * MIN_PER_MILE : Math.max(0, Math.min(10000000, parseInt(b.goal, 10) || 0))
         if (!title) throw new Fail('Give the challenge a name.')
         if (!metric) throw new Fail('Pick what the challenge counts.')
         if (!start || !end || end < start) throw new Fail('Pick a start date and an end date on or after it.')
         if (daysBetween(start, end) > 366) throw new Fail('Keep challenges to a year or less.')
-        const row = { title, body, metric, goal, start_date: start, end_date: end }
+        const row = { title, body, metric, goal, start_date: start, end_date: end, journey }
         if (b.id) {
           await run(db.from('fit_challenges').update(row).eq('id', parseInt(b.id, 10)))
           return json(res, 200, { ok: true, id: parseInt(b.id, 10) })
