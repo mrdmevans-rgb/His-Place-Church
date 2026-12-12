@@ -15,7 +15,7 @@
   // save(false) stores without counting as a change, used when sync writes its own bookkeeping.
   // Each synced setting (profile, plan, and so on) keeps its own last changed time, so a save on one device
   // can't undo a different change made on another. Times are nudged toward the server clock.
-  const STAMPED = ["profile", "plan", "accepted", "settings", "habit", "habitsDone", "comeback"];
+  const STAMPED = ["profile", "plan", "accepted", "settings", "habit", "habitsDone", "comeback", "foods"];
   let lastSaved = {};
   const snap = () => { const o = {}; STAMPED.forEach(k => { o[k] = JSON.stringify(S[k] === undefined ? null : S[k]); }); return o; };
   lastSaved = snap();
@@ -47,6 +47,10 @@
   const colorFor = s => ["#9be15d", "#3ec7e0", "#ff4f5e", "#ffc542", "#a98bff", "#ff8ad8"][[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % 6];
 
   const I = {
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>',
+    book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7M8 11h7"/></svg>',
+    fork: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3 4-3 8h3"/></svg>',
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.6-3.4 8.4-8 9-4.6-.6-8-4.4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
     today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>',
     plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
@@ -914,7 +918,7 @@
       <div id="dtoday"></div>
       <div id="ptoday"></div>
       <div id="ctoday"></div>
-      ${quickCard()}
+      ${quickCard()}${foodTodayCard()}
       ${dailyCard(dailyDevo()) || verseCard(v)}
       ${moreCard([!brk ? holidayCard() : "", habitDays() ? habitCard() : "", coachCard(), readyBanner(), setupCard(), inviteCard(), whyCard(),
         !standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : "",
@@ -2800,6 +2804,7 @@
     const q = (attrs, icon, title, sub) => `<button class="qbtn" ${attrs}>${icon}<b>${title}</b><span>${sub}</span></button>`;
     return `<div class="card tight"><div class="vlabel" style="margin-bottom:8px">Quick actions</div><div class="qgrid">
       ${habitDays() ? "" : `<a class="qbtn" href="#/food">${I.check}<b>Food habit</b><span>One small change this week</span></a>`}
+      <a class="qbtn" href="#/foodlog">${I.fork}<b>Log food</b><span>Scan, snap, or type</span></a>
       ${q('id="rough"', I.heart, "Rough day?", "A fresh start with food")}
       ${q('data-winq=""', I.star, "Log a win", "Something you can do now")}</div></div>`;
   }
@@ -2851,7 +2856,10 @@
     app.innerHTML = `${header("Food and health", "One small change at a time", { back: "#/today" })}
       <div class="card tight row between" style="gap:10px"><span class="small">Had a rough day with food?</span><button class="btn small ghost" id="rough2">I need a reset</button></div>
       <div class="card tight row between" style="gap:10px"><span class="small">${inHolidaySeason() ? "Parties, potlucks, and eating out" : "Eating out, travel, and the holidays"}</span><a class="btn small ghost" href="#/holiday">See the tips</a></div>
-      <div class="card"><h3>No calorie counting</h3><p class="small muted" style="margin:0">Big diet overhauls rarely last. Pick one habit, practice it for a week, then keep it and add another. A few months from now, those small changes are just how you eat.</p></div>
+      <div class="card foodlogcard"><div class="row between"><h3 style="margin:0">${I.fork} Food log</h3><span class="pill">Optional</span></div>
+        ${mealsList().some(e => e.date === todayISO()) ? foodSummary(todayISO()) : `<p class="small muted" style="margin:6px 0 0">Track calories, protein, carbs, and more if it helps you. Type it in, scan a barcode, or snap a photo.</p>`}
+        <div class="row" style="margin-top:12px;gap:8px"><a class="btn primary grow" href="#/foodlog">Open food log</a><button class="btn grow" id="fmenu">${I.book} Menu help</button></div></div>
+      <div class="card"><h3>One habit at a time</h3><p class="small muted" style="margin:0">Counting is optional. Big diet overhauls rarely last. Pick one habit, practice it for a week, then keep it and add another. A few months from now, those small changes are just how you eat.</p></div>
       <div class="card"><h3>Pick this week's habit</h3><ul class="list">${HABITS.map(([id, t, how, why]) => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b>${esc(t)}</b>${done.has(id) && id !== cur ? ` <span class="pill green tiny">Done before</span>` : ""}<div class="small">${esc(how)}</div><div class="tiny muted" style="margin-top:2px">${esc(why)}</div></div>
         ${id === cur ? `<span class="pill green">This week</span>` : `<button class="btn small" data-hpick="${id}">Pick</button>`}</div></li>`).join("")}</ul></div>
       <div class="card" id="health"><h3>Health notes</h3>
@@ -2863,8 +2871,317 @@
         <details class="tips"><summary>Struggling with food and emotions?</summary><div class="in small"><p>A lot of us eat to cope with stress, grief, or loneliness. That's not a character flaw. Talk to someone you trust, ask for prayer in the forum, and if it feels bigger than you, a counselor can help. There's no shame in it.</p></div></details>
         <p class="tiny muted" style="margin:10px 0 0">This is general information, not medical advice. Your doctor knows your situation best.</p></div>`;
     $("#rough2").onclick = roughDay;
+    $("#fmenu").onclick = () => photoHelp("menu");
     $$("[data-hpick]").forEach(b => b.onclick = () => { if (S.habit && S.habit.id) S.habitsDone = [...new Set([...(S.habitsDone || []), S.habit.id])]; S.habit = { id: b.dataset.hpick, start: todayISO(), days: [] }; save(); toast("Got it. One week, one habit."); go("#/today"); });
   };
+
+  // ---------- Food log ----------
+  // Optional. Calories and every macro show by default, and each person can hide the ones they don't care about.
+  // Entries live in S.meals (one per food eaten, nutrition per serving times servings). S.foods remembers foods for one tap logging.
+  const MACS = [["cal", "Calories", ""], ["p", "Protein", "g"], ["c", "Carbs", "g"], ["net", "Net carbs", "g"], ["f", "Fat", "g"], ["fib", "Fiber", "g"], ["sug", "Sugar", "g"], ["na", "Sodium", "mg"]];
+  const MAC = Object.fromEntries(MACS.map(m => [m[0], m]));
+  const DIETS = {
+    balanced: ["Balanced", ["cal", "p", "c", "f"]], protein: ["High protein", ["p", "cal"]], lowcal: ["Lower calorie", ["cal", "p"]],
+    keto: ["Keto", ["net", "f", "p", "cal"]], lowcarb: ["Lower carb", ["net", "p", "cal"]], diabetes: ["Diabetes friendly", ["c", "fib", "sug", "cal"]],
+    glp1: ["On a GLP-1", ["p", "cal"]], heart: ["Heart healthy", ["na", "cal", "f"]]
+  };
+  const MEALS = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["snack", "Snacks"]];
+  const dietKey = () => DIETS[S.settings.diet] ? S.settings.diet : "balanced";
+  const macShown = k => !(S.settings.hideMac || []).includes(k);
+  const macVal = (n, k) => k === "net" ? Math.max(0, (n.c || 0) - (n.fib || 0)) : (n[k] || 0);
+  const macTxt = (k, v) => (k === "cal" || k === "na" ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString() + (MAC[k][2] ? " " + MAC[k][2] : "");
+  const macLine = (n, mult = 1) => MACS.filter(m => macShown(m[0])).map(m => `${m[0] === "cal" ? "" : m[1] + " "}${macTxt(m[0], macVal(n, m[0]) * mult)}${m[0] === "cal" ? " cal" : ""}`).join(", ");
+  const mealsList = () => S.meals || [];
+  const guessMeal = () => { const h = new Date().getHours() + new Date().getMinutes() / 60; return h < 10.5 ? "breakfast" : h < 15.5 ? "lunch" : h < 21 ? "dinner" : "snack"; };
+  const foodKey = f => f.upc ? "u" + f.upc : "n" + String(f.name || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 60);
+  const cleanN = n => Object.fromEntries(["cal", "p", "c", "f", "fib", "sug", "na"].map(k => [k, Math.max(0, Number((n || {})[k]) || 0)]));
+  function dayTotals(date) {
+    const t = Object.fromEntries(MACS.map(m => [m[0], 0]));
+    mealsList().filter(e => e.date === date).forEach(e => MACS.forEach(m => { t[m[0]] += macVal(e.n, m[0]) * (e.srv || 1); }));
+    return t;
+  }
+  function rememberFood(f) {
+    const foods = Object.assign({}, S.foods || {}), k = foodKey(f), had = foods[k] || {};
+    foods[k] = { name: f.name, unit: f.unit || "1 serving", n: cleanN(f.n), upc: f.upc || had.upc || undefined, uses: (had.uses || 0) + 1, at: Date.now(), fav: had.fav || 0 };
+    const keys = Object.keys(foods);
+    if (keys.length > 400) keys.sort((a, b) => (foods[a].fav - foods[b].fav) || (foods[a].at - foods[b].at)).slice(0, keys.length - 400).forEach(x => delete foods[x]);
+    S.foods = foods;
+  }
+  function logFoods(items, date, meal, src) {
+    S.meals = mealsList().concat(items.map(it => ({ id: uid(), date, meal, name: it.name, unit: it.unit || "1 serving", srv: it.servings || 1, n: cleanN(it.n), src, ...(it.upc ? { upc: it.upc } : {}) })));
+    // Keep about a year and a half of history so syncing stays light.
+    const cut = isoOf(new Date(Date.now() - 550 * 864e5));
+    if (S.meals.length > 3000 || S.meals.some(e => e.date < cut)) S.meals = S.meals.filter(e => e.date >= cut).slice(-3000);
+    items.forEach(rememberFood);
+    save();
+  }
+
+  function foodSummary(date, big) {
+    const t = dayTotals(date), g = S.settings.macGoal || {}, head = DIETS[dietKey()][1].filter(macShown), rest = MACS.map(m => m[0]).filter(k => macShown(k) && !head.includes(k));
+    const chip = k => { const goal = Number(g[k]) || 0, pct = goal ? Math.min(100, Math.round(t[k] / goal * 100)) : 0;
+      return `<div class="mchip${goal && t[k] > goal && ["cal", "net", "sug", "na", "c"].includes(k) ? " over" : ""}"><span>${esc(MAC[k][1])}</span><b>${macTxt(k, t[k])}</b>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i><small>of ${macTxt(k, goal)}</small>` : ""}</div>`; };
+    if (!head.length && !rest.length) return `<p class="small muted">All the numbers are hidden. Turn some back on in food log settings.</p>`;
+    return `<div class="mchips">${head.map(chip).join("")}</div>${big && rest.length ? `<div class="mrest">${rest.map(k => `<span>${esc(MAC[k][1])} <b>${macTxt(k, t[k])}</b></span>`).join("")}</div>` : ""}`;
+  }
+  function foodTodayCard() {
+    const t = todayISO(); if (!mealsList().some(e => e.date === t)) return "";
+    return `<a class="card tight foodtoday" href="#/foodlog" style="display:block;text-decoration:none;color:inherit"><div class="row between"><div class="vlabel">Food today</div><span class="tiny muted">${DIETS[dietKey()][0]}</span></div>${foodSummary(t)}</a>`;
+  }
+
+  routes.foodlog = arg => {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(arg || "") ? arg : todayISO(), isToday = date === todayISO();
+    const shift = n => { const d = new Date(date + "T12:00:00"); d.setDate(d.getDate() + n); return "#/foodlog/" + isoOf(d); };
+    const day = mealsList().filter(e => e.date === date);
+    app.innerHTML = `${header("Food log", isToday ? "Today" : fmtDate(date), { back: "#/food" })}
+      <div class="row between datenav"><a class="btn small ghost" href="${shift(-1)}" aria-label="Previous day">${I.back}</a><b class="small">${isToday ? "Today" : new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</b>${isToday ? `<span style="width:44px"></span>` : `<a class="btn small ghost flip" href="${shift(1)}" aria-label="Next day">${I.back}</a>`}</div>
+      <div class="card"><div class="row between"><h3 style="margin:0">${DIETS[dietKey()][0]}</h3><button class="linkbtn small" id="fset">${I.gear} Numbers and goals</button></div>${foodSummary(date, true)}</div>
+      <div class="fadd">
+        <button class="qbtn" id="fa-add">${I.plus}<b>Add food</b><span>Search or type it in</span></button>
+        <button class="qbtn" id="fa-scan">${I.scan || I.camera || I.plus}<b>Scan barcode</b><span>Packaged foods</span></button>
+        <button class="qbtn" id="fa-plate">${I.camera || I.star}<b>Snap my plate</b><span>Get an estimate</span></button>
+        <button class="qbtn" id="fa-menu">${I.book || I.star}<b>Menu help</b><span>What should I order?</span></button>
+      </div>
+      ${MEALS.map(([k, label]) => { const list = day.filter(e => e.meal === k), cal = list.reduce((s, e) => s + (e.n.cal || 0) * (e.srv || 1), 0);
+        return `<div class="card fmeal"><div class="row between"><h3 style="margin:0">${label}</h3><span class="small muted">${list.length && macShown("cal") ? Math.round(cal).toLocaleString() + " cal" : ""}</span></div>
+          ${list.length ? `<ul class="list">${list.map(e => `<li><button class="fentry" data-fe="${e.id}"><span class="grow"><b class="small">${esc(e.name)}</b><span class="tiny muted">${e.srv === 1 ? "" : e.srv + " x "}${esc(e.unit)}</span></span><span class="tiny muted">${macLine(e.n, e.srv || 1).split(", ").slice(0, 2).join(", ")}</span></button></li>`).join("")}</ul>` : ""}
+          <button class="linkbtn small" data-fmeal="${k}">${I.plus} Add to ${label.toLowerCase()}</button></div>`; }).join("")}
+      <p class="tiny muted">Barcode info comes from Open Food Facts, a free, open food database. Photo estimates are rough. With allergies, always check with your server or the package.</p>`;
+    $("#fset").onclick = foodSettings;
+    $("#fa-add").onclick = () => addFood(date, isToday ? guessMeal() : "dinner");
+    $("#fa-scan").onclick = () => scanFlow(date, isToday ? guessMeal() : "snack");
+    $("#fa-plate").onclick = () => photoHelp("plate", date);
+    $("#fa-menu").onclick = () => photoHelp("menu", date);
+    $$("[data-fmeal]").forEach(b => b.onclick = () => addFood(date, b.dataset.fmeal));
+    $$("[data-fe]").forEach(b => b.onclick = () => editEntry(b.dataset.fe));
+  };
+
+  function editEntry(id) {
+    const e = mealsList().find(x => x.id === id); if (!e) return;
+    modal(`<h2>${esc(e.name)}</h2><p class="small muted">${esc(e.unit)} per serving</p>
+      <label class="field"><span>Servings</span><input type="number" id="esrv" min="0.25" step="0.25" inputmode="decimal" value="${e.srv || 1}"></label>
+      <label class="field"><span>Meal</span><select id="emeal">${MEALS.map(([k, l]) => `<option value="${k}" ${e.meal === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <p class="small" id="eline">${esc(macLine(e.n, e.srv || 1))}</p>
+      <button class="btn primary block" id="esave">Save</button>
+      <div class="row" style="margin-top:10px"><button class="btn ghost grow" id="efav">${(S.foods || {})[foodKey(e)] && S.foods[foodKey(e)].fav ? "Remove from favorites" : I.star + " Favorite"}</button><button class="btn ghost danger grow" id="edel">Delete</button></div>`, (bg, close) => {
+      const srv = () => Math.max(0.25, Math.min(20, Number($("#esrv", bg).value) || 1));
+      $("#esrv", bg).oninput = () => { $("#eline", bg).textContent = macLine(e.n, srv()); };
+      $("#esave", bg).onclick = () => { e.srv = srv(); e.meal = $("#emeal", bg).value; save(); close(); render(); };
+      $("#edel", bg).onclick = () => { S.meals = mealsList().filter(x => x.id !== id); S.deleted = [...(S.deleted || []), id]; save(); close(); render(); };
+      $("#efav", bg).onclick = () => { const k = foodKey(e); if (!(S.foods || {})[k]) rememberFood({ ...e }); S.foods[k].fav = S.foods[k].fav ? 0 : 1; save(); close(); toast(S.foods[k].fav ? "Saved to your favorites." : "Removed from favorites."); };
+    });
+  }
+
+  function foodSettings() {
+    const g = S.settings.macGoal || {}, hide = new Set(S.settings.hideMac || []);
+    modal(`<h2>Numbers and goals</h2>
+      <label class="field"><span>How I'm eating</span><select id="fdiet">${Object.entries(DIETS).map(([k, d]) => `<option value="${k}" ${dietKey() === k ? "selected" : ""}>${d[0]}</option>`).join("")}</select></label>
+      <p class="tiny muted">This picks which numbers show up big at the top. Menu help uses it too.</p>
+      <p class="lbl">Show these</p>${MACS.map(([k, l]) => `<label class="check"><input type="checkbox" data-mshow="${k}" ${hide.has(k) ? "" : "checked"}><span>${l}</span></label>`).join("")}
+      <p class="lbl">Daily goals (optional)</p><p class="tiny muted" style="margin-top:0">Use numbers from your doctor, dietitian, or plan. Leave blank to just keep track.</p>
+      <div class="twocol">${MACS.map(([k, l, u]) => `<label class="field"><span>${l}${u ? " (" + u + ")" : ""}</span><input type="number" min="0" inputmode="numeric" data-mgoal="${k}" value="${g[k] || ""}"></label>`).join("")}</div>
+      <button class="btn primary block" id="fsave">Save</button>`, (bg, close) => {
+      $("#fsave", bg).onclick = () => {
+        S.settings.diet = $("#fdiet", bg).value;
+        S.settings.hideMac = $$("[data-mshow]", bg).filter(x => !x.checked).map(x => x.dataset.mshow);
+        const goal = {}; $$("[data-mgoal]", bg).forEach(x => { const v = Math.max(0, Math.round(Number(x.value) || 0)); if (v) goal[x.dataset.mgoal] = v; });
+        S.settings.macGoal = goal; save(); close(); render();
+      };
+    });
+  }
+
+  // Pick from foods you've had before, or one of the other ways in.
+  function addFood(date, meal) {
+    const foods = Object.values(S.foods || {}).sort((a, b) => (b.fav - a.fav) || (b.uses - a.uses) || (b.at - a.at));
+    const row = (f, i) => `<li><button class="fentry" data-fpick="${i}"><span class="grow"><b class="small">${f.fav ? I.star + " " : ""}${esc(f.name)}</b><span class="tiny muted">${esc(f.unit)}</span></span><span class="tiny muted">${macShown("cal") ? Math.round(f.n.cal) + " cal" : ""}</span></button></li>`;
+    modal(`<h2>Add food</h2>
+      <label class="field"><span>Meal</span><select id="amel">${MEALS.map(([k, l]) => `<option value="${k}" ${meal === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <div class="fways"><button class="btn small" id="aw-type">${I.plus} Type it in</button><button class="btn small" id="aw-say">${I.chat || I.plus} Describe it</button><button class="btn small" id="aw-scan">Scan barcode</button><button class="btn small" id="aw-label">Snap a label</button></div>
+      ${foods.length ? `<input type="search" id="asrch" placeholder="Search foods you've had" style="margin:12px 0 4px"><ul class="list" id="alist">${foods.slice(0, 40).map(row).join("")}</ul>` : `<p class="small muted" style="margin-top:12px">Foods you log show up here, so next time it's one tap.</p>`}`, (bg, close) => {
+      const m = () => $("#amel", bg).value;
+      const bindPicks = () => $$("[data-fpick]", bg).forEach(b => b.onclick = () => { const f = foods[+b.dataset.fpick]; close(); confirmFoods([{ name: f.name, unit: f.unit, servings: 1, n: f.n, upc: f.upc }], date, m(), "manual"); });
+      bindPicks();
+      if ($("#asrch", bg)) $("#asrch", bg).oninput = e => { const q = e.target.value.trim().toLowerCase(); $("#alist", bg).innerHTML = foods.map((f, i) => [f, i]).filter(([f]) => !q || f.name.toLowerCase().includes(q)).slice(0, 40).map(([f, i]) => row(f, i)).join("") || `<li class="small muted">Nothing yet by that name. Type it in, describe it, or scan it.</li>`; bindPicks(); };
+      $("#aw-type", bg).onclick = () => { close(); foodForm({}, f => confirmFoods([f], date, m(), "manual")); };
+      $("#aw-say", bg).onclick = () => { close(); describeFood(date, m()); };
+      $("#aw-scan", bg).onclick = () => { close(); scanFlow(date, m()); };
+      $("#aw-label", bg).onclick = () => { close(); photoHelp("label", date, { meal: m() }); };
+    });
+  }
+
+  // Type a food in by hand. Numbers are per serving.
+  function foodForm(pre, onDone) {
+    const n = pre.n || {}, fields = [["cal", "Calories", ""], ["p", "Protein", "g"], ["c", "Total carbs", "g"], ["f", "Fat", "g"], ["fib", "Fiber", "g"], ["sug", "Sugar", "g"], ["na", "Sodium", "mg"]];
+    const shown = fields.filter(([k]) => macShown(k) || (k === "c" && macShown("net")) || (k === "fib" && macShown("net"))), more = fields.filter(x => !shown.includes(x));
+    const inp = ([k, l, u]) => `<label class="field"><span>${l}${u ? " (" + u + ")" : ""}</span><input type="number" min="0" step="any" inputmode="decimal" data-fn="${k}" value="${n[k] != null && (n[k] || pre.name) ? n[k] : ""}"></label>`;
+    modal(`<h2>${pre.name ? "Check the details" : "Type it in"}</h2>${pre.note ? `<p class="small muted">${esc(pre.note)}</p>` : ""}
+      <label class="field"><span>Food</span><input type="text" id="ffn" maxlength="80" value="${esc(pre.name || "")}" placeholder="Turkey sandwich"></label>
+      <div class="twocol"><label class="field"><span>Serving</span><input type="text" id="ffu" maxlength="40" value="${esc(pre.unit || "")}" placeholder="1 sandwich"></label><label class="field"><span>Servings eaten</span><input type="number" id="ffs" min="0.25" step="0.25" inputmode="decimal" value="${pre.servings || 1}"></label></div>
+      <p class="tiny muted" style="margin:0 0 6px">Numbers are for one serving. Blank counts as zero.</p>
+      <div class="twocol">${shown.map(inp).join("")}</div>
+      ${more.length ? `<details class="tips"><summary>More nutrition</summary><div class="in twocol">${more.map(inp).join("")}</div></details>` : ""}
+      <button class="btn primary block" id="ffgo">Next</button>`, (bg, close) => {
+      $("#ffgo", bg).onclick = () => {
+        const name = $("#ffn", bg).value.trim(); if (!name) return toast("Give it a name first.");
+        const nn = {}; $$("[data-fn]", bg).forEach(x => { nn[x.dataset.fn] = Math.max(0, Number(x.value) || 0); });
+        close(); onDone({ name: name.slice(0, 80), unit: $("#ffu", bg).value.trim().slice(0, 40) || "1 serving", servings: Math.max(0.25, Math.min(20, Number($("#ffs", bg).value) || 1)), n: nn, upc: pre.upc });
+      };
+    });
+  }
+
+  // The last stop before anything is logged: check servings, drop what you didn't eat.
+  function confirmFoods(items, date, meal, src, extra = "") {
+    items = items.map(x => ({ ...x, servings: x.servings || 1 }));
+    modal(`<h2>${items.length > 1 ? "Log these?" : "Log this?"}</h2>${extra}
+      <label class="field"><span>Meal</span><select id="cmel">${MEALS.map(([k, l]) => `<option value="${k}" ${meal === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <ul class="list" id="clist"></ul><div class="card tight ctot" id="ctot"></div>
+      <button class="btn primary block" id="cgo">${I.check} Log it</button>`, (bg, close) => {
+      const draw = () => {
+        $("#clist", bg).innerHTML = items.map((x, i) => `<li><div class="row between" style="gap:8px;align-items:flex-start"><div class="grow"><b class="small">${esc(x.name)}</b><div class="tiny muted">${esc(x.unit)}</div><div class="tiny">${esc(macLine(x.n, x.servings))}</div></div>
+          <div class="stepper"><button class="iconbtn" data-cm="${i}" aria-label="Less">-</button><span>${x.servings}</span><button class="iconbtn" data-cp="${i}" aria-label="More">+</button></div>${items.length > 1 ? `<button class="iconbtn" data-cx="${i}" aria-label="Remove ${esc(x.name)}">${I.close}</button>` : ""}</div></li>`).join("");
+        const tot = {}; ["cal", "p", "c", "f", "fib", "sug", "na"].forEach(k => { tot[k] = items.reduce((s, x) => s + (x.n[k] || 0) * x.servings, 0); });
+        $("#ctot", bg).innerHTML = `<b class="small">Total:</b> <span class="small">${esc(macLine(tot))}</span>`;
+        $$("[data-cm]", bg).forEach(b => b.onclick = () => { const x = items[+b.dataset.cm]; x.servings = Math.max(0.25, x.servings - (x.servings > 1 ? 0.5 : 0.25)); draw(); });
+        $$("[data-cp]", bg).forEach(b => b.onclick = () => { const x = items[+b.dataset.cp]; x.servings = Math.min(20, x.servings + (x.servings >= 1 ? 0.5 : 0.25)); draw(); });
+        $$("[data-cx]", bg).forEach(b => b.onclick = () => { items.splice(+b.dataset.cx, 1); if (!items.length) close(); else draw(); });
+      };
+      draw();
+      $("#cgo", bg).onclick = () => {
+        logFoods(items, date, $("#cmel", bg).value, src); close(); buzz(25);
+        toast(items.length > 1 ? `Logged ${items.length} foods.` : "Logged.");
+        if (location.hash.startsWith("#/foodlog")) render(); else go("#/foodlog/" + date);
+      };
+    });
+  }
+
+  // ---------- Barcode scanning ----------
+  // Phones that can read barcodes on their own use that. Others (iPhones) load a small free scanner the first time.
+  let zxLoad = null;
+  const loadZX = () => window.ZXing ? Promise.resolve() : (zxLoad = zxLoad || new Promise((ok, no) => {
+    const el = document.createElement("script"); el.src = "vendor/zxing-0.23.0/index.min.js"; el.onload = ok; el.onerror = () => { zxLoad = null; no(new Error("load")); }; document.head.appendChild(el);
+  }));
+  function scanBarcode(onCode) {
+    let stream = null, reader = null, timer = null, done = false;
+    const stop = () => { done = true; clearInterval(timer); try { reader && reader.reset(); } catch (e) {} if (stream) stream.getTracks().forEach(t => t.stop()); };
+    const close = modal(`<h2>Scan a barcode</h2><p class="small muted">Hold the barcode inside the box, about 6 inches away, in good light.</p>
+      <div class="scanbox"><video id="scv" playsinline muted autoplay></video><i class="scanframe"></i></div><p class="small" id="scst" aria-live="polite">Starting the camera...</p>
+      <details class="tips"><summary>Type the numbers instead</summary><div class="in row" style="gap:8px"><input type="text" id="scn" inputmode="numeric" maxlength="14" placeholder="Numbers under the barcode" class="grow"><button class="btn" id="scgo">Look up</button></div></details>`, (bg, cl) => {
+      const got = code => { if (done) return; stop(); buzz(40); cl(); onCode(code); };
+      $("#scgo", bg).onclick = () => { const v = $("#scn", bg).value.replace(/\D/g, ""); if (v.length < 8) return toast("Barcodes have 8 to 14 numbers."); got(v); };
+      bg.addEventListener("click", e => { if (e.target === bg || e.target.closest("[data-close]")) stop(); });
+      const video = $("#scv", bg), st = $("#scst", bg);
+      const fail = e => { st.textContent = e && e.name === "NotAllowedError" ? "The camera's turned off for this app. Allow it in your phone's settings, or type the numbers below." : "The camera didn't start. You can type the numbers under the barcode instead."; const d = $("details", bg); if (d) d.open = true; };
+      (async () => {
+        try {
+          const fm = window.BarcodeDetector && BarcodeDetector.getSupportedFormats ? await BarcodeDetector.getSupportedFormats().catch(() => []) : [];
+          if (fm.includes("ean_13")) {
+            const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"].filter(f => fm.includes(f)) });
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 } }, audio: false });
+            if (done) return stop();
+            video.srcObject = stream; await video.play().catch(() => {}); st.textContent = "Looking for a barcode...";
+            timer = setInterval(async () => { if (done || video.readyState < 2) return; try { const r = await det.detect(video); if (r && r[0] && r[0].rawValue) got(r[0].rawValue); } catch (e) {} }, 250);
+          } else {
+            await loadZX(); if (done) return;
+            const Z = window.ZXing, hints = new Map();
+            hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+            reader = new Z.BrowserMultiFormatReader(hints, 250);
+            st.textContent = "Looking for a barcode...";
+            reader.decodeFromConstraints({ video: { facingMode: "environment" }, audio: false }, video, r => { if (r) got(r.getText()); }).catch(fail);
+          }
+        } catch (e) { fail(e); }
+      })();
+    });
+    return close;
+  }
+  function scanFlow(date, meal) {
+    scanBarcode(async code => {
+      const mine = Object.values(S.foods || {}).find(f => f.upc === code);
+      if (mine) return confirmFoods([{ name: mine.name, unit: mine.unit, servings: 1, n: mine.n, upc: code }], date, meal, "upc");
+      if (!S.community.token) return toast("Sign in to look up barcodes. You can still type foods in.");
+      toast("Looking it up...");
+      try {
+        const r = await api("food_upc", { code });
+        if (r.found && r.food.n) return foodForm({ ...r.food, servings: 1, note: "From Open Food Facts. Check it against the package if you can." }, f => confirmFoods([f], date, meal, "upc"));
+        modal(`<h2>${r.found ? "Found it, but no nutrition info" : "Not in the database yet"}</h2><p class="small">${r.found ? esc(r.food.name) + " is listed without nutrition numbers." : "That barcode isn't in the free food database."} Snap the Nutrition Facts label and I'll read it for you, or type it in. Either way, it's saved for next time.</p>
+          <button class="btn primary block" id="nl-photo">Snap the label</button><button class="btn block" id="nl-type" style="margin-top:10px">Type it in</button>`, (bg, close) => {
+          $("#nl-photo", bg).onclick = () => { close(); photoHelp("label", date, { meal, upc: code }); };
+          $("#nl-type", bg).onclick = () => { close(); foodForm({ name: r.found ? r.food.name : "", unit: r.found ? r.food.unit : "", upc: code }, f => confirmFoods([f], date, meal, "upc")); };
+        });
+      } catch (e) { toast(e.message); }
+    });
+  }
+
+  // ---------- Photo help: menus, plates, and labels ----------
+  // Photos are shrunk on the phone first so they upload fast, then read by Claude on the server.
+  function shrinkPhoto(file) {
+    return new Promise((ok, no) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => { const max = 1600, s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.82)); };
+      img.onerror = () => { URL.revokeObjectURL(url); no(new Error("That photo couldn't be opened. Try another one.")); };
+      img.src = url;
+    });
+  }
+  const aiReady = () => { if (!S.community.token) { toast("Sign in to use photo help. It's free with an account."); go("#/community"); return false; } if (!isApproved()) { toast("Photo help opens up once your account is approved."); return false; } return true; };
+  const HELP = {
+    menu: ["Menu help", "Snap the menu and get the best picks for how you're eating, plus easy swaps.", "Take a photo of the menu", "Reading the menu. This usually takes 10 to 20 seconds."],
+    plate: ["Snap my plate", "Take a photo of your meal and get a rough estimate you can log.", "Take a photo of my plate", "Looking at your plate..."],
+    label: ["Read a label", "Take a clear photo of the Nutrition Facts label.", "Take a photo of the label", "Reading the label..."]
+  };
+  function photoHelp(mode, date = todayISO(), opt = {}) {
+    if (!aiReady()) return;
+    const h = HELP[mode];
+    modal(`<h2>${h[0]}</h2><p class="small muted">${h[1]}</p>
+      ${mode === "label" ? "" : `<label class="field"><span>How I'm eating</span><select id="phd">${Object.entries(DIETS).map(([k, d]) => `<option value="${k}" ${dietKey() === k ? "selected" : ""}>${d[0]}</option>`).join("")}</select></label>`}
+      ${mode === "menu" ? `<label class="field"><span>Anything to avoid? (optional)</span><input type="text" id="pha" maxlength="200" value="${esc(S.settings.foodAvoid || "")}" placeholder="Shellfish allergy, no pork, spicy food"></label>
+        <label class="field"><span>Where are you? (optional)</span><input type="text" id="phw" maxlength="80" placeholder="Mexican restaurant, ballgame, Grandma's"></label>` : ""}
+      <label class="btn primary block big filebtn">${I.camera || ""} ${h[2]}<input type="file" accept="image/*" capture="environment" id="phc"></label>
+      <label class="btn block filebtn" style="margin-top:10px">Choose a photo I already took<input type="file" accept="image/*" id="php"></label>
+      <div id="phout" aria-live="polite"></div>
+      <p class="tiny muted" style="margin-top:12px">Estimates are rough and not medical advice. With allergies, always check with your server or the package.</p>`, (bg, close) => {
+      const out = $("#phout", bg);
+      const run = async file => {
+        if (!file) return;
+        const diet = $("#phd", bg) ? $("#phd", bg).value : dietKey(), avoid = $("#pha", bg) ? $("#pha", bg).value.trim() : "", where = $("#phw", bg) ? $("#phw", bg).value.trim() : "";
+        if ($("#pha", bg)) { S.settings.foodAvoid = avoid; save(); }
+        out.innerHTML = `<div class="thinking"><i></i><span>${h[3]}</span></div>`; $$(".filebtn", bg).forEach(x => x.classList.add("busy"));
+        try {
+          const image = await shrinkPhoto(file);
+          const r = await api("food_ai", { mode, image, diet, avoid, where });
+          $$(".filebtn", bg).forEach(x => x.classList.remove("busy"));
+          if (r.kind === "none" || (mode === "menu" ? !r.picks.length : !r.items.length)) { out.innerHTML = `<div class="banner info small" style="margin-top:12px">${esc(r.note || "I couldn't make that one out. Try a closer, brighter photo.")}</div>`; return; }
+          if (mode === "label") { close(); const it = r.items[0]; return foodForm({ ...it, upc: opt.upc, note: "Here's what I read. Fix anything that looks off." }, f => confirmFoods([f], date, opt.meal || guessMeal(), "label")); }
+          if (mode === "plate") { close(); return confirmFoods(r.items.map(x => ({ ...x })), date, opt.meal || guessMeal(), "photo", `<p class="small">${esc(r.note)}</p>${r.confidence === "low" ? `<p class="tiny muted">This one's a rough guess. Adjust the servings if you can.</p>` : ""}`); }
+          out.innerHTML = `<div class="menuhelp">${r.note ? `<p class="small" style="margin:14px 0 8px">${esc(r.note)}</p>` : ""}
+            ${r.picks.map((p, i) => `<div class="card pick"><div class="row between" style="align-items:flex-start;gap:8px"><h3 style="margin:0">${i === 0 ? `<span class="pill green">Best pick</span> ` : ""}${esc(p.name)}</h3></div>
+              <p class="small" style="margin:6px 0">${esc(p.why)}</p>${p.tip ? `<p class="small tipline"><b>Ask for:</b> ${esc(p.tip)}</p>` : ""}
+              <p class="tiny muted" style="margin:6px 0">About ${esc(macLine(p.n))}</p><button class="btn small" data-mlog="${i}">${I.plus} Log this</button></div>`).join("")}
+            ${r.skip.length ? `<div class="card tight"><b class="small">Maybe skip</b><ul class="small" style="margin:6px 0 0;padding-left:18px">${r.skip.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+            ${r.confidence === "low" ? `<p class="tiny muted">Parts of that photo were hard to read, so take these as rough ideas.</p>` : ""}</div>`;
+          try { out.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+          $$("[data-mlog]", out).forEach(b => b.onclick = () => { const p = r.picks[+b.dataset.mlog]; close(); confirmFoods([{ name: p.name, unit: "1 restaurant portion", servings: 1, n: p.n }], date, opt.meal || guessMeal(), "menu"); });
+        } catch (e) { $$(".filebtn", bg).forEach(x => x.classList.remove("busy")); out.innerHTML = `<div class="banner warn small" style="margin-top:12px">${esc(e.message)}</div>`; }
+      };
+      $("#phc", bg).onchange = e => run(e.target.files[0]);
+      $("#php", bg).onchange = e => run(e.target.files[0]);
+    });
+  }
+  function describeFood(date, meal) {
+    if (!aiReady()) return;
+    modal(`<h2>Describe it</h2><p class="small muted">Say it like you'd tell a friend, and I'll estimate it for you to check.</p>
+      <label class="field"><span>What did you eat?</span><textarea id="dtx" rows="3" maxlength="600" placeholder="Two scrambled eggs, a slice of wheat toast with butter, and black coffee"></textarea></label>
+      <button class="btn primary block" id="dgo">Estimate it</button><div id="dout" aria-live="polite"></div>`, (bg, close) => {
+      $("#dgo", bg).onclick = async () => {
+        const text = $("#dtx", bg).value.trim(); if (!text) return toast("Type what you ate first.");
+        $("#dgo", bg).disabled = true; $("#dout", bg).innerHTML = `<div class="thinking"><i></i><span>Working it out...</span></div>`;
+        try {
+          const r = await api("food_ai", { mode: "describe", text, diet: dietKey() });
+          if (!r.items.length) { $("#dgo", bg).disabled = false; $("#dout", bg).innerHTML = `<div class="banner info small" style="margin-top:12px">${esc(r.note || "Try adding a little more detail, like the size or how it was cooked.")}</div>`; return; }
+          close(); confirmFoods(r.items, date, meal, "describe", r.note ? `<p class="small">${esc(r.note)}</p>` : "");
+        } catch (e) { $("#dgo", bg).disabled = false; $("#dout", bg).innerHTML = `<div class="banner warn small" style="margin-top:12px">${esc(e.message)}</div>`; }
+      };
+    });
+  }
 
   // ---------- Devotionals ----------
   let devoCache = null, devoAt = 0;
@@ -3818,7 +4135,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 56</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 57</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -3828,7 +4145,7 @@
   // ---------- Account and sync ----------
   // One account does two jobs: it runs the accountability groups, and it keeps the same plan and history
   // on every device you sign in on (the website on a computer and the app on a phone).
-  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks", "moves"];
+  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks", "moves", "meals", "foods"];
   let syncReady = false, syncing = false, pushTimer = null, lastPull = 0;
   const pack = () => { const o = {}; SYNC_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = S[k]; }); return o; };
   function schedulePush() { if (!S.community.token || !syncReady) return; clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncPush(); }, 2500); }
@@ -3849,6 +4166,7 @@
     S.health = union(o.health, n.health, "id", true);
     S.breaks = union(o.breaks, n.breaks, "id", true);
     S.moves = union(o.moves, n.moves, "id", true);
+    S.meals = union(o.meals, n.meals, "id", true);
     S.weights = union(o.weights, n.weights, "date", false);
     S.deleted = [...del].slice(-1000);
     S.badges = [...new Set([...(S.badges || []), ...(remote.badges || [])])];

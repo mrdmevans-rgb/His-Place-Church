@@ -141,5 +141,10 @@
     "deploymentEnabled": {
       "claude/**": false
     }
+  },
+  "functions": {
+    "api/fit.js": {
+      "maxDuration": 60
+    }
   }
 }

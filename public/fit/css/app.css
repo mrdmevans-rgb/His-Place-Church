@@ -812,3 +812,46 @@ html.easy main > *, html.easy .rings .arc { animation: none; }
 @keyframes livedot { 70% { box-shadow: 0 0 0 9px rgba(47,179,107,0); } 100% { box-shadow: 0 0 0 0 rgba(47,179,107,0); } }
 @media (prefers-reduced-motion: reduce) { .livedot { animation: none; } }
 @media print { .livebar { display: none !important; } }
+
+/* Food log */
+.mchips { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-top: 10px; }
+.mchip { background: var(--card2); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--edge, transparent); }
+.mchip span { font-size: .76rem; color: var(--muted); }
+.mchip b { font-size: 1.35rem; font-family: var(--display, inherit); line-height: 1.1; }
+.mchip small { font-size: .72rem; color: var(--muted); }
+.mchip .bar { display: block; height: 6px; margin: 6px 0 2px; }
+.mchip.over .bar > i { background: var(--gold); }
+.mrest { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: .84rem; color: var(--muted); }
+.mrest b { color: var(--text); font-weight: 600; }
+.fadd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.fadd .qbtn { min-height: 82px; background: var(--card); border: 1px solid var(--edge, var(--line)); }
+.fmeal .list li { padding: 0; }
+.fentry { display: flex; width: 100%; gap: 10px; align-items: center; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 11px 0; cursor: pointer; }
+.fentry .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fentry .grow b { overflow: hidden; text-overflow: ellipsis; }
+.fentry svg { width: 14px; height: 14px; color: var(--gold); vertical-align: -2px; }
+.fmeal .linkbtn { margin-top: 6px; }
+.fmeal .linkbtn svg, .foodlogcard h3 svg, #fset svg { width: 16px; height: 16px; vertical-align: -3px; }
+.datenav { margin-bottom: 12px; align-items: center; }
+.datenav .flip svg { transform: rotate(180deg); }
+.fways { display: flex; flex-wrap: wrap; gap: 8px; }
+.stepper { display: flex; align-items: center; gap: 4px; flex: none; }
+.stepper span { min-width: 34px; text-align: center; font-weight: 600; }
+.stepper .iconbtn { width: 34px; height: 34px; font-size: 1.1rem; }
+.ctot { margin: 10px 0 12px; }
+.filebtn { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.filebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.filebtn svg { width: 20px; height: 20px; }
+.filebtn.busy { opacity: .5; pointer-events: none; }
+.thinking { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: .9rem; color: var(--muted); }
+.thinking i { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--accent); animation: spin .9s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.menuhelp .pick { margin-bottom: 10px; }
+.menuhelp .pick h3 { font-size: 1.05rem; }
+.tipline { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 10px; padding: 8px 10px; }
+.scanbox { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; margin: 8px 0; }
+.scanbox video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scanframe { position: absolute; left: 12%; right: 12%; top: 30%; bottom: 30%; border: 3px solid var(--accent); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0,0,0,.35), 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent); }
+.foodtoday .mchips { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .thinking i { animation-duration: 3s; } }
+.mchip .bar { background: color-mix(in srgb, var(--text) 12%, transparent); }
