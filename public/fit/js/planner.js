@@ -71,6 +71,38 @@ const Planner = (() => {
       },
       cardio: (p, label, week) => { const m = [5, 6, 8, 10][Math.min(3, week - 1)]; return { id: "chair_cardio", minutes: m, note: `${m} minutes of chair cardio at a pace where you can still talk.` }; }
     },
+    // 8 weeks of the moves that playing with grandkids takes. Each exercise says what it's for.
+    grandkid_ready: {
+      name: "Grandkid Ready", short: "Grandkid Ready", weeks: 8, hideIf: p => (p.limits || []).includes("seated"),
+      blurb: "Eight weeks of the moves it takes to keep up with the grandkids: getting down on the floor and back up, picking up a little one safely, carrying, bending, and keeping pace at the park. Three days a week.",
+      note: "Every exercise tells you what it helps with. Weeks 1 and 2 are 2 sets. From week 3 on it's 3 sets, and the reps grow a little every couple of weeks. The walk ends each day with a few quick bursts, like chasing someone small.",
+      labels: ["A", "B"], minutes: 30, warmupMinutes: 4,
+      days: (p, week) => {
+        const sets = week <= 2 ? 2 : 3, rest = week <= 2 ? "60 to 90 seconds" : "60 seconds", step = week <= 2 ? 0 : week <= 5 ? 1 : 2;
+        const c = (ids, amount, play) => {
+          const id = choose(p, ids); if (!id) return null;
+          const d = amount ? (Array.isArray(amount) ? amount[step] : amount) : null;
+          return { id, sets, rest, play, ...(d ? (/second/.test(d) ? { time: d } : { reps: d }) : (EX[id].dose.time ? { time: EX[id].dose.time } : { reps: EX[id].dose.reps })) };
+        };
+        return {
+          A: [
+            c(["floor_transfer"], ["2 slow practice runs", "3 practice runs", "4 practice runs"], "Getting down on the floor to play, and back up again."),
+            c(["goblet_squat", "bw_squat", "sit_to_stand"], ["8", "10", "12"], "Squatting down to pick up a little one, the safe way."),
+            c(["farmer_carry"], ["20 seconds walking", "30 seconds walking", "40 seconds walking"], "Carrying a toddler, a car seat, or the diaper bag."),
+            c(["standing_march"], ["20 seconds", "30 seconds", "45 seconds"], "Steady balance on grass, sand, and playground mulch.")
+          ],
+          B: [
+            c(["hip_hinge", "kb_deadlift"], ["8", "10", "12"], "Bending to tie shoes and buckle car seats without hurting your back."),
+            c(["split_squat", "reverse_lunge", "sit_to_stand"], ["5 each leg", "6 each leg", "8 each leg"], "Kneeling down for a hug and getting back up."),
+            c(["incline_pushup", "wall_pushup"], ["8", "10", "12"], "Pushing swings and strollers."),
+            c(["db_row", "band_row", "db_bent_row"], ["8 each arm", "10 each arm", "12 each arm"], "Pulling a wagon and lifting a little one up for a hug."),
+            c(["glute_bridge"], ["10", "12", "15"], "Strong hips for lifting and carrying.")
+          ]
+        };
+      },
+      cardio: (p, label, week) => { const m = [8, 10, 12, 14, 16, 18, 20, 20][Math.min(7, week - 1)], b = week <= 2 ? 3 : week <= 5 ? 4 : 5;
+        return { id: "walking", minutes: m, note: `Park pace for ${m} minutes. Walk easy, and ${b} times along the way pick it up for 20 to 30 seconds, like you're chasing someone small, then ease back.` }; }
+    },
     // 8 weeks from 5 minutes of walking to 30, with two quick strength moves to keep the legs and arms strong.
     walk_with_me: {
       name: "Walk With Me", short: "Walk With Me", weeks: 8, hideIf: p => (p.limits || []).includes("seated"),

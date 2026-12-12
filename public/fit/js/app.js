@@ -660,7 +660,7 @@
     const r = [{ v: st.workouts / st.tW, c: "var(--red)", rr: 58 }, { v: st.minutes / Math.max(1, st.tM), c: "var(--green)", rr: 44 }, { v: st.days / Math.max(1, st.tD), c: "var(--blue)", rr: 30 }];
     const arcs = r.map(x => { const L = 2 * Math.PI * x.rr, f = Math.min(1, x.v || 0);
       return `<circle cx="66" cy="66" r="${x.rr}" fill="none" stroke="${x.c}" stroke-opacity=".22" stroke-width="12"/>
-        <circle cx="66" cy="66" r="${x.rr}" fill="none" stroke="${x.c}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L * f} ${L}" transform="rotate(-90 66 66)"/>`; }).join("");
+        <circle class="arc" cx="66" cy="66" r="${x.rr}" fill="none" stroke="${x.c}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L * f} ${L}" transform="rotate(-90 66 66)"/>`; }).join("");
     return `<svg viewBox="0 0 132 132" role="img" aria-label="Weekly progress rings">${arcs}</svg>`;
   }
 
@@ -681,8 +681,11 @@
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
     $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions"].includes(name) && a.dataset.r === "partners")));
     window.scrollTo(0, 0);
+    // A short rise-in when you move to a different page, but not when the same page redraws itself.
+    if (h !== lastRoute) { lastRoute = h; app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter"); clearTimeout(enterT); enterT = setTimeout(() => app.classList.remove("enter"), 800); }
     fn(arg);
   }
+  let lastRoute = "", enterT = null;
   window.addEventListener("hashchange", render);
   try { const inv = new URLSearchParams(location.search).get("invite"); if (inv && /^[a-z0-9_]{3,24}$/i.test(inv)) { localStorage.setItem("renewed.invite", inv.toLowerCase()); history.replaceState(null, "", location.pathname + location.hash); } } catch (e) {}
   const inviteRef = () => { try { return localStorage.getItem("renewed.invite") || ""; } catch (e) { return ""; } };
@@ -903,26 +906,21 @@
       ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
           <div class="row"><button class="btn grow" id="logmove">Log a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div>${pwLink("btn ghost block")}</div>` : ""}
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
-      <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${st.workouts} of ${st.tW} workouts</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a past day to log a workout you already did. Tap an upcoming workout day to move it.</p></div>
-      ${!brk ? holidayCard() : ""}
+      <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a past day to log a workout you already did. Tap an upcoming workout day to move it.</p></div>
       </div></div>
       ${guideCard()}
-      ${recapCard()}
-      ${setupCard()}
       ${checkinCard()}
+      ${recapCard()}
       <div id="dtoday"></div>
-      ${coachCard()}
       <div id="ptoday"></div>
       <div id="ctoday"></div>
-      ${habitDays() ? habitCard() : ""}
       ${quickCard()}
-      ${inviteCard()}
-      ${readyBanner()}
-      ${whyCard()}
       ${dailyCard(dailyDevo()) || verseCard(v)}
-      ${!standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : ""}
-      ${!S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""}
+      ${moreCard([!brk ? holidayCard() : "", habitDays() ? habitCard() : "", coachCard(), readyBanner(), setupCard(), inviteCard(), whyCard(),
+        !standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : "",
+        !S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""])}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
+    bindMore();
     if ($("#logmove")) $("#logmove").onclick = () => logActivity();
     if ($("#mvtoday")) $("#mvtoday").onclick = () => shiftDay(todayISO());
     if ($("#cancelw")) $("#cancelw").onclick = () => {
@@ -935,7 +933,8 @@
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
     bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
-    setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
+    if (!S.settings.tour) setTimeout(() => { if ((location.hash === "#/today" || location.hash === "") && !$(".modal-bg")) tour(); }, 600);
+    else setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
   let deferredInstall = null;
@@ -1162,23 +1161,32 @@
     const all = w.items.concat(w.pullup ? [w.pullup] : []);
     const v = Faith.pick("workout", Faith.dayIndex() + 3);
     const seated = (p.limits || []).includes("seated") || !!w.seated;
+    const focus = S.settings.focus !== false, steps = all.length + (w.cardio ? 1 : 0) + 2;
     app.innerHTML = `${header("Workout " + A.label, (A.short ? A.short + " minute version, " : "") + "Week " + A.week + ", phase " + Planner.phaseFor(A.week), { back: "#/today", noGear: true })}
-      <div class="wprog" id="wprog"></div>
-      ${S.settings.faith ? `<div class="card"><h3>Before you start</h3><p class="small" style="font-style:italic;margin:0">${esc(PRAYERS.before)}</p></div>` : ""}
-      <div class="banner stop small"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</div>
-      ${p.limitNote ? `<div class="banner info small"><b>Your note:</b> ${esc(p.limitNote)}</div>` : ""}
-      ${w.comeback ? `<div class="banner info small"><b>Comeback week.</b> 2 sets of everything, lighter than usual. Finish feeling like you could do more.</div>` : ""}
-      ${canSpeak ? `<div class="card tight"><label class="check" style="margin:0"><input type="checkbox" id="vcoach" ${S.settings.voice ? "checked" : ""}><span><b>Voice coach</b><span class="small muted" style="display:block">Calls out each exercise and your rest so you can keep your phone down. Your screen stays on while it's running.</span></span></label><div class="row" style="margin-top:8px;align-items:center"><button class="btn small ghost" id="vtest">Test voice</button><a class="small" href="#/settings/voice">Change voice and encouragement</a></div></div>` : ""}
-      <div class="card"><h3>Warm up, about ${w.warmupMinutes} minutes</h3>${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).map((x, i) => `<label class="check"><input type="checkbox" data-warm="${i}" ${A.warm.includes(i) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</div>
-      ${all.map((it, idx) => exCard(it, idx, it.pull || (idx === w.items.length && w.pullup))).join("")}
-      ${w.cardio ? `<div class="ex" id="cardioCard"><button class="ex-hero" data-vid="${EX[w.cardio.id].videos[0].id}" data-ex="${w.cardio.id}" style="--pc:${pat(EX[w.cardio.id])[1]}"><img loading="lazy" src="${thumbHQ(EX[w.cardio.id].videos[0].id)}" alt=""><span class="play">${I.play}</span><span class="num">Finisher</span></button>
+      <div class="wprog" id="wprog"></div><div class="wdots" id="wdots" aria-hidden="true"></div>
+      <div class="wsteps${focus ? " focus" : ""}" id="wsteps">
+      <section class="wstep" data-step="0"><div class="card wready">
+        <div class="row between" style="align-items:flex-start"><div><div class="eyebrow">Step 1 of ${steps}</div><h2 style="margin:2px 0 0">Get ready</h2></div><span class="pill">${all.length} exercises, about ${A.short || S.plan.minutes || 30} min</span></div>
+        ${S.settings.faith ? `<p class="wpray">${esc(PRAYERS.before)}</p>` : ""}
+        <div class="banner stop small" style="margin:10px 0"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</div>
+        ${p.limitNote ? `<div class="banner info small"><b>Your note:</b> ${esc(p.limitNote)}</div>` : ""}
+        ${w.comeback ? `<div class="banner info small"><b>Comeback week.</b> 2 sets of everything, lighter than usual. Finish feeling like you could do more.</div>` : ""}
+      ${canSpeak ? `<div class="wvoice"><label class="check" style="margin:0"><input type="checkbox" id="vcoach" ${S.settings.voice ? "checked" : ""}><span><b>Voice coach</b><span class="small muted" style="display:block">Calls out each exercise and your rest so you can keep your phone down. Your screen stays on while it's running.</span></span></label><div class="row" style="margin-top:8px;align-items:center"><button class="btn small ghost" id="vtest">Test voice</button><a class="small" href="#/settings/voice">Change voice and encouragement</a></div></div>` : ""}
+        <details class="wwarm"${focus || !A.warm.length ? " open" : ""}><summary><b>Warm up, about ${w.warmupMinutes} minutes</b><span class="small muted" id="wwarmn">${A.warm.length} of ${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).length} done</span></summary>${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).map((x, i) => `<label class="check"><input type="checkbox" data-warm="${i}" ${A.warm.includes(i) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</details>
+        ${focus ? `<button class="btn primary block big" id="wstart">${I.play} ${A.items.some(r => r.sets.some(x => x.done)) ? "Pick up where I left off" : "Start workout"}</button>` : ""}
+      </div></section>
+      ${all.map((it, idx) => `<section class="wstep" data-step="${idx + 1}">${exCard(it, idx, it.pull || (idx === w.items.length && w.pullup))}</section>`).join("")}
+      ${w.cardio ? `<section class="wstep" data-step="${all.length + 1}"><div class="ex" id="cardioCard"><button class="ex-hero" data-vid="${EX[w.cardio.id].videos[0].id}" data-ex="${w.cardio.id}" style="--pc:${pat(EX[w.cardio.id])[1]}"><img loading="lazy" src="${thumbHQ(EX[w.cardio.id].videos[0].id)}" alt=""><span class="play">${I.play}</span><span class="num">Finisher</span></button>
         <div class="ex-head">${chip(EX[w.cardio.id])}<h3 style="margin-top:6px">${esc(EX[w.cardio.id].name)}</h3><div class="small muted">${esc(w.cardio.note)}</div></div><div class="ex-body">${tips(EX[w.cardio.id])}
-        <label class="check"><input type="checkbox" id="cardioDone" ${A.cardioDone ? "checked" : ""}><span>Done</span></label></div></div>` : ""}
+        <label class="check"><input type="checkbox" id="cardioDone" ${A.cardioDone ? "checked" : ""}><span>Done</span></label></div></div></section>` : ""}
+      <section class="wstep" data-step="${steps - 1}">
       <div class="card"><h3>Cool down</h3><ul class="small" style="padding-left:20px;margin:0">${Planner.COOLDOWN.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
       ${verseCard(v, "Keep going")}
-      <button class="btn primary block" id="finish">Finish workout</button>
+      <button class="btn primary block big" id="finish">${I.check} Finish workout</button>
       <button class="btn block" id="quick2" style="margin-top:10px">Did this one already without the app? Log it as done</button>
       <button class="btn ghost block" id="discard" style="margin-top:10px">Discard this workout</button>
+      </section></div>
+      <button class="linkbtn small wmode" id="wmode">${focus ? "Show the whole workout on one page" : "Show one exercise at a time"}</button>
       <div class="wnext-space"></div><div class="wnext" id="wnext" role="region" aria-label="Next exercise"></div>`;
     bindSession();
   };
@@ -1192,6 +1200,7 @@
       <button class="ex-hero" data-vid="${vid.id}" data-ex="${ex.id}" style="--pc:${pat(ex)[1]}" aria-label="Play video: ${esc(vid.title)}"><img loading="lazy" src="${thumbHQ(vid.id)}" alt=""><span class="play">${I.play}</span>
         <span class="num">${isPull ? "Pull up practice" : idx + 1}</span><span class="by">${esc(vid.ch)}</span><span class="donebadge">${I.check}</span></button>
       <div class="ex-head">${chip(ex)}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest ${esc(it.rest)}</span></div>
+      ${it.play ? `<div class="playfor">${I.heart}<span><b>For the grandkids:</b> ${esc(it.play)}</span></div>` : ""}
       ${(() => { const t = weightTip(it); return t ? `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>` : `<div class="small muted" style="margin-top:4px">${it.start ? "<b>Start with:</b> " + esc(it.start) : esc(ex.start)}</div>`; })()}</div>
       <div class="ex-body">${ex.videos[1] ? `<button class="linkbtn small" data-vid="${ex.videos[1].id}" data-ex="${ex.id}">${I.play} Another demo from ${esc(ex.videos[1].ch)}</button>` : ""}${tips(ex)}
       <div class="sets"><div class="sethdr"><span>Set</span><span>${it.time ? "Seconds" : "Reps"}</span><span>Weight lb</span><span>Done</span></div>
@@ -1212,6 +1221,8 @@
     const done = A.items.filter(itemDone).length + (A.w.cardio && A.cardioDone ? 1 : 0);
     const pct = Math.round(done / Math.max(1, total) * 100);
     $("#wprog").innerHTML = `<div class="row between small"><b>${done === total ? "All done. Tap Finish at the bottom." : done + " of " + total + " done"}</b><span class="muted">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>`;
+    if ($("#wwarmn")) $("#wwarmn").textContent = `${A.warm.length} of ${$$("[data-warm]").length} done`;
+    if (isFocus()) return drawStepNav();
     // The bottom bar: one tap to the exercise that's up next, or to Finish when everything's checked off.
     const nb = $("#wnext"); if (!nb) return;
     const i = nextOpen(0), all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []);
@@ -1221,6 +1232,73 @@
     else { label = "Everything's checked off"; go = null; }
     nb.innerHTML = `<div class="grow"><b>${label}</b><span>${done} of ${total} done</span></div><button class="btn ${go ? "" : "primary"}" id="wnextgo">${go ? "Go" : "Finish"}</button>`;
     $("#wnextgo").onclick = () => { if (!go) return $("#finish").click(); const el = $(go); if (el) el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); };
+  }
+
+  // ---------- One exercise at a time ----------
+  // The workout is split into steps: get ready, each exercise, the finisher, and the cool down. Only the current
+  // step shows. Swipe or use the bottom bar to move. Finishing an exercise moves on by itself.
+  const isFocus = () => !!$("#wsteps.focus");
+  const stepCount = () => $$("#wsteps .wstep").length;
+  const stepOf = idx => idx + 1;
+  function stepState(k) {
+    const A = S.active, all = A.items.length;
+    if (k === 0) return A.warm.length || A.items.some(r => r.sets.some(x => x.done)) ? "done" : "";
+    if (k <= all) { const r = A.items[k - 1]; return r.skip ? "skip" : itemDone(r) ? "done" : r.sets.some(x => x.done) ? "part" : ""; }
+    if (A.w.cardio && k === all + 1) return A.cardioDone ? "done" : "";
+    return "";
+  }
+  function showStep(k, dir) {
+    const A = S.active, n = stepCount(); k = Math.max(0, Math.min(n - 1, k));
+    const prev = A.step || 0; A.step = k; save();
+    $$("#wsteps .wstep").forEach(el => {
+      const on = Number(el.dataset.step) === k;
+      el.classList.toggle("cur", on); el.classList.remove("fwd", "back");
+      if (on && dir !== "none") { void el.offsetWidth; el.classList.add(k >= prev ? "fwd" : "back"); }
+    });
+    window.scrollTo({ top: 0, behavior: "auto" });
+    drawStepNav();
+  }
+  function drawStepNav() {
+    const A = S.active; if (!A) return;
+    const n = stepCount(), k = Math.min(A.step || 0, n - 1), all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []);
+    const dots = $("#wdots");
+    if (dots) dots.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${stepState(i)}${i === k ? " cur" : ""}"></i>`).join("");
+    const nb = $("#wnext"); if (!nb) return;
+    const name = i => i === 0 ? "Get ready" : i <= all.length ? EX[all[i - 1].id].name : A.w.cardio && i === all.length + 1 ? EX[A.w.cardio.id].name : "Cool down and finish";
+    const last = k >= n - 1;
+    nb.innerHTML = `<button class="btn ghost wback" id="wprev" ${k === 0 ? "disabled" : ""} aria-label="Back">${I.back}</button>
+      <div class="grow"><b>${esc(name(k))}</b><span>Step ${k + 1} of ${n}${last ? "" : ". Next: " + esc(name(k + 1))}</span></div>
+      <button class="btn ${last || (k > 0 && stepState(k) === "done") ? "primary" : ""}" id="wnextgo">${last ? "Finish" : k === 0 ? "Start" : "Next"}</button>`;
+    $("#wprev").onclick = () => showStep(k - 1);
+    $("#wnextgo").onclick = () => last ? $("#finish").click() : showStep(k + 1);
+  }
+  // After an exercise is finished, move on to the next one that still needs doing.
+  let advT = null;
+  function autoAdvance() {
+    if (!isFocus()) return;
+    clearTimeout(advT);
+    advT = setTimeout(() => {
+      const A = S.active; if (!A || !isFocus() || $(".modal-bg") || $(".holdt") || $(".fc")) return;
+      const i = nextOpen(0);
+      showStep(i < A.items.length ? stepOf(i) : A.w.cardio && !A.cardioDone ? A.items.length + 1 : stepCount() - 1);
+    }, 900);
+  }
+  function bindSteps() {
+    const box = $("#wsteps"); if (!box) return;
+    const A = S.active;
+    if ($("#wstart")) $("#wstart").onclick = () => { const i = nextOpen(0); showStep(i < A.items.length ? stepOf(i) : 1); if (S.settings.voice && i < A.items.length) sayItem(i, "Let's go."); };
+    $("#wmode").onclick = () => { S.settings.focus = !isFocus(); save(); routes.workout(); };
+    if (!isFocus()) return;
+    // Swipe left or right to move between steps. Ignore swipes that start on something you type in or drag.
+    let sx = 0, sy = 0, ok = false;
+    box.addEventListener("touchstart", e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; ok = !e.target.closest("input, textarea, select, .ex-hero, .timer, details summary"); }, { passive: true });
+    box.addEventListener("touchend", e => {
+      if (!ok || $(".modal-bg")) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) > 70 && Math.abs(dy) < 60) showStep((A.step || 0) + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    let k = A.step;
+    if (k == null) { const i = nextOpen(0); k = A.items.some(r => r.sets.some(x => x.done)) ? (i < A.items.length ? stepOf(i) : stepCount() - 1) : 0; }
+    showStep(k, "none");
   }
 
   function fillReps(idx, s) {
@@ -1238,7 +1316,7 @@
 
   function bindSession() {
     const A = S.active;
-    $$("[data-warm]").forEach(b => b.onchange = () => { const i = Number(b.dataset.warm); A.warm = b.checked ? [...new Set([...A.warm, i])] : A.warm.filter(x => x !== i); save(); });
+    $$("[data-warm]").forEach(b => b.onchange = () => { const i = Number(b.dataset.warm); A.warm = b.checked ? [...new Set([...A.warm, i])] : A.warm.filter(x => x !== i); save(); updateProgress(); });
     $$(".ex[data-idx]").forEach(card => {
       const idx = Number(card.dataset.idx); const rec = A.items[idx];
       const refresh = () => { card.classList.toggle("complete", itemDone(rec)); updateProgress(); };
@@ -1253,13 +1331,16 @@
           restTimer(restS, last ? `Rest's up. ${pickCheer("lastset").replace("{n}", name)}` : `Rest's up. Set ${doneN + 1} of ${name}. Go when you're ready.`, skipped => midSetCue(idx, skipped ? 20 : 25));
           say(`Set ${doneN} done. ${cheerOn() && Math.random() < 0.6 ? pickCheer("set") : ""} Rest ${restS} seconds.`);
         }
-        if (itemDone(rec)) { toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead()); }
+        if (s.done) buzz(itemDone(rec) ? [30, 60, 30] : 25);
+        if (itemDone(rec)) { toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead()); autoAdvance(); }
+        else if (isFocus()) drawStepNav();
       });
       if ($("[data-alldone]", card)) $("[data-alldone]", card).onclick = () => {
         rec.sets.forEach((s, si) => { s.done = true; fillReps(idx, s); const inp = $(`input[data-f=reps][data-s="${si}"]`, card); if (inp) inp.value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${si}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; });
         $$("[data-done]", card).forEach(b => { b.classList.add("on"); b.setAttribute("aria-pressed", "true"); });
-        save(); refresh(); toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead());
-        const nx = card.nextElementSibling; if (nx && nx.classList.contains("ex")) nx.scrollIntoView({ behavior: "smooth", block: "start" });
+        save(); refresh(); buzz([30, 60, 30]); toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead());
+        if (isFocus()) autoAdvance();
+        else { const nx = card.closest(".wstep") && card.closest(".wstep").nextElementSibling; const ex = nx && $(".ex", nx); if (ex) ex.scrollIntoView({ behavior: "smooth", block: "start" }); }
       };
       if ($("[data-adjust]", card)) $("[data-adjust]", card).onclick = () => adjustModal(rec.id, { idx });
       if ($("[data-skipit]", card)) $("[data-skipit]", card).onclick = () => skipModal(idx);
@@ -1268,18 +1349,20 @@
       if ($("[data-unskip]", card)) $("[data-unskip]", card).onclick = () => { rec.skip = false; delete rec.skipWhy; save(); rerenderAt(idx); };
     });
     $$("[data-vid]").forEach(b => b.onclick = () => playVideo(b.dataset.vid, b.dataset.ex));
-    if ($("#cardioDone")) $("#cardioDone").onchange = e => { A.cardioDone = e.target.checked; save(); updateProgress(); };
+    if ($("#cardioDone")) $("#cardioDone").onchange = e => { A.cardioDone = e.target.checked; save(); updateProgress(); if (A.cardioDone) { buzz(25); autoAdvance(); } };
     $("#discard").onclick = () => { if (confirm("Discard this workout? Nothing will be saved.")) { S.active = null; save(); go("#/today"); } };
     $("#quick2").onclick = () => quickLog(todayISO(), A.label);
     $("#finish").onclick = () => { keepAwake(false); clearMid(); stopHold(); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
     if ($("#vcoach")) $("#vcoach").onchange = e => { S.settings.voice = e.target.checked; save(); if (S.settings.voice) { keepAwake(true); sayItem(nextOpen(0), "Voice coach is on."); } else { try { speechSynthesis.cancel(); } catch (x) {} keepAwake(false); } };
     if (S.settings.voice) keepAwake(true);
     if ($("#vtest")) $("#vtest").onclick = testVoice;
+    bindSteps();
     updateProgress();
   }
 
   function rerenderAt(idx) {
     routes.workout();
+    if (isFocus()) return;
     const c = $(`.ex[data-idx="${idx}"]`); if (c) c.scrollIntoView({ block: "start" });
   }
 
@@ -1503,8 +1586,12 @@
   function afterWorkout(rec, bests = []) {
     const v = rec.feel === "Rough" || rec.pain ? Faith.random("struggle") : Faith.random("finish");
     const n = strengthCount();
-    if (!rec.pain && rec.feel !== "Rough") confetti();
+    if (!rec.pain && rec.feel !== "Rough") { confetti(); buzz([40, 80, 40, 80, 120]); }
+    const sets = rec.items.reduce((q, it) => q + it.sets.length, 0), reps = rec.items.reduce((q, it) => q + it.sets.reduce((r, x) => r + (x.reps || 0), 0), 0);
+    const lifted = rec.items.reduce((q, it) => q + it.sets.reduce((r, x) => r + (x.reps || 0) * (x.lb || 0), 0), 0);
+    const tiles = [[rec.minutes, "minutes"], [sets, "sets"], [reps, "reps"], lifted ? [lifted >= 10000 ? Math.round(lifted / 100) / 10 + "k" : lifted.toLocaleString(), "pounds lifted"] : null].filter(Boolean);
     modal(`<div class="bigcheck">${I.check}</div><h2 style="text-align:center">Logged. Well done.</h2><p class="muted" style="text-align:center">${esc(Coach.after(coachFacts({ total: n, rough: rec.feel === "Rough" }), Date.now() / 6e4 | 0))}</p>
+      <div class="wstats">${tiles.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
       ${rec.pain ? `<div class="banner stop small">You noted pain. Skip or swap that exercise next time, and if it's sharp, swelling, or sticks around more than a couple of days, check with your doctor or a physical therapist.</div>` : ""}
       ${rec.effort >= 9 ? `<div class="banner warn small">That felt very hard. Next time, try lighter weights or fewer reps. Building up slowly keeps you safe and consistent.</div>` : ""}
       ${bests.length ? `<div class="banner info small" style="margin-bottom:10px"><b>${bests.length > 1 ? "New personal bests!" : "New personal best!"}</b> ${bests.map(b => `${esc(EX[b.id].name)}: ${b.lb} lb, up from ${b.prev} lb.`).join(" ")} We added ${bests.length > 1 ? "them" : "it"} to your wins.
@@ -1841,21 +1928,29 @@
 
   // ---------- Settings ----------
   routes.settings = arg => {
-    const c = S.community;
-    app.innerHTML = `${header("Settings", APP, { back: "#/today", noGear: true })}
-      <div class="card"><h3>Your plan</h3><p class="small muted">Changed equipment, schedule, or goals? Update your info and the plan rebuilds around it. Your history stays.</p><a class="btn block" href="#/setup/1">Update my info</a>
+    const c = S.community, sec = SET_SECS.find(x => x[0] === (SET_ALIAS[arg] || arg));
+    app.innerHTML = `${header(sec ? sec[1] : "Settings", sec ? "Settings" : APP, { back: sec ? "#/settings" : "#/today", noGear: true })}
+      ${sec ? "" : `<div class="setmenu">${SET_SECS.map(([k, t, ic, sub]) => `<a class="setrow" href="#/settings/${k}"><span class="seticon">${I[ic]}</span><span class="grow"><b>${t}</b><span>${esc(typeof sub === "function" ? sub() : sub)}</span></span><span class="chev"></span></a>`).join("")}</div>`}
+      <div class="ssecs${sec ? " one" : ""}" data-on="${sec ? sec[0] : ""}">
+      <section class="sset" data-sec="plan"><div class="card"><h3>Your plan</h3><p class="small muted">Changed equipment, schedule, or goals? Update your info and the plan rebuilds around it. Your history stays.</p><a class="btn block" href="#/setup/1">Update my info</a>
         <button class="btn ghost block" id="restart" style="margin-top:8px">Restart plan at week 1</button></div>
       <div class="card"><h3>Your why</h3><p class="small muted">Shown to you on the hard days.</p><textarea id="whyEdit" maxlength="200" placeholder="I want to...">${esc(P().why || "")}</textarea><button class="btn block" id="whySave2" style="margin-top:10px">Save</button></div>
-      <div class="card" id="remcard"></div>
-      ${voiceCard()}
+</section>
+      <section class="sset" data-sec="remind"><div class="card" id="remcard"></div>
       <div class="card"><h3>Put workouts on your calendar</h3><p class="small muted">Adds your workout days to your phone's calendar with an alert 10 minutes before. It works even without notifications turned on.</p><button class="btn block" id="calbtn">${I.clock} Add to my calendar</button></div>
-      <div class="card"><h3>Display</h3>
+</section>
+      <section class="sset" data-sec="workout"><div class="card"><h3>During workouts</h3>
+        <label class="check"><input type="checkbox" id="fo" ${S.settings.focus !== false ? "checked" : ""}><span>One exercise at a time<span class="small muted" style="display:block">Big buttons, swipe between exercises, and it moves on by itself when you finish one. Turn off to see the whole workout on one page.</span></span></label>
+        <label class="check"><input type="checkbox" id="bz" ${S.settings.buzz !== false ? "checked" : ""}><span>Buzz when I check off a set<span class="small muted" style="display:block">On phones that can vibrate. Most iPhones can't do this from a web app.</span></span></label></div>
+      ${voiceCard()}</section>
+      <section class="sset" data-sec="display"><div class="card"><h3>Display</h3>
         <label class="check"><input type="checkbox" id="th" ${S.settings.theme === "light" ? "checked" : ""}><span>Light mode</span></label>
         <p class="lbl" style="margin-top:10px">Color</p>
         <div class="swatches" role="radiogroup" aria-label="App color">${ACCENTS.map(([k, name, d, l]) => `<button class="swatch${(S.settings.accent || "green") === k ? " on" : ""}" data-acc="${k}" role="radio" aria-checked="${(S.settings.accent || "green") === k}" style="--sw:${S.settings.theme === "light" ? l : d}"><i>${I.check}</i>${name}</button>`).join("")}</div>
         <label class="check"><input type="checkbox" id="ez" ${S.settings.easy ? "checked" : ""}><span>Easy Read: bigger text and buttons, stronger contrast, and less motion</span></label>
         <label class="check"><input type="checkbox" id="fa" ${S.settings.faith ? "checked" : ""}><span>Show daily scripture and prayers</span></label></div>
-      ${c.token ? `<div class="card"><h3>Your account</h3><p class="small muted">Signed in as ${esc(c.user.display)} (@${esc(c.user.username)}). Your plan and workouts sync to every device you sign in on. ${S.syncedAt ? "Last synced " + ago(S.syncedAt / 1000) + "." : ""}</p>
+</section>
+      <section class="sset" data-sec="account">${c.token ? `<div class="card"><h3>Your account</h3><p class="small muted">Signed in as ${esc(c.user.display)} (@${esc(c.user.username)}). Your plan and workouts sync to every device you sign in on. ${S.syncedAt ? "Last synced " + ago(S.syncedAt / 1000) + "." : ""}</p>
         <a class="btn block" href="#/account" style="margin-bottom:14px">Sync and account details</a>
         <label class="field"><span>Display name</span><input type="text" id="dn" maxlength="40" value="${esc(c.user.display)}"></label>
         <label class="check"><input type="checkbox" id="sw" ${c.user.share_workouts ? "checked" : ""}><span>Let me check in workouts with my groups</span></label>
@@ -1863,17 +1958,18 @@
         <button class="btn block" id="csave">Save</button>
         <div class="row" style="margin-top:8px"><button class="btn ghost grow" id="lo">Sign out</button><button class="btn danger grow" id="del">Delete account</button></div></div>` : ""}
       ${!c.token ? `<div class="card"><h3>Use it on your phone and computer</h3><p class="small muted">Sign in so your plan and history are backed up and stay in sync on every device.</p><a class="btn primary block" href="#/account">Set up an account or sign in</a></div>` : ""}
-      <div class="card"><h3>Your data</h3><p class="small muted">${c.token ? "Your workouts are saved on this device and synced to your account. A backup file is a nice extra copy." : "Your workouts live on this device only. Back them up before you switch phones or clear your browser, or set up an account to sync them."}</p>
+</section>
+      <section class="sset" data-sec="data"><div class="card"><h3>Your data</h3><p class="small muted">${c.token ? "Your workouts are saved on this device and synced to your account. A backup file is a nice extra copy." : "Your workouts live on this device only. Back them up before you switch phones or clear your browser, or set up an account to sync them."}</p>
         <div class="row"><button class="btn grow" id="exp">Back up</button><button class="btn grow" id="imp">Restore</button></div>
         <button class="btn danger block" id="wipe" style="margin-top:8px">Erase everything on this device</button></div>
-      <div class="card"><a href="#/legal">Disclaimer, terms, and privacy</a><p class="tiny muted" style="margin:8px 0 0">${APP} is free. We are not medical providers. Always check with your doctor.</p></div>`;
+      <div class="card"><a href="#/legal">Disclaimer, terms, and privacy</a><p class="tiny muted" style="margin:8px 0 0">${APP} is free. We are not medical providers. Always check with your doctor.</p></div></section></div>`;
     $("#whySave2").onclick = () => { P().why = $("#whyEdit").value.trim(); save(); toast("Saved."); };
     drawReminders($("#remcard"));
     $("#calbtn").onclick = calendarModal;
     bindVoiceCard();
-    if (arg === "voice") setTimeout(() => { const r = $("#voicecard"); if (r) r.scrollIntoView({ block: "start" }); }, 400);
+    $("#fo").onchange = e => { S.settings.focus = e.target.checked; save(); };
+    $("#bz").onchange = e => { S.settings.buzz = e.target.checked; save(); if (e.target.checked) buzz(30); };
     if (arg === "why") setTimeout(() => { const w = $("#whyEdit"); if (w) { w.scrollIntoView({ block: "center" }); w.focus(); } }, 150);
-    if (arg === "remind") setTimeout(() => { const r = $("#remcard"); if (r) r.scrollIntoView({ block: "start" }); }, 400);
     $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); $$("[data-acc]").forEach(b => { const a = ACCENTS.find(x => x[0] === b.dataset.acc); b.style.setProperty("--sw", S.settings.theme === "light" ? a[3] : a[2]); }); };
     $$("[data-acc]").forEach(b => b.onclick = () => {
       S.settings.accent = b.dataset.acc === "green" ? undefined : b.dataset.acc; applyTheme(); save();
@@ -1896,6 +1992,17 @@
         api("delete_me", { password: pw }).then(() => { S.community = { token: null, user: null, group: null }; save(); toast("Account deleted."); render(); }).catch(e => toast(e.message)); };
     }
   };
+
+  // Settings opens as a short menu. Each row opens just that section. Old links like #/settings/voice still work.
+  const SET_ALIAS = { voice: "workout", why: "plan", remind: "remind" };
+  const SET_SECS = [
+    ["plan", "My plan", "plan", () => `${S.plan ? S.plan.strengthDays + " workouts a week, about " + S.plan.minutes + " minutes" : "Your schedule and goals"}. Your why.`],
+    ["workout", "Workouts and voice coach", "coach", () => `${S.settings.focus !== false ? "One exercise at a time" : "Whole workout on one page"}. Voice coach ${S.settings.voice ? "on" : "off"}.`],
+    ["remind", "Reminders and calendar", "bell", "Workout reminders, nudges, and calendar alerts."],
+    ["display", "Look and feel", "star", () => `${S.settings.theme === "light" ? "Light" : "Dark"} mode, ${(ACCENTS.find(a => a[0] === (S.settings.accent || "green")) || ["", "Green"])[1].toLowerCase()}${S.settings.easy ? ", Easy Read" : ""}.`],
+    ["account", "Account and sharing", "group", () => S.community.token && S.community.user ? `Signed in as ${S.community.user.display}.` : "Sign in to back up and sync."],
+    ["data", "Your data and privacy", "shield", "Back up, restore, and the fine print."]
+  ];
 
   // ---------- Community hub: partners, forum, groups, admin ----------
   const isApproved = () => S.community.user && (S.community.user.status === "approved" || S.community.user.admin);
@@ -2591,6 +2698,43 @@
     $$("[data-winq]").forEach(b => b.onclick = () => addWin(b.dataset.winq));
     $$("[data-delwin]").forEach(b => b.onclick = () => { if (!confirm("Delete this win?")) return; const id = b.dataset.delwin; S.wins = (S.wins || []).filter(w => w.id !== id); S.deleted = [...(S.deleted || []), id]; save(); render(); });
   }
+  // A quick swipe-through on the first visit. People who were already using the app see what's new instead.
+  function tour() {
+    S.settings.tour = 1; save();
+    const old = S.sessions.length > 0;
+    const slides = [
+      old ? [I.star, "A fresh new look", "Workouts now show one exercise at a time with big buttons. Swipe or tap Next to move, and it moves on by itself when you finish one. Like the old way better? Switch it in Settings."]
+          : [I.dumbbell, "A plan built for you", "Every workout is picked for your body, your equipment, and your schedule. It shows one exercise at a time, with a video and big buttons to check off each set."],
+      [I.coach, "A voice coach that talks you through it", "Turn on the voice coach and keep your phone down. It calls out each exercise, counts you into holds, times your rest, and cheers you on."],
+      [I.heart, "Start right where you are", "Chair and wheelchair workouts, shorter days when life is busy, and a break button for when you're sick or traveling. No guilt, ever."],
+      S.settings.faith !== false ? [I.walk, "Strength for body and spirit", "Prayer walks, a daily devotion, and partners who cheer you on. You're not doing this alone."] : [I.group, "You're not doing this alone", "Find an accountability partner or join a group. A little encouragement goes a long way."]
+    ];
+    let i = 0;
+    modal(`<div class="tour" id="tour"></div>`, (bg, close) => {
+      const draw = () => {
+        const [ic, t, d] = slides[i], last = i === slides.length - 1;
+        $("#tour", bg).innerHTML = `<div class="tour-ic">${ic}</div><div class="eyebrow" style="text-align:center">${old && i === 0 ? "What's new" : `${i + 1} of ${slides.length}`}</div><h2 style="text-align:center;margin-top:4px">${t}</h2><p class="muted" style="text-align:center">${d}</p>
+          <div class="tour-dots">${slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
+          <button class="btn primary block big" id="tnext">${last ? "Let's go" : "Next"}</button>${last ? "" : `<button class="linkbtn small" id="tskip2" style="display:block;margin:8px auto 0">Skip</button>`}`;
+        $("#tnext", bg).onclick = () => { if (last) return close(); i++; draw(); };
+        if ($("#tskip2", bg)) $("#tskip2", bg).onclick = close;
+      };
+      draw();
+    });
+  }
+  // Today keeps the few things that matter right now up top. Everything else waits, folded, in "More for you".
+  function moreCard(parts) {
+    const list = parts.filter(x => x && x.trim()); if (!list.length) return "";
+    let open = false; try { open = sessionStorage.getItem("moreOpen") === "1"; } catch (e) { }
+    return `<details class="more" id="more"${open ? " open" : ""}><summary><span><b>More for you</b><span class="small muted">${list.length} more ${list.length === 1 ? "thing" : "things"}: tips, reminders, and extras</span></span></summary><div class="more-in">${list.join("")}</div></details>`;
+  }
+  function bindMore() { const d = $("#more"); if (d) d.addEventListener("toggle", () => { try { sessionStorage.setItem("moreOpen", d.open ? "1" : "0"); } catch (e) { } }); }
+  // "5 of 3 workouts" reads like a mistake. Say it the way a coach would.
+  function weekLine(st) {
+    if (st.workouts > st.tW) return `${st.workouts} workouts, ${st.workouts - st.tW} more than your goal`;
+    if (st.workouts === st.tW && st.tW) return `Goal met: ${st.workouts} of ${st.tW}`;
+    return `${st.workouts} of ${st.tW} workouts`;
+  }
   function quickCard() {
     const q = (attrs, icon, title, sub) => `<button class="qbtn" ${attrs}>${icon}<b>${title}</b><span>${sub}</span></button>`;
     return `<div class="card tight"><div class="vlabel" style="margin-bottom:8px">Quick actions</div><div class="qgrid">
@@ -3277,6 +3421,8 @@
     try { speechSynthesis.resume(); } catch (e) { }
     speechSynthesis.speak(u);
   }
+  // A short buzz on phones that support it (most Android phones). iPhones ignore it, which is fine.
+  const buzz = pattern => { try { if (navigator.vibrate && S.settings.buzz !== false) navigator.vibrate(pattern); } catch (e) { } };
   function say(text, force, hooks) {
     if ((!S.settings.voice && !force) || !canSpeak) return;
     try {
@@ -3551,7 +3697,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 54</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 55</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
