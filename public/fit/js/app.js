@@ -1818,14 +1818,15 @@
   routes.library = () => {
     const groups = [["all", "All"], ["mine", "Fits me"], ["squat", "Legs"], ["hinge", "Hips"], ["push", "Push"], ["pull", "Pull"], ["core", "Core"], ["cardio", "Cardio"], ["mobility", "Stretch"], ["pullup", "Pull up"]];
     let f = sessionStorage.getItem("libf") || "mine", qy = "";
-    app.innerHTML = `${header("Library", EXERCISES.length + " exercise videos and more")}
-      <div class="card tight"><div class="vlabel" style="margin-bottom:8px">More for the journey</div><div class="row wrap" style="gap:8px">
-        <a class="btn small" href="#/devotions">${I.heart} Devotionals</a><a class="btn small" href="#/food">Food habits and health notes</a>
-        <a class="btn small" href="#/guide">Your first two weeks</a><a class="btn small" href="#/stories">Member stories</a><a class="btn small" href="#/story">Why this app exists</a>
-        ${matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "" : `<a class="btn small" href="#/install">Install the app</a>`}</div></div>
-      <h3 style="margin:18px 0 10px">Exercises</h3>
-      <input type="text" id="lq" placeholder="Search exercises" aria-label="Search exercises" style="margin-bottom:10px">
-      <div class="row wrap" id="lf" style="margin-bottom:12px;gap:6px">${groups.map(([k, l]) => `<button class="btn small ${k === f ? "primary" : "ghost"}" data-f="${k}">${l}</button>`).join("")}</div>
+    const inst = !(matchMedia("(display-mode: standalone)").matches || navigator.standalone);
+    const tiles = [["#/devotions", I.heart, "Devotionals"], ["#/food", I.fork, "Food habits"], ["#/guide", I.plan, "First two weeks"],
+      ["#/stories", I.group, "Member stories"], ["#/story", I.flame, "Why this app exists"], ...(inst ? [["#/install", I.plus, "Install the app"]] : [])];
+    app.innerHTML = `${header("Library", EXERCISES.length + " exercise videos")}
+      <div class="vlabel" style="margin:4px 0 8px">More for the journey</div>
+      <div class="jgrid">${tiles.map(([h, ic, t], i) => `<a class="jtile${tiles.length % 2 && i === tiles.length - 1 ? " wide" : ""}" href="${h}"><span class="pic">${ic}</span><span class="ptxt"><b>${t}</b></span></a>`).join("")}</div>
+      <h3 style="margin:22px 0 10px">Exercises</h3>
+      <div class="fsearch lsearch">${I.search}<input type="search" id="lq" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off"></div>
+      <div class="lfilt" id="lf" role="tablist" aria-label="Filter exercises">${groups.map(([k, l]) => `<button class="${k === f ? "on" : ""}" role="tab" aria-selected="${k === f}" data-f="${k}">${l}</button>`).join("")}</div>
       <div class="libgrid" id="ll"></div>`;
     const draw = () => {
       const match = e => (f === "all" || (f === "mine" ? Planner.available(P(), e) : f === "squat" ? ["squat", "lunge", "calves"].includes(e.pattern) : f === "push" ? ["push", "shoulders", "arms"].includes(e.pattern) : f === "mobility" ? ["mobility", "skill"].includes(e.pattern) : f === "core" ? ["core", "carry"].includes(e.pattern) : e.pattern === f)) && e.name.toLowerCase().includes(qy);
@@ -1834,7 +1835,7 @@
         <div class="lmeta">${chip(e)}<b>${esc(e.name)}</b><span class="tiny muted">${LVL[e.lvl]}${Planner.available(P(), e) ? "" : ", not in your setup"}</span></div></button>`).join("") : `<p class="muted">Nothing matches.</p>`;
       $$("[data-open]").forEach(b => b.onclick = () => openExercise(b.dataset.open));
     };
-    $$("#lf [data-f]").forEach(b => b.onclick = () => { f = b.dataset.f; sessionStorage.setItem("libf", f); $$("#lf [data-f]").forEach(x => x.className = "btn small " + (x.dataset.f === f ? "primary" : "ghost")); draw(); });
+    $$("#lf [data-f]").forEach(b => b.onclick = () => { f = b.dataset.f; sessionStorage.setItem("libf", f); $$("#lf [data-f]").forEach(x => { x.classList.toggle("on", x.dataset.f === f); x.setAttribute("aria-selected", x.dataset.f === f); }); draw(); });
     $("#lq").oninput = e => { qy = e.target.value.toLowerCase().trim(); draw(); };
     draw();
   };
@@ -4393,7 +4394,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 60</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 61</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
