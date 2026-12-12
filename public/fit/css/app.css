@@ -876,3 +876,11 @@ html.easy main > *, html.easy .rings .arc { animation: none; }
 .ptile:not(.wide) .pic svg { width: 16px; height: 16px; }
 .ptile:not(.wide) .ptxt { padding-right: 0; }
 .ptile.wide { min-height: 0; padding: 10px 12px; }
+/* Six tabs on phones: a little tighter so every label fits */
+@media (max-width: 899px) {
+  nav.tabs { padding-left: 6px; padding-right: 6px; }
+  nav.tabs a { font-size: .7rem; min-width: 0; flex: 1 1 auto; letter-spacing: -.01em; }
+  nav.tabs a span { white-space: nowrap; }
+  nav.tabs a svg { padding: 3px 10px; width: 44px; }
+}
+@media (max-width: 359px) { nav.tabs a { font-size: .62rem; } nav.tabs a svg { padding: 3px 6px; width: 36px; } }
