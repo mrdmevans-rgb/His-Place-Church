@@ -683,7 +683,7 @@
     const fn = routes[name] || routes.today;
     const showTabs = !["welcome", "disclaimer", "setup", "workout", "story", "install"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
-    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions"].includes(name) && a.dataset.r === "partners")));
+    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions"].includes(name) && a.dataset.r === "partners") || (["food", "holiday"].includes(name) && a.dataset.r === "foodlog")));
     window.scrollTo(0, 0);
     // A short rise-in when you move to a different page, but not when the same page redraws itself.
     if (h !== lastRoute) { lastRoute = h; app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter"); clearTimeout(enterT); enterT = setTimeout(() => app.classList.remove("enter"), 800); }
@@ -694,7 +694,7 @@
   try { const inv = new URLSearchParams(location.search).get("invite"); if (inv && /^[a-z0-9_]{3,24}$/i.test(inv)) { localStorage.setItem("renewed.invite", inv.toLowerCase()); history.replaceState(null, "", location.pathname + location.hash); } } catch (e) {}
   const inviteRef = () => { try { return localStorage.getItem("renewed.invite") || ""; } catch (e) { return ""; } };
 
-  tabs.innerHTML = `<div class="navbrand"><img src="icons/icon-192.png" alt="">${APP}</div>` + [["today", "Today", I.today], ["plan", "Plan", I.plan], ["log", "Progress", I.log], ["library", "Library", I.lib], ["partners", "Community", I.group], ["settings", "Settings", I.gear, "deskonly"]]
+  tabs.innerHTML = `<div class="navbrand"><img src="icons/icon-192.png" alt="">${APP}</div>` + [["today", "Today", I.today], ["plan", "Plan", I.plan], ["foodlog", "Food", I.fork], ["log", "Progress", I.log], ["library", "Library", I.lib], ["partners", "Community", I.group], ["settings", "Settings", I.gear, "deskonly"]]
     .map(([r, l, i, c]) => `<a href="#/${r}" data-r="${r}" class="${c || ""}">${i}<span>${l}</span></a>`).join("");
 
   const header = (title, sub, opts = {}) => `<div class="top">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Back">${I.back}</a>` : ""}<div class="grow"><div class="date">${esc(sub || new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</div><h1 style="margin:0">${esc(title)}</h1></div>${S.community.user && S.community.user.admin && !opts.noAdmin ? `<a class="iconbtn admbtn" href="#/admin" aria-label="Admin">${I.shield}</a>` : ""}${opts.noGear ? "" : `<a class="iconbtn" href="#/settings" aria-label="Settings">${I.gear}</a>`}</div>`;
@@ -2856,7 +2856,7 @@
   };
   routes.food = () => {
     const cur = S.habit && S.habit.id, done = new Set(S.habitsDone || []);
-    app.innerHTML = `${header("Food and health", "One small change at a time", { back: "#/today" })}
+    app.innerHTML = `${header("Food and health", "One small change at a time", { back: "#/foodlog" })}
       <div class="card tight row between" style="gap:10px"><span class="small">Had a rough day with food?</span><button class="btn small ghost" id="rough2">I need a reset</button></div>
       <div class="card tight row between" style="gap:10px"><span class="small">${inHolidaySeason() ? "Parties, potlucks, and eating out" : "Eating out, travel, and the holidays"}</span><a class="btn small ghost" href="#/holiday">See the tips</a></div>
       <div class="card foodlogcard"><div class="row between"><h3 style="margin:0">${I.fork} Food log</h3><span class="pill">Optional</span></div>
@@ -2935,7 +2935,7 @@
     const date = /^\d{4}-\d{2}-\d{2}$/.test(arg || "") ? arg : todayISO(), isToday = date === todayISO();
     const shift = n => { const d = new Date(date + "T12:00:00"); d.setDate(d.getDate() + n); return "#/foodlog/" + isoOf(d); };
     const day = mealsList().filter(e => e.date === date);
-    app.innerHTML = `${header("Food log", isToday ? "Today" : fmtDate(date), { back: "#/food" })}
+    app.innerHTML = `${header("Food log", isToday ? "Today" : fmtDate(date))}
       <div class="row between datenav"><a class="btn small ghost" href="${shift(-1)}" aria-label="Previous day">${I.back}</a><b class="small">${isToday ? "Today" : new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</b>${isToday ? `<span style="width:44px"></span>` : `<a class="btn small ghost flip" href="${shift(1)}" aria-label="Next day">${I.back}</a>`}</div>
       <div class="card"><div class="row between"><h3 style="margin:0">${DIETS[dietKey()][0]}</h3><button class="linkbtn small" id="fset">${I.gear} Numbers and goals</button></div>${foodSummary(date, true)}</div>
       <div class="fadd">
@@ -2948,6 +2948,7 @@
         return `<div class="card fmeal"><div class="row between"><h3 style="margin:0">${label}</h3><span class="small muted">${list.length && macShown("cal") ? Math.round(cal).toLocaleString() + " cal" : ""}</span></div>
           ${list.length ? `<ul class="list">${list.map(e => `<li><button class="fentry" data-fe="${e.id}"><span class="grow"><b class="small">${esc(e.name)}</b><span class="tiny muted">${e.srv === 1 ? "" : e.srv + " x "}${esc(e.unit)}</span></span><span class="tiny muted">${macLine(e.n, e.srv || 1).split(", ").slice(0, 2).join(", ")}</span></button></li>`).join("")}</ul>` : ""}
           <button class="linkbtn small" data-fmeal="${k}">${I.plus} Add to ${label.toLowerCase()}</button></div>`; }).join("")}
+      <a class="card tight row between" href="#/food" style="text-decoration:none;color:inherit;gap:10px"><div><b class="small">Food habits and tips</b><div class="tiny muted">One small change a week, eating out, a rough day reset, and health notes</div></div><span class="btn small ghost">Open</span></a>
       <p class="tiny muted">Barcode info comes from Open Food Facts, a free, open food database. Photo estimates are rough. With allergies, always check with your server or the package.</p>`;
     $("#fset").onclick = foodSettings;
     $("#fa-add").onclick = () => addFood(date, isToday ? guessMeal() : "dinner");
@@ -4138,7 +4139,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 57</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 58</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
