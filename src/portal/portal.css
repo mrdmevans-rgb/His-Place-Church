@@ -519,3 +519,24 @@
 .m-word-script { font-size: 1.25rem; font-family: 'SBL Greek', 'Noto Serif', 'Times New Roman', serif; }
 .m-word-h { font-size: 0.95rem; margin: 14px 0 2px; }
 .m-word-refs { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+
+/* Couples devotional */
+.m-cd-nav { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; margin: 0 0 12px; }
+.m-cd-nav .button { display: inline-flex; align-items: center; gap: 4px; }
+.m-cd-day p { line-height: 1.65; }
+.m-cd-title { font-size: 1.5rem; margin: 2px 0 10px; }
+.m-cd-passage { font-weight: 600; }
+.m-cd-key { margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--oxblood); background: rgba(122, 46, 46, 0.06); font-style: italic; line-height: 1.6; }
+.m-cd-key cite { display: block; font-style: normal; font-weight: 600; font-size: 0.9rem; margin-top: 4px; }
+.m-cd-reread summary { cursor: pointer; color: var(--oxblood); font-weight: 500; margin-bottom: 6px; }
+.m-cd-today { border-top: 1px solid rgba(0, 0, 0, 0.1); margin-top: 14px; padding-top: 6px; }
+.m-cd-today h3, .m-cd-h { font-size: 0.95rem; margin: 14px 0 2px; }
+.m-cd-ask { font-size: 1.2rem; font-weight: 600; line-height: 1.45; }
+.m-cd-done { margin-top: 14px; }
+.m-cd-start .button { margin: 6px 8px 6px 0; }
+.m-cd-pick { margin-top: 8px; }
+.m-cd-pick summary { cursor: pointer; }
+.m-cd-jump { margin: 14px 0 6px; }
+.m-cd-more summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.m-cd-more > :not(summary) { margin-top: 12px; }
+.m-cd-care { margin-top: 18px; }
