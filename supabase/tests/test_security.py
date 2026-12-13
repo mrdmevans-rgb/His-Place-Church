@@ -718,6 +718,24 @@ check("an inactive account can't start it", lambda: sql("insert into public.coup
 check('more than 364 days is refused', lambda: sql("update public.couples_devo set done = (select array_agg(g)::smallint[] from generate_series(1, 365) g)", as_user=MEM), 'denied')
 check('a member can start over', lambda: sql("delete from public.couples_devo where user_id = %s", (MEM,), as_user=MEM), lambda r: r == 1)
 
+# ---------------- men's and ladies' devotionals (0035) ----------------
+check("a member can start the men's devotional", lambda: sql("insert into public.personal_devo (kind, started_on) values ('men', '2030-03-04')", as_user=MEM), 'ok')
+check("the same member can also start the ladies' devotional", lambda: sql("insert into public.personal_devo (kind, started_on) values ('ladies', '2030-05-06')", as_user=MEM), 'ok')
+check('only men or ladies are allowed', lambda: sql("insert into public.personal_devo (kind, started_on) values ('kids', '2030-03-04')", as_user=MEM), 'denied')
+check("you can't start the same one twice", lambda: sql("insert into public.personal_devo (kind, started_on) values ('men', '2030-03-04')", as_user=MEM), 'denied')
+check('a member can mark days done', lambda: sql("update public.personal_devo set done = '{1,2}' where user_id = %s and kind = 'men'", (MEM,), as_user=MEM), lambda r: r == 1)
+check('a member reads only their own places', lambda: sql("select kind, started_on::text, done from public.personal_devo order by kind", as_user=MEM), lambda r: r == [('ladies', '2030-05-06', []), ('men', '2030-03-04', [1, 2])])
+check("another member can't see them", lambda: sql("select count(*) from public.personal_devo", as_user=MEM_B), lambda r: r[0][0] == 0)
+check("another member can't change them", lambda: sql("update public.personal_devo set done = '{}' where user_id = %s", (MEM,), as_user=MEM_B), 'denied')
+check("another member can't delete them", lambda: sql("delete from public.personal_devo where user_id = %s", (MEM,), as_user=MEM_B), 'denied')
+check("you can't start one for someone else", lambda: sql("insert into public.personal_devo (user_id, kind, started_on) values (%s, 'ladies', '2030-03-04')", (MEM_B,), as_user=MEM), 'denied')
+check("you can't move your row to someone else", lambda: sql("update public.personal_devo set user_id = %s where kind = 'men'", (MEM_B,), as_user=MEM), 'denied')
+check('a signed-out visitor sees nothing', lambda: sql("select count(*) from public.personal_devo", anon=True), 'denied')
+check("an inactive account can't start one", lambda: sql("insert into public.personal_devo (kind, started_on) values ('men', '2030-03-04')", as_user=OFF), 'denied')
+check('more than 364 days is refused', lambda: sql("update public.personal_devo set done = (select array_agg(g)::smallint[] from generate_series(1, 365) g) where kind = 'men'", as_user=MEM), 'denied')
+check('starting over one leaves the other alone', lambda: sql("delete from public.personal_devo where user_id = %s and kind = 'men'", (MEM,), as_user=MEM), lambda r: r == 1)
+check('the other one is still there', lambda: sql("select kind from public.personal_devo", as_user=MEM), lambda r: r == [('ladies',)])
+
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail else ''))

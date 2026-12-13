@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from
 import {
   LayoutDashboard, Megaphone, ClipboardList, Heart, FolderOpen, CalendarDays, ListOrdered, Users, Music,
   Wrench, Baby, FileWarning, ShieldCheck, UserCog, LogOut, Menu, X, KeyRound,
-  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Quote, Compass, ListChecks, Languages,
+  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Mountain, Flower2, Quote, Compass, ListChecks, Languages,
 } from 'lucide-react'
 import { supabase, portalConfigured, friendlyError, roleLabel, toAccountEmail, pendingJoinCount } from './supabase'
 import { PortalContext, Notice, useMe } from './ui'
@@ -34,6 +34,8 @@ import { MyDiscipleship, DiscipleshipLeaders, CoursePreview } from './member/Dis
 import { StudyJournal, Verses, BibleOverview, Toolkit, BibleCheck } from './member/Grow'
 const BibleWords = lazy(() => import('./member/BibleWords'))
 const Couples = lazy(() => import('./member/Couples'))
+const MenDevotional = lazy(() => import('./member/MenDevotional'))
+const LadiesDevotional = lazy(() => import('./member/LadiesDevotional'))
 
 const NAV = [
   { group: 'Members', show: (m) => m.isMember },
@@ -51,6 +53,8 @@ const NAV = [
   { to: '/portal/walk-with-me', label: 'Walk With Me', icon: Footprints, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/ask', label: 'Ask the Pastor', icon: MessageCircleQuestion, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/couples', label: 'Couples devotional', icon: Heart, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/men', label: 'Devotional for men', icon: Mountain, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/ladies', label: 'Devotional for ladies', icon: Flower2, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/words', label: 'Bible words', icon: Languages, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/toolkit', label: 'Bible study toolkit', icon: Compass, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/bible-check', label: 'Bible check', icon: ListChecks, show: (m) => m.isMember, under: 'Grow' },
@@ -363,6 +367,8 @@ function Layout() {
                 <Route path="verses" element={<Verses />} />
                 <Route path="words" element={<Suspense fallback={<p className="p-muted">Loading...</p>}><BibleWords /></Suspense>} />
                 <Route path="couples" element={<Suspense fallback={<p className="p-muted">Loading...</p>}><Couples /></Suspense>} />
+                <Route path="men" element={<Suspense fallback={<p className="p-muted">Loading...</p>}><MenDevotional /></Suspense>} />
+                <Route path="ladies" element={<Suspense fallback={<p className="p-muted">Loading...</p>}><LadiesDevotional /></Suspense>} />
                 <Route path="toolkit" element={<Toolkit />} />
                 <Route path="bible-check" element={<BibleCheck />} />
                 <Route path="praise" element={<Praise />} />

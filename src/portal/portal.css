@@ -540,3 +540,5 @@
 .m-cd-more summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .m-cd-more > :not(summary) { margin-top: 12px; }
 .m-cd-care { margin-top: 18px; }
+.m-pd-weeks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
+.m-pd-weeks .p-link { font-size: 0.9rem; }
