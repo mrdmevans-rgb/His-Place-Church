@@ -33,6 +33,7 @@ import WalkWithMe from './member/WalkWithMe'
 import { MyDiscipleship, DiscipleshipLeaders, CoursePreview } from './member/Discipleship'
 import { StudyJournal, Verses, BibleOverview, Toolkit, BibleCheck } from './member/Grow'
 const BibleWords = lazy(() => import('./member/BibleWords'))
+const Couples = lazy(() => import('./member/Couples'))
 
 const NAV = [
   { group: 'Members', show: (m) => m.isMember },
@@ -49,6 +50,7 @@ const NAV = [
   { to: '/portal/discipleship', label: 'Discipleship', icon: Sprout, show: (m) => m.isMember && m.hasDiscipleship, under: 'Grow' },
   { to: '/portal/walk-with-me', label: 'Walk With Me', icon: Footprints, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/ask', label: 'Ask the Pastor', icon: MessageCircleQuestion, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/couples', label: 'Couples devotional', icon: Heart, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/words', label: 'Bible words', icon: Languages, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/toolkit', label: 'Bible study toolkit', icon: Compass, show: (m) => m.isMember, under: 'Grow' },
   { to: '/portal/bible-check', label: 'Bible check', icon: ListChecks, show: (m) => m.isMember, under: 'Grow' },
@@ -360,6 +362,7 @@ function Layout() {
                 <Route path="bible" element={<BibleOverview />} />
                 <Route path="verses" element={<Verses />} />
                 <Route path="words" element={<Suspense fallback={<p className="p-muted">Loading...</p>}><BibleWords /></Suspense>} />
+                <Route path="couples" element={<Suspense fallback={<p className="p-muted">Loading...</p>}><Couples /></Suspense>} />
                 <Route path="toolkit" element={<Toolkit />} />
                 <Route path="bible-check" element={<BibleCheck />} />
                 <Route path="praise" element={<Praise />} />

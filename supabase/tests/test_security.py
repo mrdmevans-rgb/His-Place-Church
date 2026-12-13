@@ -703,6 +703,21 @@ check('with nothing from the reading, it still gives a question', lambda: REF('2
 check('members cannot pick the question themselves', lambda: sql("select public.trivia_question_for('2030-02-01')", as_user=MEM), 'denied')
 check("members still get today's question", lambda: TQ(MEM), lambda r: r and r.get('question'))
 
+# ---------------- couples devotional (0034) ----------------
+OFF = make_user('inactive-couple@x.org', 'member', active=False)
+check('a member can start the couples devotional', lambda: sql("insert into public.couples_devo (started_on) values ('2030-03-04')", as_user=MEM), 'ok')
+check('a member can mark days done', lambda: sql("update public.couples_devo set done = '{1,2,3}' where user_id = %s", (MEM,), as_user=MEM), lambda r: r == 1)
+check('a member reads their own place', lambda: sql("select started_on::text, done from public.couples_devo", as_user=MEM), lambda r: r == [('2030-03-04', [1, 2, 3])])
+check("another member can't see it", lambda: sql("select count(*) from public.couples_devo", as_user=MEM_B), lambda r: r[0][0] == 0)
+check("another member can't change it", lambda: sql("update public.couples_devo set done = '{}' where user_id = %s", (MEM,), as_user=MEM_B), 'denied')
+check("another member can't delete it", lambda: sql("delete from public.couples_devo where user_id = %s", (MEM,), as_user=MEM_B), 'denied')
+check("you can't start it for someone else", lambda: sql("insert into public.couples_devo (user_id, started_on) values (%s, '2030-03-04')", (MEM,), as_user=MEM_B), 'denied')
+check("you can't move your row to someone else", lambda: sql("update public.couples_devo set user_id = %s", (MEM_B,), as_user=MEM), 'denied')
+check('a signed-out visitor sees nothing', lambda: sql("select count(*) from public.couples_devo", anon=True), 'denied')
+check("an inactive account can't start it", lambda: sql("insert into public.couples_devo (started_on) values ('2030-03-04')", as_user=OFF), 'denied')
+check('more than 364 days is refused', lambda: sql("update public.couples_devo set done = (select array_agg(g)::smallint[] from generate_series(1, 365) g)", as_user=MEM), 'denied')
+check('a member can start over', lambda: sql("delete from public.couples_devo where user_id = %s", (MEM,), as_user=MEM), lambda r: r == 1)
+
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail else ''))
