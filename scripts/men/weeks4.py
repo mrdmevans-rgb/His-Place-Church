@@ -169,7 +169,7 @@ devo="""Moses gave Israel the great command: “Hear, O Israel! The LORD is our 
 
 Then he told them how to pass it on. Not just in a classroom, but in everyday life. When you sit in your house. When you walk by the way. When you lie down and when you rise up. Faith was supposed to soak into ordinary moments.
 
-Some of you have kids or grandkids at home. This is your calling. You're the primary teacher of faith in their lives, not the church or the youth group. They'll learn more from watching how you live than from anything you say.
+Some of you have kids or grandkids at home. God calls you to lead in passing on the faith, not to hand it off to the church or the youth group. You're not meant to carry it alone either. Moms, grandparents, the church, and other believers all play a vital part. Your part is to lead and model it alongside them. Kids learn more from watching how you live than from anything you say.
 
 Some of you don't have children, or your kids are grown, or you're estranged from them. This still applies. There are nieces, nephews, neighbor kids, kids at church, and young people at work who are watching how a man of God lives. Many of them don't have a godly man in their lives at all.
 
@@ -286,11 +286,11 @@ devo="""Jesus told a story about a man going on a journey who entrusted his poss
 
 The first two servants put their money to work and doubled it. The third dug a hole and buried his. When the master came back, he said to each of the first two, “Well done, good and faithful slave. You were faithful with a few things, I will put you in charge of many things; enter into the joy of your master.”
 
-Notice the master gave both of them the same praise, even though one had more than the other. God doesn't compare you to anyone else. He asks what you did with what He gave you.
+Notice the master gave both of them the same praise, even though one had more than the other. God asks what you did with what He gave you. The third servant said he was afraid, so he hid what he'd been given. The master called it wicked and lazy.
 
-The third servant said he was afraid, so he hid what he'd been given. Fear kept him from doing anything at all. And the master called it wicked and lazy.
+Jesus told this parable while teaching His disciples to be ready for His return. The master goes away, then comes back to settle accounts. We're servants entrusted with what belongs to Him, living faithfully until He comes.
 
-God has given you time, gifts, relationships, resources, and a story. Don't bury them. Put them to work for Him. Paul said it's required of stewards that one be found trustworthy. One day you'll stand before Him. Live now for the words you long to hear then: Well done.""",
+This isn't a way to earn salvation. You can't buy God's approval with productivity. Faithful service is the fruit of belonging to Christ, not the price of it. But those who belong to Him want to be found ready. So don't bury your time, gifts, relationships, and resources. Put them to work for Him, and live now for the words you long to hear: Well done.""",
 days=[
 ("Matthew 25:14-30", "What has God entrusted to you that you've been burying instead of using?"),
 ("1 Corinthians 4:1-5", "What would it mean for you to be found trustworthy with what God has given you?"),

@@ -288,8 +288,8 @@ export const LADIES = {
     "She'd been bleeding for twelve years. Under the law, that made her ceremonially unclean, which meant she was cut off from worship and from normal touch. She'd spent everything she had on doctors and only gotten worse. For twelve years, she'd been alone, broke, and sick.",
     "Then she heard about Jesus. She thought, If I just touch His garments, I will get well. So she pushed through the crowd and touched His cloak, and immediately she was healed.",
     "Jesus stopped. He asked who'd touched Him. She came trembling, fell at His feet, and told Him the whole truth.",
-    "Jesus could've let her slip away healed. But He wanted to give her more than healing. He wanted to give her a name. “Daughter, your faith has made you well; go in peace and be healed of your affliction.” It's the only time in the Gospels we hear Jesus call a woman Daughter to her face, and every Gospel that tells her story keeps that word.",
-    "For twelve years she'd been an outcast. Now, in front of everyone, Jesus claimed her as family. Whatever you've been carrying, and however long, Jesus doesn't just want to fix your problem. He wants you to know you belong to Him. You're His daughter."
+    "Jesus could've let her slip away healed. But He wanted to give her more than healing. He wanted to give her a name. “Daughter, your faith has made you well; go in peace and be healed of your affliction.” This is the only time the Gospels record Jesus speaking to a woman as Daughter. Luke also tells of Him calling a woman He healed a daughter of Abraham, so she isn't the only one He claimed as family. But this word was spoken straight to her.",
+    "For twelve years she'd been an outcast. Now, in front of the whole crowd, Jesus called her His own. Whatever you've been carrying, and however long, Jesus doesn't just want to fix your problem. He wants you to know you belong to Him. You're His daughter."
    ],
    "days": [
     {
@@ -337,8 +337,9 @@ export const LADIES = {
     "A Pharisee named Simon invited Jesus to dinner. While they were reclining at the table, a woman walked in who was known in the city as a sinner. She brought an alabaster vial of perfume, stood behind Jesus weeping, wet His feet with her tears, wiped them with her hair, kissed them, and anointed them.",
     "Simon was disgusted. He thought, If Jesus were really a prophet, He'd know what kind of woman this is.",
     "Jesus knew. He told Simon a story about two debtors, one who owed a lot and one who owed a little, and both were forgiven. Which one would love more? The one forgiven more, Simon said. Jesus agreed.",
-    "Then He turned toward the woman and said to Simon, Do you see this woman? Simon only saw her past. Jesus saw her love. “Her sins, which are many, have been forgiven, for she loved much.” Then He spoke directly to her: “Your faith has saved you; go in peace.”",
-    "Maybe there's something in your past you've never quite gotten over. Something you're sure disqualifies you. Jesus sees you. He knows exactly what you've done. And He still says, You're forgiven. Go in peace."
+    "Then He turned toward the woman and said to Simon, Do you see this woman? Simon only saw her past. Jesus saw her love. “Her sins, which are many, have been forgiven, for she loved much.”",
+    "Notice the order in Jesus' story. The debtor who was forgiven more loved more. Her love didn't buy her forgiveness. Her tears and perfume showed that she'd already received it. And Jesus told her plainly what saved her: “Your faith has saved you; go in peace.” You don't earn God's forgiveness through devotion. You receive it by faith, and love grows out of it.",
+    "Maybe there's something in your past you're sure disqualifies you. Jesus sees you. He knows exactly what you've done. And He still says, You're forgiven. Go in peace."
    ],
    "days": [
     {
@@ -383,7 +384,7 @@ export const LADIES = {
     "text": "but whoever drinks of the water that I will give him shall never thirst"
    },
    "devo": [
-    "She came to the well at about the sixth hour, around noon. Many readers suspect she came then to avoid the other women, who'd likely draw water in the cooler part of the day. We don't know for sure. But we do know her life had been complicated. Jesus later mentioned she'd had five husbands, and the man she was with now wasn't her husband.",
+    "She came to the well at about the sixth hour, around noon. Some readers guess she came then to avoid other women, but John doesn't tell us why, so we shouldn't assume it. What we do know is that her life had been complicated. Jesus later mentioned she'd had five husbands, and the man she was with now wasn't her husband.",
     "Jesus, a Jewish man, asked this Samaritan woman for a drink. That alone shocked her. Jews didn't have dealings with Samaritans. Then He offered her something better than well water. “Whoever drinks of the water that I will give him shall never thirst.”",
     "She'd been thirsty a long time. Maybe for love, for acceptance, for someone who'd stay. Jesus didn't shame her. He told her the truth about her life and then told her the truth about Himself. He revealed He was the Messiah to her, before He'd said it so plainly to almost anyone.",
     "Long before, God had told Israel they'd forsaken Him, the fountain of living waters, to dig broken cisterns that can hold no water. We all do it. We look for life in things that leak. Jesus is the only well that never runs dry."
@@ -825,7 +826,8 @@ export const LADIES = {
     "Jochebed gave birth during one of the darkest times in Israel's history. Pharaoh had ordered every Hebrew baby boy thrown into the Nile. She hid her son for three months. When she couldn't hide him any longer, she made a basket, covered it with tar and pitch, put him in it, and set it among the reeds at the edge of the river.",
     "His sister stood at a distance to see what would happen. Pharaoh's daughter found the baby and had compassion on him. His sister stepped up and offered to find a Hebrew nurse. And Jochebed got to nurse her own son, and was even paid for it.",
     "Hebrews says they did it by faith, and they weren't afraid of the king's edict. Jochebed did everything she could, then let go and trusted God with the rest.",
-    "Mothering is never easy, and some seasons are especially hard. If you're raising kids or grandkids, God sees your effort. If you've longed for children and don't have them, or you've lost a child, God sees that grief too. And every woman can mother someone. Deborah was called a mother in Israel. Paul said he was gentle among believers as a nursing mother tenderly cares for her own children."
+    "Her story ended with her son safe, and God used him to rescue a nation. But trusting God doesn't guarantee a particular outcome for our children. Some faithful mothers have watched their kids walk away or have buried them. Faith means doing what we can, placing them in God's hands, and trusting His heart whatever comes.",
+    "If you're raising kids or grandkids, God sees your effort. If you've longed for children and don't have them, or you've lost a child, God sees that grief too. And every woman can mother someone. Deborah was called a mother in Israel. Paul said he was gentle among believers as a nursing mother tenderly cares for her own children."
    ],
    "days": [
     {
@@ -871,9 +873,10 @@ export const LADIES = {
    },
    "devo": [
     "During a severe famine, God sent the prophet Elijah to a widow in Zarephath. When Elijah arrived, she was gathering sticks to make one last meal for herself and her son. She told him she had only a handful of flour and a little oil, and after that, they'd die.",
-    "Elijah asked her to make him a small cake first. Then he gave her a promise from God: the flour wouldn't run out and the oil wouldn't run dry until the rain came. She did what he asked, and God kept His word. There was food every day.",
-    "God has a special heart for widows. He calls Himself a judge for the widows. He executes justice for the orphan and the widow. When Jesus saw a widow in Nain following the body of her only son, He felt compassion for her and said, Do not weep. Then He raised her son and gave him back to his mother.",
-    "If you've lost your husband, you may feel invisible or forgotten. The church doesn't always know how to love you well after the funeral is over. But God hasn't forgotten you. He supports the widow. Ruth told Naomi, Where you go, I will go. God's faithfulness to you is even more sure than that."
+    "Elijah asked her to make him a small cake first. Then he gave her a promise from God: the flour wouldn't run out and the oil wouldn't run dry until the rain came. She did what he asked, and God kept His word.",
+    "That was a specific promise God spoke through His prophet to one widow in one famine. It isn't a formula that if you give away your last meal, God will multiply your money. What it does show is God's heart. He knew this woman and her need when no one else did. Trusting Him in financial hardship means bringing Him your real need, and letting His people help carry it.",
+    "God calls Himself a judge for the widows. When Jesus saw a widow in Nain following the body of her only son, He felt compassion for her and said, Do not weep. Then He raised her son and gave him back to his mother.",
+    "If you've lost your husband, you may feel invisible or forgotten, especially after the funeral is over. But God hasn't forgotten you. He supports the widow, and He hasn't stopped watching over you."
    ],
    "days": [
     {
@@ -919,9 +922,8 @@ export const LADIES = {
    },
    "devo": [
     "Few things hurt like being left. Divorce, abandonment, betrayal, or a relationship that ended when you didn't want it to. It can leave you feeling rejected, ashamed, and unsure of who you are.",
-    "God spoke these words through Isaiah to Israel, who had been unfaithful and was suffering the consequences. But God's tone is gentle. “Fear not, for you will not be put to shame.” Then He says, “For your husband is your Maker, Whose name is the LORD of hosts.” He describes Israel as a wife forsaken and grieved in spirit, and says He'll call her back with great compassion.",
-    "That's a picture of how God loves His people. And it speaks to every woman who's been left. He won't leave you. He sees the rejection, the shame, and the loneliness. He calls Himself your Redeemer.",
-    "David wrote that even if his father and mother forsook him, the LORD would take him up. God heals the brokenhearted and binds up their wounds.",
+    "God spoke these words through Isaiah to Israel, His covenant people. They'd been unfaithful and were suffering the consequences in exile. Yet God pictures Himself as a husband calling back a wife forsaken and grieved in spirit. “For your husband is your Maker, Whose name is the LORD of hosts.” He promises to gather her with great compassion. This is first a promise to a nation: God would keep His covenant even after His people had broken it.",
+    "That covenant faithfulness is the ground you can stand on. In Christ, you belong to the people God has bound Himself to, and He doesn't abandon His own. These verses weren't written about your divorce, but they show you the heart of the God who holds you. People may leave. He won't. He sees the rejection, the shame, and the loneliness, and He heals the brokenhearted and binds up their wounds.",
     "Whatever happened, whether it was your choice, theirs, or both, you are not rejected by God. There's grace for your past and hope for your future. And He's not going anywhere."
    ],
    "days": [
@@ -968,7 +970,7 @@ export const LADIES = {
     "text": "She never left the temple, serving night and day with fastings and prayers."
    },
    "devo": [
-    "Anna doesn't get many verses, but she makes them count. She'd been married for seven years, and then her husband died. She stayed a widow for decades, and by the time we meet her, she was eighty four. Luke says she never left the temple, serving night and day with fastings and prayers.",
+    "Anna doesn't get many verses, but she makes them count. She'd been married for seven years, and then her husband died. By the time we meet her, Anna was very old and had spent many years as a widow. Luke says she never left the temple, serving night and day with fastings and prayers.",
     "Then one day, an ordinary couple brought their baby to the temple, and Anna recognized Him. She gave thanks to God and kept speaking about Jesus to everyone looking for the redemption of Jerusalem.",
     "Anna's later years were some of her most fruitful. She wasn't sitting on the sidelines. She was praying, worshiping, and telling people about Jesus.",
     "Sarah laughed when God said she'd have a son in her old age. God answered, Is anything too difficult for the LORD? Naomi came home bitter and empty, and in her old age she held her grandson Obed in her lap. The women said he'd be a restorer of her life.",
@@ -1168,7 +1170,8 @@ export const LADIES = {
     "Jesus didn't say, Great work, now let's do more. He said, “Come away by yourselves to a secluded place and rest a while.” Then they went away in a boat to a quiet place.",
     "A lot of women feel guilty resting. There's always laundry, dishes, emails, appointments, and people who need us. Resting can feel selfish or lazy. But rest was God's idea. After six days of creating, God rested on the seventh day, and He blessed it and made it holy.",
     "When God gave Israel the Sabbath command in Deuteronomy, He reminded them they'd been slaves in Egypt. Slaves never get a day off. But God's people aren't slaves anymore. Rest is a mark of freedom.",
-    "God told Moses, My presence shall go with you, and I will give you rest. Rest isn't just stopping. It's being with Him. David wrote that he lay down and slept and woke again, for the LORD sustained him. You have permission to rest. In fact, you have an invitation."
+    "God told Moses, My presence shall go with you, and I will give you rest. Rest isn't just stopping. It's being with Him.",
+    "And please don't turn this into one more thing to feel guilty about getting wrong. Rest is a gift, not a test. If your season makes a full day off impossible, like caring for a newborn or a sick parent, start with small pauses, and let others help make room. You have permission to rest. In fact, you have an invitation."
    ],
    "days": [
     {
@@ -1200,7 +1203,7 @@ export const LADIES = {
      "ask": "What would help you trust God enough to sleep well tonight?"
     }
    ],
-   "try": "Schedule a block of real rest this week, at least a few hours. Put it on your calendar. No chores, no guilt. Do something that refreshes your soul, and invite God into it.",
+   "try": "Put whatever real rest your season allows on your calendar this week, even if it's only an hour. No chores, no guilt. Do something that refreshes your soul, and invite God into it.",
    "pray": "Ask God to free you from the guilt of resting. Thank Him for His invitation to come away with Him and rest a while."
   },
   {
@@ -1609,12 +1612,13 @@ export const LADIES = {
     "When their father Jacob died, the brothers panicked. Surely Joseph would get his revenge now. They sent a message begging forgiveness.",
     "Joseph wept. Then he said, “Do not be afraid, for am I in God’s place?” And then, “As for you, you meant evil against me, but God meant it for good.” He comforted his brothers and promised to provide for them and their little ones.",
     "Joseph didn't pretend what they did wasn't evil. He called it what it was. But he refused to take God's place as judge, and he saw how God had used even this.",
-    "Maybe someone has hurt you deeply. Forgiveness isn't pretending the wound is small. And it isn't the same as rebuilding trust, which has to be earned, especially with someone who isn't safe. It's handing the case over to the only righteous Judge and walking away from the courtroom of revenge. Jesus said to bless those who curse you and pray for those who mistreat you. That's hard. But it's how freedom begins."
+    "Joseph got to see the good God brought out of his suffering, and we get to read it. We don't always get that view. God hasn't promised that every painful thing will have a good outcome we can point to in this life. He has promised to be at work for those who love Him, and to judge rightly in the end.",
+    "Maybe someone has hurt you deeply. Forgiveness isn't pretending the wound is small. And it isn't the same as rebuilding trust, which has to be earned, especially with someone who isn't safe. It's handing the case over to the only righteous Judge and walking away from the courtroom of revenge. Jesus said to bless those who curse you and pray for those who mistreat you. That's hard, but it's where freedom begins."
    ],
    "days": [
     {
      "ref": "Genesis 50:15-21",
-     "ask": "Who has meant evil against you, and how might God be able to use it for good?"
+     "ask": "Who has meant evil against you, and what would it look like to trust God with it even if you never see the good?"
     },
     {
      "ref": "Matthew 6:14-15",
@@ -2288,23 +2292,23 @@ export const LADIES = {
   {
    "n": 47,
    "part": 3,
-   "title": "She Gave All She Had",
-   "passage": "Mark 12:41-44",
+   "title": "Two Small Coins",
+   "passage": "Mark 12:38-44",
    "key": {
     "ref": "Mark 12:43",
     "text": "this poor widow put in more than all the contributors to the treasury;"
    },
    "devo": [
-    "Jesus sat down across from the temple treasury and watched people put in their offerings. Many rich people put in large sums. Then a poor widow came and put in two small copper coins, worth very little.",
-    "Jesus called His disciples over. He said, “Truly I say to you, this poor widow put in more than all the contributors to the treasury.” They all gave out of their surplus. But she, out of her poverty, put in all she owned, all she had to live on.",
-    "God doesn't measure gifts by the size of the check. He measures them by the heart, and by the cost. What looks small to people can look huge to Him.",
-    "Paul praised the churches of Macedonia, who gave out of deep poverty and great joy, beyond their ability. God loves a cheerful giver, he says, and He's able to make all grace abound to you.",
-    "Generosity isn't only about money. It's time, attention, hospitality, prayer, and encouragement. Every woman has something to give, no matter how little she thinks it is. Proverbs says the generous will be prosperous, and whoever waters others will be watered too. Give what you have, and trust God with the rest."
+    "Right before this scene, Jesus warned the crowd about certain scribes. They loved long robes, the best seats, and respectful greetings in the market. They offered long prayers for appearance's sake, and they “devour widows’ houses.”",
+    "Then Jesus sat down across from the temple treasury and watched. Rich people put in large sums. A poor widow put in two small copper coins. Jesus said, “Truly I say to you, this poor widow put in more than all the contributors to the treasury.” They gave out of their surplus. She gave all she had to live on.",
+    "Jesus honors her. A gift's worth to God isn't measured by its size. Two coins given in trust said more than all their large sums.",
+    "But notice where Mark puts this story. Jesus had just condemned leaders who grew rich while widows grew poor, and here is a widow left with nothing. Many Bible teachers believe Jesus is doing both things at once: honoring her devotion and grieving a religious system that took her last coins.",
+    "So this passage isn't a command for struggling women to empty their bank accounts, or a promise that giving everything will bring money back. God cares about your needs, and His word condemns anyone who uses religion to take from the vulnerable. What He wants is a heart that trusts Him, gives freely and without pressure, and treats women like her with justice and care."
    ],
    "days": [
     {
-     "ref": "Mark 12:41-44",
-     "ask": "What does it tell you about God that He noticed the widow's two coins?"
+     "ref": "Mark 12:38-44",
+     "ask": "Why do you think Jesus pointed out this widow right after warning about leaders who devour widows' houses?"
     },
     {
      "ref": "2 Corinthians 9:6-8",
@@ -2315,8 +2319,8 @@ export const LADIES = {
      "ask": "When has someone's generosity in a hard season moved you?"
     },
     {
-     "ref": "Luke 6:38",
-     "ask": "Where could you give generously this week?"
+     "ref": "Isaiah 10:1-2",
+     "ask": "Who around you could be taken advantage of, and how could you stand with them?"
     },
     {
      "ref": "Proverbs 11:25",
@@ -2327,12 +2331,12 @@ export const LADIES = {
      "ask": "What would it look like to be more blessed by giving than receiving this week?"
     },
     {
-     "ref": "Proverbs 3:9-10",
-     "ask": "What would honoring the Lord with your first and best look like for you?"
+     "ref": "2 Corinthians 8:13-15",
+     "ask": "How does Paul's concern that givers not be crushed change the way you think about giving?"
     }
    ],
-   "try": "Give something this week that costs you a little. Money, time, or something you value. Do it quietly, and do it cheerfully.",
-   "pray": "Tell God what you're tempted to hold onto too tightly. Ask Him to open your hands, like the widow's."
+   "try": "Give something this week freely, with no pressure and no guilt, whether it's money, time, or a meal. If you know a widow or anyone struggling to make ends meet, look for a way to give to her.",
+   "pray": "Thank God that He sees every gift, large or small. Ask Him for a trusting heart, and for eyes to see the people others overlook."
   },
   {
    "n": 48,
@@ -2495,7 +2499,7 @@ export const LADIES = {
    "devo": [
     "The last chapter of the Bible gives us a glimpse of forever. A river of the water of life, clear as crystal, flowing from the throne of God. The tree of life on either side, bearing fruit every month, with leaves for the healing of the nations. No more curse.",
     "And then this: “they will see His face.” Everything we've longed for, everything we've waited for, comes down to that. We'll see Jesus face to face.",
-    "Paul says eye has not seen and ear has not heard all that God has prepared for those who love Him. John says when He appears, we will be like Him, because we will see Him just as He is. Jesus promised He'd come again and receive us to Himself.",
+    "John saw a city with no need of the sun or the moon, because the glory of God lights it and its lamp is the Lamb. He says when Jesus appears, we will be like Him, because we will see Him just as He is. Jesus promised He'd come again and receive us to Himself.",
     "That hope changes how we live now. Paul could say, For to me, to live is Christ and to die is gain. He wasn't eager to leave the people he loved, but he knew the best was still ahead.",
     "Whatever you're facing, the story doesn't end here. Creation groans, and so do we, waiting for redemption. But one day, there will be no night, no tears, no pain, no curse. And you'll see His face. You'll finally be home."
    ],
@@ -2513,8 +2517,8 @@ export const LADIES = {
      "ask": "How does the hope of heaven change how you live today?"
     },
     {
-     "ref": "1 Corinthians 2:9",
-     "ask": "What do you imagine God might have prepared for those who love Him?"
+     "ref": "Revelation 21:22-27",
+     "ask": "What does it mean to you that the Lamb Himself will be the light of that city?"
     },
     {
      "ref": "1 John 3:2-3",
@@ -2546,7 +2550,7 @@ export const LADIES = {
     "Some at the table were indignant. Why this waste? It could've been sold for over three hundred denarii, close to a year's wages, and given to the poor. They scolded her.",
     "Jesus defended her. Let her alone. She has done a good deed to Me. Then He said, “She has done what she could; she has anointed My body beforehand for the burial.” And He promised that wherever the gospel is preached in the whole world, what she did would be told in memory of her.",
     "She has done what she could. Not everything. Not the impossible. What she could.",
-    "That's all God asks of you. Not to be someone else, not to do everything, just to give what you have to Jesus with your whole heart. Paul says if the readiness is present, a gift is acceptable according to what a person has, not what she doesn't have.",
+    "God isn't asking you to be someone else or accomplish what He hasn't entrusted to you. He calls you to faithfully offer Him what He has placed in your hands. Paul says if the readiness is present, a gift is acceptable according to what a person has, not what she doesn't have.",
     "As you finish this year, look back at what God has done. He who began a good work in you will perfect it. Keep doing what you can, for Him."
    ],
    "days": [

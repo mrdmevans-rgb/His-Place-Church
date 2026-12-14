@@ -109,17 +109,17 @@ days=[
 try_="Every day this week, send one text, make one call, or say one thing in person that builds someone up. Be specific about what you appreciate in them.",
 pray="Ask God to guard your mouth and to make your words a source of grace to the people around you."),
 
-dict(title="The Way Down Is Up", passage="Philippians 2:1-11",
+dict(title="The Mind of Christ", passage="Philippians 2:1-11",
 key=("Philippians 2:3", "Do nothing from selfishness or empty conceit, but with humility of mind regard one another as more important than yourselves;"),
 devo="""The world says climb. Get ahead, look out for number one, make a name for yourself. Jesus went the other way.
 
 Paul says that although Jesus existed in the form of God, He didn't regard equality with God a thing to be grasped. He emptied Himself, took the form of a bond servant, and humbled Himself to the point of death, even death on a cross. The King of the universe took the lowest place.
 
-Then Paul says the surprising part. “For this reason also, God highly exalted Him.” The way down was the way up.
+Then Paul says, “For this reason also, God highly exalted Him.” Christ's exaltation is unique. He alone is given the name above every name. Paul isn't handing us a formula for getting noticed or promoted. Jesus humbled Himself out of love and obedience to the Father, and Paul calls us to share that same mind, whether anyone ever sees it or not.
 
 That's why Paul tells us to do nothing from selfishness or empty conceit, but with humility of mind to regard one another as more important than ourselves. Humility isn't thinking you're worthless. It's thinking of yourself less, and of others more. It's caring about their interests, not just your own.
 
-Pride is sneaky. It shows up as needing to be right, needing credit, needing to win, or quietly thinking you're better than the guy next to you. God is opposed to the proud, but He gives grace to the humble. If you want God's grace, find the low place. Jesus is already there.""",
+Pride is sneaky. It shows up as needing to be right, needing credit, needing to win, or quietly thinking you're better than the guy next to you. God is opposed to the proud, but He gives grace to the humble. Take the low place because that's where Jesus went, not because of what it might get you.""",
 days=[
 ("Philippians 2:1-11", "Where do you need to put someone else's interests ahead of your own this week?"),
 ("1 Peter 5:5-7", "What would it look like to humble yourself under God's mighty hand right now?"),

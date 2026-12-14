@@ -48,7 +48,7 @@ dict(title="A Son, Not a Slave", passage="Galatians 4:4-7",
 key=("Galatians 4:7", "Therefore you are no longer a slave, but a son; and if a son, then an heir through God."),
 devo="""Every man's picture of a father comes from somewhere. Maybe your dad was steady and kind. Maybe he was gone, or harsh, or sitting right there in the recliner but never really present. Most of us got some mix of all that. Whatever you got, you've probably carried it into how you picture God without realizing it.
 
-Paul writes to people who were trying to earn their place with God by keeping rules. He tells them God sent His Son to buy them out of that, so they could receive the adoption as sons. Then God sent the Spirit of His Son into their hearts, “crying, Abba! Father!” Abba was the family word for father in Aramaic, the language Jesus spoke at home. It's close and personal.
+Paul writes to people who were trying to earn their place with God by keeping rules. He tells them God sent His Son to buy them out of that, so they could receive the adoption as sons. Then God sent the Spirit of His Son into their hearts, “crying, Abba! Father!” Abba is the Aramaic word for father, the word Jesus Himself prayed in Gethsemane. It's warm and familiar, the way a son speaks inside his own family, but it's never careless or disrespectful. It isn't baby talk. It's the word of a son who knows he belongs.
 
 A slave works for his keep and wonders if today's the day he gets thrown out. A son belongs. He can still be corrected, but he isn't on probation. And a son has an inheritance he didn't earn.
 
@@ -117,7 +117,7 @@ Notice He didn't promise there'd be no water or fire. He promised there'd be no 
 
 The God who said that to Israel is the same God who sent His Son for you. The Bible is full of Him calling people by name. Abraham. Moses. Samuel. Zacchaeus up in a tree. Mary Magdalene outside an empty tomb. Jesus says His sheep hear His voice, and He calls His own sheep by name.
 
-You're not a number to Him. He knows your name, your story, and the fire you're walking through right now. And He says the same thing to you that He said to them. You are Mine.""",
+You're not a number to Him. These promises were first spoken to Israel, but through Jesus, the Good Shepherd who laid down His life, everyone who trusts Him is brought into God's people and redeemed. He knows your name, your story, and the fire you're walking through right now. If you're in Christ, you belong to Him.""",
 days=[
 ("Isaiah 43:1-7", "Which waters or fires are you walking through right now?"),
 ("Genesis 32:24-30", "Where are you wrestling with God, and what are you hoping He'll do?"),
@@ -197,11 +197,11 @@ dict(title="The Father Who Runs", passage="Luke 15:11-24",
 key=("Luke 15:20", "But while he was still a long way off, his father saw him and felt compassion for him, and ran and embraced him and kissed him."),
 devo="""The younger son in Jesus' story asked for his inheritance early, which was about as close as you could get to telling your father you wished he were dead. Then he took the money, went far away, and blew it all. When a famine hit, he ended up feeding pigs and wishing he could eat what they ate.
 
-He finally came to his senses and started home with a speech ready. He'd ask to be a hired man. That was the best he thought he could hope for.
+He finally came to his senses. He admitted the truth, “Father, I have sinned against heaven, and in your sight,” and he turned around and headed home. He'd ask to be a hired man. That was the best he thought he could hope for.
 
 But Jesus says, “while he was still a long way off, his father saw him and felt compassion for him, and ran and embraced him and kissed him.” The father had been watching the road. Many Bible teachers point out that a grown man of his standing running down a road would've looked undignified. He didn't care. He ran anyway. The son barely got his speech started before the father called for a robe, a ring, sandals, and a party.
 
-Jesus told this story to show us what God is like. Maybe you're the son who ran off. Maybe you're the older brother who stayed home and grew bitter. Either way, the Father is still calling you in. You're not coming home to a hired man's job. You're coming home as a son.""",
+Jesus told this story to show us what God is like. Maybe you're the son who ran off. Maybe you're the older brother who stayed home and grew bitter. Either way, coming home means turning around: owning your sin, leaving the far country or the bitterness, and walking back toward Him. The Father is still calling you in. And you're not coming home to a hired man's job. You're coming home as a son.""",
 days=[
 ("Luke 15:11-24", "Where are you still a long way off, and what's keeping you from heading home?"),
 ("Luke 15:25-32", "Do you see any of the older brother in yourself, and where?"),
@@ -262,7 +262,7 @@ devo="""Ask most men how they're doing and you'll hear the same answer. Busy. Ti
 
 Jesus offers something different. “Come to Me, all who are weary and heavy-laden, and I will give you rest.” He doesn't say, Try harder. He doesn't say, Get organized. He says come to Me. Rest starts with a Person, not a vacation.
 
-Then He talks about a yoke. A yoke was a wooden beam that joined two animals so they could pull together. Jesus says, “Take My yoke upon you and learn from Me, for I am gentle and humble in heart.” His yoke is easy and His burden is light. That doesn't mean life gets easy. It means you're no longer pulling alone, and the One beside you is carrying the heavy end.
+Then He talks about a yoke. A yoke was a wooden beam that joined two animals so they could pull together. Jesus says, “Take My yoke upon you and learn from Me, for I am gentle and humble in heart.” A yoke also meant coming under someone's direction, which is why Jesus adds, learn from Me. He isn't promising a life without responsibility. He's inviting you to come under His gentle leadership, learn from Him, and discover that His yoke is not oppressive and His burden is light.
 
 God built rest into the rhythm of creation. He gave His people a Sabbath, a day to stop working and remember that the world doesn't depend on them. Rest is an act of trust. When you stop, you're saying God can run the universe without you for a day. He can. He's been doing it a long time.""",
 days=[

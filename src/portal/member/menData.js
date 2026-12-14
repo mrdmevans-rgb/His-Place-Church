@@ -139,7 +139,7 @@ export const MEN = {
    },
    "devo": [
     "Every man's picture of a father comes from somewhere. Maybe your dad was steady and kind. Maybe he was gone, or harsh, or sitting right there in the recliner but never really present. Most of us got some mix of all that. Whatever you got, you've probably carried it into how you picture God without realizing it.",
-    "Paul writes to people who were trying to earn their place with God by keeping rules. He tells them God sent His Son to buy them out of that, so they could receive the adoption as sons. Then God sent the Spirit of His Son into their hearts, “crying, Abba! Father!” Abba was the family word for father in Aramaic, the language Jesus spoke at home. It's close and personal.",
+    "Paul writes to people who were trying to earn their place with God by keeping rules. He tells them God sent His Son to buy them out of that, so they could receive the adoption as sons. Then God sent the Spirit of His Son into their hearts, “crying, Abba! Father!” Abba is the Aramaic word for father, the word Jesus Himself prayed in Gethsemane. It's warm and familiar, the way a son speaks inside his own family, but it's never careless or disrespectful. It isn't baby talk. It's the word of a son who knows he belongs.",
     "A slave works for his keep and wonders if today's the day he gets thrown out. A son belongs. He can still be corrected, but he isn't on probation. And a son has an inheritance he didn't earn.",
     "If your earthly father let you down, hear this. God isn't a bigger version of him. He's the Father every good dad was only a picture of, and He's the One who fills in what a broken dad left empty."
    ],
@@ -286,7 +286,7 @@ export const MEN = {
     "God spoke these words through Isaiah to Israel, a nation that had failed Him and was headed for hard times. He didn't say, Do better. He said, “Do not fear, for I have redeemed you; I have called you by name; you are Mine!” Then He promised that when they passed through the waters and walked through the fire, He'd be with them.",
     "Notice He didn't promise there'd be no water or fire. He promised there'd be no walking through them alone.",
     "The God who said that to Israel is the same God who sent His Son for you. The Bible is full of Him calling people by name. Abraham. Moses. Samuel. Zacchaeus up in a tree. Mary Magdalene outside an empty tomb. Jesus says His sheep hear His voice, and He calls His own sheep by name.",
-    "You're not a number to Him. He knows your name, your story, and the fire you're walking through right now. And He says the same thing to you that He said to them. You are Mine."
+    "You're not a number to Him. These promises were first spoken to Israel, but through Jesus, the Good Shepherd who laid down His life, everyone who trusts Him is brought into God's people and redeemed. He knows your name, your story, and the fire you're walking through right now. If you're in Christ, you belong to Him."
    ],
    "days": [
     {
@@ -476,9 +476,9 @@ export const MEN = {
    },
    "devo": [
     "The younger son in Jesus' story asked for his inheritance early, which was about as close as you could get to telling your father you wished he were dead. Then he took the money, went far away, and blew it all. When a famine hit, he ended up feeding pigs and wishing he could eat what they ate.",
-    "He finally came to his senses and started home with a speech ready. He'd ask to be a hired man. That was the best he thought he could hope for.",
+    "He finally came to his senses. He admitted the truth, “Father, I have sinned against heaven, and in your sight,” and he turned around and headed home. He'd ask to be a hired man. That was the best he thought he could hope for.",
     "But Jesus says, “while he was still a long way off, his father saw him and felt compassion for him, and ran and embraced him and kissed him.” The father had been watching the road. Many Bible teachers point out that a grown man of his standing running down a road would've looked undignified. He didn't care. He ran anyway. The son barely got his speech started before the father called for a robe, a ring, sandals, and a party.",
-    "Jesus told this story to show us what God is like. Maybe you're the son who ran off. Maybe you're the older brother who stayed home and grew bitter. Either way, the Father is still calling you in. You're not coming home to a hired man's job. You're coming home as a son."
+    "Jesus told this story to show us what God is like. Maybe you're the son who ran off. Maybe you're the older brother who stayed home and grew bitter. Either way, coming home means turning around: owning your sin, leaving the far country or the bitterness, and walking back toward Him. The Father is still calling you in. And you're not coming home to a hired man's job. You're coming home as a son."
    ],
    "days": [
     {
@@ -621,7 +621,7 @@ export const MEN = {
    "devo": [
     "Ask most men how they're doing and you'll hear the same answer. Busy. Tired. Slammed. We wear exhaustion like a badge, as if being worn out proves we matter.",
     "Jesus offers something different. “Come to Me, all who are weary and heavy-laden, and I will give you rest.” He doesn't say, Try harder. He doesn't say, Get organized. He says come to Me. Rest starts with a Person, not a vacation.",
-    "Then He talks about a yoke. A yoke was a wooden beam that joined two animals so they could pull together. Jesus says, “Take My yoke upon you and learn from Me, for I am gentle and humble in heart.” His yoke is easy and His burden is light. That doesn't mean life gets easy. It means you're no longer pulling alone, and the One beside you is carrying the heavy end.",
+    "Then He talks about a yoke. A yoke was a wooden beam that joined two animals so they could pull together. Jesus says, “Take My yoke upon you and learn from Me, for I am gentle and humble in heart.” A yoke also meant coming under someone's direction, which is why Jesus adds, learn from Me. He isn't promising a life without responsibility. He's inviting you to come under His gentle leadership, learn from Him, and discover that His yoke is not oppressive and His burden is light.",
     "God built rest into the rhythm of creation. He gave His people a Sabbath, a day to stop working and remember that the world doesn't depend on them. Rest is an act of trust. When you stop, you're saying God can run the universe without you for a day. He can. He's been doing it a long time."
    ],
    "days": [
@@ -901,7 +901,7 @@ export const MEN = {
   {
    "n": 19,
    "part": 1,
-   "title": "The Way Down Is Up",
+   "title": "The Mind of Christ",
    "passage": "Philippians 2:1-11",
    "key": {
     "ref": "Philippians 2:3",
@@ -910,9 +910,9 @@ export const MEN = {
    "devo": [
     "The world says climb. Get ahead, look out for number one, make a name for yourself. Jesus went the other way.",
     "Paul says that although Jesus existed in the form of God, He didn't regard equality with God a thing to be grasped. He emptied Himself, took the form of a bond servant, and humbled Himself to the point of death, even death on a cross. The King of the universe took the lowest place.",
-    "Then Paul says the surprising part. “For this reason also, God highly exalted Him.” The way down was the way up.",
+    "Then Paul says, “For this reason also, God highly exalted Him.” Christ's exaltation is unique. He alone is given the name above every name. Paul isn't handing us a formula for getting noticed or promoted. Jesus humbled Himself out of love and obedience to the Father, and Paul calls us to share that same mind, whether anyone ever sees it or not.",
     "That's why Paul tells us to do nothing from selfishness or empty conceit, but with humility of mind to regard one another as more important than ourselves. Humility isn't thinking you're worthless. It's thinking of yourself less, and of others more. It's caring about their interests, not just your own.",
-    "Pride is sneaky. It shows up as needing to be right, needing credit, needing to win, or quietly thinking you're better than the guy next to you. God is opposed to the proud, but He gives grace to the humble. If you want God's grace, find the low place. Jesus is already there."
+    "Pride is sneaky. It shows up as needing to be right, needing credit, needing to win, or quietly thinking you're better than the guy next to you. God is opposed to the proud, but He gives grace to the humble. Take the low place because that's where Jesus went, not because of what it might get you."
    ],
    "days": [
     {
@@ -1302,7 +1302,7 @@ export const MEN = {
     "Right after His baptism, Jesus was led by the Spirit into the wilderness to be tempted by the devil. He'd fasted forty days and nights, and He was hungry. That's when the tempter showed up. Temptation tends to come when we're tired, hungry, lonely, or worn down.",
     "Look at the three temptations. Turn stones into bread, and meet your own needs your own way. Throw yourself down from the temple, and make God prove Himself. Bow to the devil, and get the kingdoms of the world without the cross. Every one was a shortcut.",
     "Jesus answered each one the same way. “It is written.” He didn't argue or reason it out. He stood on God's word. And He quoted from Deuteronomy, the same book Israel had been given in their own wilderness, where they'd failed. Jesus stood where they fell.",
-    "Paul tells us no temptation has overtaken us but such as is common to man. You're not the only one. God is faithful, and with the temptation He'll provide the way of escape. Sometimes the way out is a verse. Sometimes it's a phone call to a friend. Sometimes it's just getting up and leaving the room. Look for the door. It's there."
+    "Paul wrote that no temptation has overtaken us but such as is common to man, right after recalling how Israel fell in the wilderness. His confidence isn't in our willpower. It's in God's faithfulness. God provides the way of escape “so that you will be able to endure it.” That doesn't mean every temptation is easy to walk away from. Sometimes the way through is a verse or leaving the room. Sometimes it's a brother who keeps you accountable, or help from a pastor, counselor, or recovery group. For struggles that run deep, Free Indeed in week 37 picks this up. Lean on God, and take the help He provides."
    ],
    "days": [
     {
@@ -1334,7 +1334,7 @@ export const MEN = {
      "ask": "What provision for the flesh do you need to stop making?"
     }
    ],
-   "try": "Memorize one verse that speaks to the temptation you face most. Say it out loud the next time that temptation shows up, and then take the way out.",
+   "try": "Memorize one verse that speaks to the temptation you face most, and tell one trusted man what that temptation is. Ask him to check in with you this week.",
    "pray": "Thank Jesus for standing where you fall. Ask God to show you the way of escape and give you the strength to take it."
   },
   {
@@ -1347,11 +1347,11 @@ export const MEN = {
     "text": "Create in me a clean heart, O God, And renew a steadfast spirit within me."
    },
    "devo": [
-    "David was a man after God's own heart, and he still fell hard. He slept with another man's wife, and when she got pregnant, he arranged for her husband to be killed in battle. Then he covered it up and went on with his life for a while.",
+    "David was a man after God's own heart, and he still fell hard. He was the king. He saw Bathsheba from his roof, sent messengers, and took her, while her husband Uriah was away fighting David's war. She had little power to refuse a king. When she became pregnant, David tried to cover it up, and when that failed, he arranged for Uriah to be killed. This was a grave abuse of royal power, followed by a deliberate murder.",
     "God sent the prophet Nathan, who told David a story about a rich man who stole a poor man's only lamb. David was furious at the rich man. Then Nathan looked him in the eye and said, You are the man. And David said, I have sinned against the LORD.",
-    "Psalm 51 is what David prayed afterward. He doesn't blame Bathsheba or circumstances. He says, “For I know my transgressions, And my sin is ever before me.” He appeals to God's lovingkindness and compassion, and asks to be washed whiter than snow.",
+    "Psalm 51 is what David prayed afterward. He doesn't blame Bathsheba or circumstances. He says, “For I know my transgressions, And my sin is ever before me.” He asks to be washed whiter than snow.",
     "Then he prays, “Create in me a clean heart, O God, And renew a steadfast spirit within me.” He knew he needed more than forgiveness. He needed a new heart.",
-    "If you've fallen, don't hide and don't spiral into shame. Come to God honestly. A broken and contrite heart, David says, God won't despise. There's still a way forward, even after the worst thing you've ever done."
+    "God forgave David, but forgiveness didn't erase the consequences. Nathan told him the sword wouldn't depart from his house, and it didn't. If you've fallen, don't hide and don't spiral into shame. Come to God honestly, and do what you can to make things right with the people you've harmed. A broken and contrite heart God won't despise."
    ],
    "days": [
     {
@@ -1646,7 +1646,7 @@ export const MEN = {
     "David writes Psalm 37 to people who are watching evil men prosper while they wait on God. His counsel is simple. Don't fret. Trust in the LORD and do good. Delight yourself in the LORD. Commit your way to Him. And “Rest in the LORD and wait patiently for Him.”",
     "Waiting on God isn't passive. It's trusting while you keep doing good. It's showing up, staying faithful, and refusing to grab for shortcuts.",
     "Joseph waited years for God's promise. The psalmist says the word of the LORD tested him until the time came. Waiting is often how God shapes us for what we're waiting for. James points to farmers, who wait patiently for the rain. They can't make it fall. But they keep working the ground.",
-    "Habakkuk was told the vision would come at its appointed time. Though it tarries, wait for it, for it will certainly come. God's timing is rarely ours. But it's never late."
+    "Habakkuk was told the vision God gave him would come at its appointed time. That was a specific word about God's justice, not a guarantee that every request we make will be granted. Waiting on God doesn't mean He'll always give the outcome we want. It means trusting that He's good, that He's with us while we wait, and that His purposes will stand even when our plans don't."
    ],
    "days": [
     {
@@ -1678,7 +1678,7 @@ export const MEN = {
      "ask": "What ground do you need to keep working while you wait for the rain?"
     }
    ],
-   "try": "Write down what you're waiting for. Under it, list three things you can faithfully do this week while you wait. Then do them, and leave the timing to God.",
+   "try": "Write down what you're waiting for. Under it, list three things you can faithfully do this week while you wait. Then do them, and leave the timing and the outcome to God.",
    "pray": "Tell God what you're waiting for, and how hard the wait has been. Ask Him for patience and for the grace to keep doing good."
   },
   {
@@ -1842,7 +1842,7 @@ export const MEN = {
     "The father said to Jesus, If You can do anything, take pity on us and help us. Jesus repeated his words back to him. If You can? All things are possible to him who believes.",
     "Then the father gave one of the most honest prayers in the Bible. “I do believe; help my unbelief.” He had faith, and he had doubt. He brought both to Jesus. And Jesus healed his son.",
     "Many believers wrestle with doubt. John the Baptist sent messengers from prison to ask Jesus if He was really the one. Thomas said he wouldn't believe unless he saw the nail marks. Even on the mountain where the risen Jesus appeared, Matthew says some were doubtful.",
-    "Doubt isn't the opposite of faith. Unbelief that walks away is. Doubt that brings its questions to Jesus can lead to deeper faith. Jesus didn't scold Thomas. He showed him His hands. So bring your questions. He can handle them."
+    "Questions and uncertainty don't automatically mean someone has abandoned faith. The father in this story brought both his belief and his struggle to Jesus. What matters is that we bring our questions to Christ rather than allow them to drive us away from Him. Scripture also warns against a hardened heart of unbelief, and Jesus didn't leave Thomas where he was. He showed him His hands and said, “do not be unbelieving, but believing.” Bring your questions to Jesus, and let Him lead you to faith."
    ],
    "days": [
     {
@@ -1887,11 +1887,11 @@ export const MEN = {
     "text": "we also exult in our tribulations, knowing that tribulation brings about perseverance; and perseverance, proven character; and proven character, hope;"
    },
    "devo": [
-    "Nobody signs up for suffering. We'd all choose the easy road if we could. But Paul says something surprising. “We also exult in our tribulations.” That doesn't mean he enjoyed the pain. It means he knew it wasn't wasted.",
+    "Nobody signs up for suffering. We'd all choose the easy road if we could. But Paul says something surprising. “We also exult in our tribulations.” That doesn't mean he enjoyed the pain. It means he knew God could use it.",
     "He explains the chain. Tribulation brings about perseverance. Perseverance brings proven character. Proven character brings hope. And hope doesn't disappoint, because God's love has been poured into our hearts through the Holy Spirit.",
     "James says the same thing. Consider it all joy when you encounter various trials, knowing that the testing of your faith produces endurance. Peter says trials prove our faith is genuine, more precious than gold.",
-    "That's a hard word if you're in the middle of something painful right now. Maybe you've lost a job, a marriage, your health, or someone you love. You don't need to pretend it's good. But you can trust that God is doing something in it. Job, who lost almost everything, said, When He has tried me, I shall come forth as gold.",
-    "Pain isn't the end of your story. God doesn't waste anything. He's using even this to make you into a man who looks more like His Son."
+    "That's a hard word if you're in the middle of something painful right now. Maybe you've lost a job, a marriage, your health, or someone you love. You don't need to pretend it's good. But you can trust that God hasn't left you in it. Job, who lost almost everything, said, When He has tried me, I shall come forth as gold.",
+    "Pain isn't the end of your story. You may not understand why you're experiencing this, but you can trust God to sustain you and to produce perseverance and hope even through suffering."
    ],
    "days": [
     {
@@ -2281,7 +2281,7 @@ export const MEN = {
    "devo": [
     "Moses gave Israel the great command: “Hear, O Israel! The LORD is our God, the LORD is one! You shall love the LORD your God with all your heart and with all your soul and with all your might.”",
     "Then he told them how to pass it on. Not just in a classroom, but in everyday life. When you sit in your house. When you walk by the way. When you lie down and when you rise up. Faith was supposed to soak into ordinary moments.",
-    "Some of you have kids or grandkids at home. This is your calling. You're the primary teacher of faith in their lives, not the church or the youth group. They'll learn more from watching how you live than from anything you say.",
+    "Some of you have kids or grandkids at home. God calls you to lead in passing on the faith, not to hand it off to the church or the youth group. You're not meant to carry it alone either. Moms, grandparents, the church, and other believers all play a vital part. Your part is to lead and model it alongside them. Kids learn more from watching how you live than from anything you say.",
     "Some of you don't have children, or your kids are grown, or you're estranged from them. This still applies. There are nieces, nephews, neighbor kids, kids at church, and young people at work who are watching how a man of God lives. Many of them don't have a godly man in their lives at all.",
     "Joshua said, As for me and my house, we will serve the LORD. Whatever your house looks like right now, you can make that same decision, and let the next generation see it."
    ],
@@ -2527,9 +2527,9 @@ export const MEN = {
    "devo": [
     "Jesus told a story about a man going on a journey who entrusted his possessions to three servants. One got five talents, one got two, and one got one, each according to his own ability. A talent was a large sum of money, worth many years of wages.",
     "The first two servants put their money to work and doubled it. The third dug a hole and buried his. When the master came back, he said to each of the first two, “Well done, good and faithful slave. You were faithful with a few things, I will put you in charge of many things; enter into the joy of your master.”",
-    "Notice the master gave both of them the same praise, even though one had more than the other. God doesn't compare you to anyone else. He asks what you did with what He gave you.",
-    "The third servant said he was afraid, so he hid what he'd been given. Fear kept him from doing anything at all. And the master called it wicked and lazy.",
-    "God has given you time, gifts, relationships, resources, and a story. Don't bury them. Put them to work for Him. Paul said it's required of stewards that one be found trustworthy. One day you'll stand before Him. Live now for the words you long to hear then: Well done."
+    "Notice the master gave both of them the same praise, even though one had more than the other. God asks what you did with what He gave you. The third servant said he was afraid, so he hid what he'd been given. The master called it wicked and lazy.",
+    "Jesus told this parable while teaching His disciples to be ready for His return. The master goes away, then comes back to settle accounts. We're servants entrusted with what belongs to Him, living faithfully until He comes.",
+    "This isn't a way to earn salvation. You can't buy God's approval with productivity. Faithful service is the fruit of belonging to Christ, not the price of it. But those who belong to Him want to be found ready. So don't bury your time, gifts, relationships, and resources. Put them to work for Him, and live now for the words you long to hear: Well done."
    ],
    "days": [
     {
