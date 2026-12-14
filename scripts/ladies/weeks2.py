@@ -4,7 +4,7 @@ PART = ("Every season", "Single, married, widowed, mothering, or starting over, 
 WEEKS = [
 dict(title="Whole Before Anyone Else", passage="1 Corinthians 7:32-35",
 key=("1 Corinthians 7:35", "to secure undistracted devotion to the Lord"),
-devo="""Single women hear a lot of well meaning comments. Don't worry, it'll happen. Have you tried online dating? You're too pretty to be single. Under all of it is a message that a single life is a waiting room, and real life starts at the altar.
+devo="""Single women hear a lot of well-meaning comments. Don't worry, it'll happen. Have you tried online dating? You're too pretty to be single. Under all of it is a message that a single life is a waiting room, and real life starts at the altar.
 
 Paul didn't see it that way. He was unmarried when he wrote this, and in 1 Corinthians 7 he writes that the unmarried woman can be concerned about the things of the Lord, that she may be holy both in body and spirit. He's not putting marriage down. Elsewhere he honors it highly. But he says singleness offers something marriage can't: undistracted devotion to the Lord.
 
@@ -20,7 +20,7 @@ days=[
 ("Mark 10:29-30", "What has following Jesus cost you, and what has He given you in return?"),
 ("Psalm 91:1-4", "Where are you taking refuge under God's wings in this season?"),
 ],
-try_="If you're single, plan something life giving this week, like serving somewhere, inviting friends over, or starting a project you've been putting off. If you're married, invite a single woman to share a meal with you.",
+try_="If you're single, plan something life-giving this week, like serving somewhere, inviting friends over, or starting a project you've been putting off. If you're married, invite a single woman to share a meal with you.",
 pray="Thank God that you're whole in Christ. Ask Him to use this season of your life fully, and to surround you with His family."),
 
 dict(title="Pouring Out Your Heart", passage="1 Samuel 1:9-20",
@@ -213,7 +213,7 @@ Paul tells the Galatians to bear one another's burdens, and so fulfill the law o
 
 Look at Jesus on the cross. In the middle of His own agony, He saw His mother standing nearby. He told John, Behold, your mother. And from that hour John took her into his own household. Jesus made sure she was cared for.
 
-Boaz noticed what Ruth had done for Naomi, leaving her own homeland to care for her mother in law. He prayed the LORD would reward her work.
+Boaz noticed what Ruth had done for Naomi, leaving her own homeland to care for her mother-in-law. He prayed the LORD would reward her work.
 
 If you're a caregiver, God sees your work. Hebrews says He won't forget your work and the love you've shown. But you also need care. Jesus invites the weary to come to Him for rest. Ask for help. Accept it when it's offered. You can't pour from an empty cup.""",
 days=[

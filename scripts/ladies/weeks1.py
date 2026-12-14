@@ -213,7 +213,7 @@ But when two Israelite spies came to her house, she hid them. She told them she'
 
 When Jericho fell, Rahab and her household were saved. She came to live among God's people.
 
-Here's the stunning part. Rahab shows up in Matthew's genealogy of Jesus. She became the mother of Boaz, who married Ruth, who became the great grandmother of King David. A woman with a past is in the family line of the Messiah.
+Here's the stunning part. Rahab shows up in Matthew's genealogy of Jesus. She became the mother of Boaz, who married Ruth, who became the great-grandmother of King David. A woman with a past is in the family line of the Messiah.
 
 Hebrews lists her in the great chapter of faith, right alongside Abraham and Moses. James holds her up as an example. Your past may be messy, but it doesn't get the final word. God specializes in writing redemption into stories that look finished. Your story isn't over.""",
 days=[
@@ -259,7 +259,7 @@ Isaiah gives a promise. “The steadfast of mind You will keep in perfect peace,
 
 The key is a steadfast mind. That means a mind that keeps coming back to God, that leans on Him and stays there. Not a mind that never wanders, but one that keeps returning.
 
-Jesus told His disciples, In the world you have tribulation, but take courage; I have overcome the world. He didn't promise a trouble free life. He promised Himself in the middle of it.
+Jesus told His disciples, In the world you have tribulation, but take courage; I have overcome the world. He didn't promise a trouble-free life. He promised Himself in the middle of it.
 
 The old priestly blessing ends with these words: The LORD lift up His countenance on you, and give you peace. Peace isn't something you work up. It's something God gives. When your mind starts spinning this week, bring it back to Him. Trust in the LORD forever, as Isaiah says. He's an everlasting Rock.""",
 days=[

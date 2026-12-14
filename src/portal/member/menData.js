@@ -66,7 +66,7 @@ export const MEN = {
     },
     {
      "ref": "Colossians 3:9-10",
-     "ask": "What old habit is God asking you to take off like a worn out coat?"
+     "ask": "What old habit is God asking you to take off like a worn-out coat?"
     },
     {
      "ref": "Romans 8:28-29",
@@ -627,7 +627,7 @@ export const MEN = {
    "days": [
     {
      "ref": "Matthew 11:25-30",
-     "ask": "What's making you weary and heavy laden right now?"
+     "ask": "What's making you weary and heavy-laden right now?"
     },
     {
      "ref": "Psalm 127:1-2",

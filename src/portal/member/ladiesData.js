@@ -484,7 +484,7 @@ export const LADIES = {
     "Rahab's past wasn't impressive. She lived in Jericho, a city God had marked for judgment, and the Bible plainly calls her a harlot. If anyone seemed beyond God's reach, it was Rahab.",
     "But when two Israelite spies came to her house, she hid them. She told them she'd heard what the LORD had done, drying up the Red Sea and defeating Israel's enemies. Then she said, “for the LORD your God, He is God in heaven above and on earth beneath.” She believed. And she asked them to spare her family.",
     "When Jericho fell, Rahab and her household were saved. She came to live among God's people.",
-    "Here's the stunning part. Rahab shows up in Matthew's genealogy of Jesus. She became the mother of Boaz, who married Ruth, who became the great grandmother of King David. A woman with a past is in the family line of the Messiah.",
+    "Here's the stunning part. Rahab shows up in Matthew's genealogy of Jesus. She became the mother of Boaz, who married Ruth, who became the great-grandmother of King David. A woman with a past is in the family line of the Messiah.",
     "Hebrews lists her in the great chapter of faith, right alongside Abraham and Moses. James holds her up as an example. Your past may be messy, but it doesn't get the final word. God specializes in writing redemption into stories that look finished. Your story isn't over."
    ],
    "days": [
@@ -582,7 +582,7 @@ export const LADIES = {
     "Peace can feel hard to come by. There's always a bill, a diagnosis, a phone call, a child, a parent, a coworker, or a news story that stirs up worry. Even when life is calm on the outside, our minds can be anything but.",
     "Isaiah gives a promise. “The steadfast of mind You will keep in perfect peace, Because he trusts in You.” In Hebrew, perfect peace is literally shalom shalom. Peace doubled. A wholeness that goes deeper than calm circumstances.",
     "The key is a steadfast mind. That means a mind that keeps coming back to God, that leans on Him and stays there. Not a mind that never wanders, but one that keeps returning.",
-    "Jesus told His disciples, In the world you have tribulation, but take courage; I have overcome the world. He didn't promise a trouble free life. He promised Himself in the middle of it.",
+    "Jesus told His disciples, In the world you have tribulation, but take courage; I have overcome the world. He didn't promise a trouble-free life. He promised Himself in the middle of it.",
     "The old priestly blessing ends with these words: The LORD lift up His countenance on you, and give you peace. Peace isn't something you work up. It's something God gives. When your mind starts spinning this week, bring it back to Him. Trust in the LORD forever, as Isaiah says. He's an everlasting Rock."
    ],
    "days": [
@@ -677,7 +677,7 @@ export const LADIES = {
     "text": "to secure undistracted devotion to the Lord"
    },
    "devo": [
-    "Single women hear a lot of well meaning comments. Don't worry, it'll happen. Have you tried online dating? You're too pretty to be single. Under all of it is a message that a single life is a waiting room, and real life starts at the altar.",
+    "Single women hear a lot of well-meaning comments. Don't worry, it'll happen. Have you tried online dating? You're too pretty to be single. Under all of it is a message that a single life is a waiting room, and real life starts at the altar.",
     "Paul didn't see it that way. He was unmarried when he wrote this, and in 1 Corinthians 7 he writes that the unmarried woman can be concerned about the things of the Lord, that she may be holy both in body and spirit. He's not putting marriage down. Elsewhere he honors it highly. But he says singleness offers something marriage can't: undistracted devotion to the Lord.",
     "Jesus said whoever does the will of His Father is His brother and sister and mother. In God's family, nobody is without a family. The psalmist says God makes a home for the lonely.",
     "If you're single, whether you've never married, you're divorced, or you've lost a husband, you're not half a person waiting to be completed. You're whole in Christ right now. This season has its own purpose. If you're married, this week is a good time to ask how you can make room in your life and table for the single women around you."
@@ -712,7 +712,7 @@ export const LADIES = {
      "ask": "Where are you taking refuge under God's wings in this season?"
     }
    ],
-   "try": "If you're single, plan something life giving this week, like serving somewhere, inviting friends over, or starting a project you've been putting off. If you're married, invite a single woman to share a meal with you.",
+   "try": "If you're single, plan something life-giving this week, like serving somewhere, inviting friends over, or starting a project you've been putting off. If you're married, invite a single woman to share a meal with you.",
    "pray": "Thank God that you're whole in Christ. Ask Him to use this season of your life fully, and to surround you with His family."
   },
   {
@@ -1120,7 +1120,7 @@ export const LADIES = {
     "Many women are caregivers. For kids, for aging parents, for a sick husband, for a friend in crisis, for the people at work or church who always seem to need something. Caregiving is holy work. It's also exhausting.",
     "Paul tells the Galatians to bear one another's burdens, and so fulfill the law of Christ. Then he says, “Let us not lose heart in doing good, for in due time we will reap if we do not grow weary.” He knew that doing good can wear you down. He also knew it's not wasted.",
     "Look at Jesus on the cross. In the middle of His own agony, He saw His mother standing nearby. He told John, Behold, your mother. And from that hour John took her into his own household. Jesus made sure she was cared for.",
-    "Boaz noticed what Ruth had done for Naomi, leaving her own homeland to care for her mother in law. He prayed the LORD would reward her work.",
+    "Boaz noticed what Ruth had done for Naomi, leaving her own homeland to care for her mother-in-law. He prayed the LORD would reward her work.",
     "If you're a caregiver, God sees your work. Hebrews says He won't forget your work and the love you've shown. But you also need care. Jesus invites the weary to come to Him for rest. Ask for help. Accept it when it's offered. You can't pour from an empty cup."
    ],
    "days": [
@@ -1721,7 +1721,7 @@ export const LADIES = {
     },
     {
      "ref": "Proverbs 15:4",
-     "ask": "Who needs to hear a soothing, life giving word from you this week?"
+     "ask": "Who needs to hear a soothing, life-giving word from you this week?"
     },
     {
      "ref": "Proverbs 25:11",
@@ -2006,7 +2006,7 @@ export const LADIES = {
     "Before flashlights and streetlights, people carried small oil lamps at night. They didn't light up the whole road. They lit up just enough to see the next step.",
     "That's the picture in Psalm 119. “Your word is a lamp to my feet And a light to my path.” God's word doesn't always show you the whole plan for your life. But it gives you enough light for the next step.",
     "The psalmist says he's inclined his heart to perform God's statutes forever. He calls God's testimonies the joy of his heart. That's not someone who reads the Bible out of guilt. It's someone who's found it to be life.",
-    "Isaiah says the grass withers and the flower fades, but the word of our God stands forever. Hebrews says it's living and active, sharper than any two edged sword. When a woman called out that Jesus' mother was blessed, Jesus answered that those who hear the word of God and observe it are blessed.",
+    "Isaiah says the grass withers and the flower fades, but the word of our God stands forever. Hebrews says it's living and active, sharper than any two-edged sword. When a woman called out that Jesus' mother was blessed, Jesus answered that those who hear the word of God and observe it are blessed.",
     "You don't have to be a scholar. Start small. Read a passage, ask what it says about God, what it says about you, and what you should do about it. Then take the next step. The light will be there."
    ],
    "days": [
@@ -2602,7 +2602,7 @@ export const LADIES = {
   },
   {
    "title": "Guard your scroll",
-   "text": "Notice how social media makes you feel. Set limits, unfollow what feeds comparison, and fill that space with something life giving."
+   "text": "Notice how social media makes you feel. Set limits, unfollow what feeds comparison, and fill that space with something life-giving."
   },
   {
    "title": "Rest without guilt",

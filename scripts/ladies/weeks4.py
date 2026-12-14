@@ -33,7 +33,7 @@ That's the picture in Psalm 119. “Your word is a lamp to my feet And a light t
 
 The psalmist says he's inclined his heart to perform God's statutes forever. He calls God's testimonies the joy of his heart. That's not someone who reads the Bible out of guilt. It's someone who's found it to be life.
 
-Isaiah says the grass withers and the flower fades, but the word of our God stands forever. Hebrews says it's living and active, sharper than any two edged sword. When a woman called out that Jesus' mother was blessed, Jesus answered that those who hear the word of God and observe it are blessed.
+Isaiah says the grass withers and the flower fades, but the word of our God stands forever. Hebrews says it's living and active, sharper than any two-edged sword. When a woman called out that Jesus' mother was blessed, Jesus answered that those who hear the word of God and observe it are blessed.
 
 You don't have to be a scholar. Start small. Read a passage, ask what it says about God, what it says about you, and what you should do about it. Then take the next step. The light will be there.""",
 days=[

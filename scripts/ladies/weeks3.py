@@ -202,7 +202,7 @@ But words can heal too. A soothing tongue is a tree of life, Proverbs says. Like
 Many women have a gift for words. We notice, we encourage, we connect. That gift can be used to bless or to hurt. Pray with David this week: Let the words of my mouth and the meditation of my heart be acceptable in Your sight. Let your words be the kind that heal.""",
 days=[
 ("James 3:2-12", "Where have blessing and cursing been coming from the same mouth in your life?"),
-("Proverbs 15:4", "Who needs to hear a soothing, life giving word from you this week?"),
+("Proverbs 15:4", "Who needs to hear a soothing, life-giving word from you this week?"),
 ("Proverbs 25:11", "When has someone spoken the right word to you at just the right time?"),
 ("Psalm 19:14", "What would make the words of your mouth more acceptable to God?"),
 ("Proverbs 10:19", "Where would talking less help you more?"),

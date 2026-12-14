@@ -16,7 +16,7 @@ days=[
 ("Psalm 8:3-6", "When did you last feel small under God's sky, and what did that stir up in you?"),
 ("Genesis 9:6", "Who is someone you've been tempted to treat as if they didn't carry God's image?"),
 ("James 3:9-10", "What came out of your mouth this week that didn't fit with blessing God?"),
-("Colossians 3:9-10", "What old habit is God asking you to take off like a worn out coat?"),
+("Colossians 3:9-10", "What old habit is God asking you to take off like a worn-out coat?"),
 ("Romans 8:28-29", "Where can you see God shaping you to look more like Jesus through something hard?"),
 ("2 Corinthians 3:18", "What's one way you'd like to reflect Jesus more clearly a year from now?"),
 ],
@@ -266,7 +266,7 @@ Then He talks about a yoke. A yoke was a wooden beam that joined two animals so 
 
 God built rest into the rhythm of creation. He gave His people a Sabbath, a day to stop working and remember that the world doesn't depend on them. Rest is an act of trust. When you stop, you're saying God can run the universe without you for a day. He can. He's been doing it a long time.""",
 days=[
-("Matthew 11:25-30", "What's making you weary and heavy laden right now?"),
+("Matthew 11:25-30", "What's making you weary and heavy-laden right now?"),
 ("Psalm 127:1-2", "Where are you working hard on something God may not be building?"),
 ("Exodus 20:8-11", "What would a real day of rest look like for you, and what keeps you from it?"),
 ("Mark 6:30-32", "When did Jesus last get you away to a quiet place, and when do you need to go again?"),
