@@ -44,7 +44,7 @@ dict(title="The Gift of Intimacy", passage="1 Corinthians 7:2-5",
 key=("1 Corinthians 7:3", "The husband must fulfill his duty to his wife, and likewise also the wife to her husband."),
 devo="""The Bible talks about sex in marriage openly and positively. God created it. He calls it good. And in 1 Corinthians 7, Paul says husbands and wives have a duty to each other, and that their bodies belong to each other. Notice that it goes both ways. Neither one is in charge of the other. Both are called to give.
 
-Paul says not to deprive each other, except by agreement for a time so you can devote yourselves to prayer, and then come together again so Satan doesn't tempt you through lack of self control. Physical intimacy is one of the ways God protects a marriage.
+Paul says not to deprive each other, except by agreement for a time so you can devote yourselves to prayer, and then come together again so Satan doesn't tempt you through lack of self-control. Physical intimacy is one of the ways God protects a marriage.
 
 This isn't about demands or pressure. Love never forces. It's about generosity, tenderness, and talking honestly about what you each need. Many couples carry hurts, fears, or mismatched expectations in this area. If that's you, there's no shame in talking with a pastor or a Christian counselor. God wants this part of your marriage to be a place of joy, not tension.""",
 days=[
@@ -60,7 +60,7 @@ try_="Find a quiet time this week to talk honestly and kindly about your physica
 pray="Thank God for the gift of intimacy. Ask Him to make it a place of joy, safety, and unselfish love."),
 
 dict(title="Guarding Your Marriage", passage="Proverbs 5:15-21",
-key=("Hebrews 13:4", "Marriage is to be held in honor among all, and the marriage bed is to be undefiled"),
+key=("Proverbs 5:18", "Let your fountain be blessed, And rejoice in the wife of your youth."),
 devo="""Proverbs 5 is a father's warning to his son about the danger of adultery, and a beautiful invitation at the same time. “Drink water from your own cistern.” Rejoice in the wife of your youth. Be exhilarated always with her love. God's answer to temptation isn't just avoiding the wrong thing. It's enjoying the right thing.
 
 Hebrews says, “Marriage is to be held in honor among all, and the marriage bed is to be undefiled.” Honor means treating something as valuable. You guard what you value. You don't leave it lying around unprotected.
@@ -155,7 +155,7 @@ try_="Write down together one thing you're waiting on God for. Put it somewhere 
 pray="Ask God for patience and hope while you wait, and to keep you faithful together."),
 
 dict(title="Carrying Each Other", passage="Exodus 17:8-13",
-key=("Galatians 6:2", "Bear one another’s burdens, and thereby fulfill the law of Christ."),
+key=("Exodus 17:12", "Aaron and Hur supported his hands, one on one side and one on the other. Thus his hands were steady until the sun set."),
 devo="""When Israel fought Amalek, Moses stood on a hill with the staff of God in his hand. As long as his hands were raised, Israel prevailed. But Moses got tired. His arms grew heavy. So Aaron and Hur put a stone under him to sit on, and they held up his hands, one on each side, until the sun went down. Israel won the battle.
 
 Moses was a great leader, but he couldn't hold his arms up alone. Neither can you. There are seasons when one spouse is strong and the other is worn out. Illness, depression, job loss, caring for aging parents, raising little ones. In those seasons, the stronger one holds up the weaker one's arms.

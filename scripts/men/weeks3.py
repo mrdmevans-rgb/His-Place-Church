@@ -10,7 +10,7 @@ Look at the three temptations. Turn stones into bread, and meet your own needs y
 
 Jesus answered each one the same way. “It is written.” He didn't argue or reason it out. He stood on God's word. And He quoted from Deuteronomy, the same book Israel had been given in their own wilderness, where they'd failed. Jesus stood where they fell.
 
-Paul tells us no temptation has overtaken us but such as is common to man. You're not the only one. God is faithful, and with the temptation He'll provide the way of escape. Sometimes the way out is a verse. Sometimes it's a phone call to a friend. Sometimes it's just getting up and leaving the room. Look for the door. It's there.""",
+Paul wrote that no temptation has overtaken us but such as is common to man, right after recalling how Israel fell in the wilderness. His confidence isn't in our willpower. It's in God's faithfulness. God provides the way of escape “so that you will be able to endure it.” That doesn't mean every temptation is easy to walk away from. Sometimes the way through is a verse or leaving the room. Sometimes it's a brother who keeps you accountable, or help from a pastor, counselor, or recovery group. For struggles that run deep, Free Indeed in week 37 picks this up. Lean on God, and take the help He provides.""",
 days=[
 ("Matthew 4:1-11", "When are you most likely to be tempted: when you're tired, hungry, lonely, or something else?"),
 ("1 Corinthians 10:12-13", "What way of escape has God given you that you keep ignoring?"),
@@ -20,20 +20,20 @@ days=[
 ("Matthew 26:40-41", "Where is your spirit willing but your flesh weak right now?"),
 ("Romans 13:14", "What provision for the flesh do you need to stop making?"),
 ],
-try_="Memorize one verse that speaks to the temptation you face most. Say it out loud the next time that temptation shows up, and then take the way out.",
+try_="Memorize one verse that speaks to the temptation you face most, and tell one trusted man what that temptation is. Ask him to check in with you this week.",
 pray="Thank Jesus for standing where you fall. Ask God to show you the way of escape and give you the strength to take it."),
 
 dict(title="After You've Fallen", passage="Psalm 51:1-12",
 key=("Psalm 51:10", "Create in me a clean heart, O God, And renew a steadfast spirit within me."),
-devo="""David was a man after God's own heart, and he still fell hard. He slept with another man's wife, and when she got pregnant, he arranged for her husband to be killed in battle. Then he covered it up and went on with his life for a while.
+devo="""David was a man after God's own heart, and he still fell hard. He was the king. He saw Bathsheba from his roof, sent messengers, and took her, while her husband Uriah was away fighting David's war. She had little power to refuse a king. When she became pregnant, David tried to cover it up, and when that failed, he arranged for Uriah to be killed. This was a grave abuse of royal power, followed by a deliberate murder.
 
 God sent the prophet Nathan, who told David a story about a rich man who stole a poor man's only lamb. David was furious at the rich man. Then Nathan looked him in the eye and said, You are the man. And David said, I have sinned against the LORD.
 
-Psalm 51 is what David prayed afterward. He doesn't blame Bathsheba or circumstances. He says, “For I know my transgressions, And my sin is ever before me.” He appeals to God's lovingkindness and compassion, and asks to be washed whiter than snow.
+Psalm 51 is what David prayed afterward. He doesn't blame Bathsheba or circumstances. He says, “For I know my transgressions, And my sin is ever before me.” He asks to be washed whiter than snow.
 
 Then he prays, “Create in me a clean heart, O God, And renew a steadfast spirit within me.” He knew he needed more than forgiveness. He needed a new heart.
 
-If you've fallen, don't hide and don't spiral into shame. Come to God honestly. A broken and contrite heart, David says, God won't despise. There's still a way forward, even after the worst thing you've ever done.""",
+God forgave David, but forgiveness didn't erase the consequences. Nathan told him the sword wouldn't depart from his house, and it didn't. If you've fallen, don't hide and don't spiral into shame. Come to God honestly, and do what you can to make things right with the people you've harmed. A broken and contrite heart God won't despise.""",
 days=[
 ("Psalm 51:1-12", "What sin do you need to stop covering up and bring into the light?"),
 ("2 Samuel 12:1-13", "Who in your life loves you enough to tell you the truth, like Nathan did?"),
@@ -172,7 +172,7 @@ Waiting on God isn't passive. It's trusting while you keep doing good. It's show
 
 Joseph waited years for God's promise. The psalmist says the word of the LORD tested him until the time came. Waiting is often how God shapes us for what we're waiting for. James points to farmers, who wait patiently for the rain. They can't make it fall. But they keep working the ground.
 
-Habakkuk was told the vision would come at its appointed time. Though it tarries, wait for it, for it will certainly come. God's timing is rarely ours. But it's never late.""",
+Habakkuk was told the vision God gave him would come at its appointed time. That was a specific word about God's justice, not a guarantee that every request we make will be granted. Waiting on God doesn't mean He'll always give the outcome we want. It means trusting that He's good, that He's with us while we wait, and that His purposes will stand even when our plans don't.""",
 days=[
 ("Psalm 37:1-7", "What are you waiting on God for right now?"),
 ("Lamentations 3:25-26", "What would it look like to wait quietly for the Lord, without fretting?"),
@@ -182,7 +182,7 @@ days=[
 ("Psalm 27:13-14", "Where do you need to be strong and let your heart take courage while you wait?"),
 ("James 5:7-8", "What ground do you need to keep working while you wait for the rain?"),
 ],
-try_="Write down what you're waiting for. Under it, list three things you can faithfully do this week while you wait. Then do them, and leave the timing to God.",
+try_="Write down what you're waiting for. Under it, list three things you can faithfully do this week while you wait. Then do them, and leave the timing and the outcome to God.",
 pray="Tell God what you're waiting for, and how hard the wait has been. Ask Him for patience and for the grace to keep doing good."),
 
 dict(title="Letting Go of a Grudge", passage="Matthew 18:21-35",
@@ -264,7 +264,7 @@ Then the father gave one of the most honest prayers in the Bible. “I do believ
 
 Many believers wrestle with doubt. John the Baptist sent messengers from prison to ask Jesus if He was really the one. Thomas said he wouldn't believe unless he saw the nail marks. Even on the mountain where the risen Jesus appeared, Matthew says some were doubtful.
 
-Doubt isn't the opposite of faith. Unbelief that walks away is. Doubt that brings its questions to Jesus can lead to deeper faith. Jesus didn't scold Thomas. He showed him His hands. So bring your questions. He can handle them.""",
+Questions and uncertainty don't automatically mean someone has abandoned faith. The father in this story brought both his belief and his struggle to Jesus. What matters is that we bring our questions to Christ rather than allow them to drive us away from Him. Scripture also warns against a hardened heart of unbelief, and Jesus didn't leave Thomas where he was. He showed him His hands and said, “do not be unbelieving, but believing.” Bring your questions to Jesus, and let Him lead you to faith.""",
 days=[
 ("Mark 9:17-27", "What part of your faith feels strong right now, and what part feels shaky?"),
 ("John 20:24-29", "What would it take for you to believe more fully, and are you willing to ask Jesus for it?"),
@@ -279,15 +279,15 @@ pray="Pray the father's prayer: I do believe; help my unbelief. Bring your hones
 
 dict(title="Pain With a Purpose", passage="Romans 5:1-5",
 key=("Romans 5:3-4", "we also exult in our tribulations, knowing that tribulation brings about perseverance; and perseverance, proven character; and proven character, hope;"),
-devo="""Nobody signs up for suffering. We'd all choose the easy road if we could. But Paul says something surprising. “We also exult in our tribulations.” That doesn't mean he enjoyed the pain. It means he knew it wasn't wasted.
+devo="""Nobody signs up for suffering. We'd all choose the easy road if we could. But Paul says something surprising. “We also exult in our tribulations.” That doesn't mean he enjoyed the pain. It means he knew God could use it.
 
 He explains the chain. Tribulation brings about perseverance. Perseverance brings proven character. Proven character brings hope. And hope doesn't disappoint, because God's love has been poured into our hearts through the Holy Spirit.
 
 James says the same thing. Consider it all joy when you encounter various trials, knowing that the testing of your faith produces endurance. Peter says trials prove our faith is genuine, more precious than gold.
 
-That's a hard word if you're in the middle of something painful right now. Maybe you've lost a job, a marriage, your health, or someone you love. You don't need to pretend it's good. But you can trust that God is doing something in it. Job, who lost almost everything, said, When He has tried me, I shall come forth as gold.
+That's a hard word if you're in the middle of something painful right now. Maybe you've lost a job, a marriage, your health, or someone you love. You don't need to pretend it's good. But you can trust that God hasn't left you in it. Job, who lost almost everything, said, When He has tried me, I shall come forth as gold.
 
-Pain isn't the end of your story. God doesn't waste anything. He's using even this to make you into a man who looks more like His Son.""",
+Pain isn't the end of your story. You may not understand why you're experiencing this, but you can trust God to sustain you and to produce perseverance and hope even through suffering.""",
 days=[
 ("Romans 5:1-5", "What hard thing has God used in the past to build perseverance in you?"),
 ("James 1:2-4", "What trial are you facing right now that you could start to see differently?"),

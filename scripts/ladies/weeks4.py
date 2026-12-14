@@ -33,7 +33,7 @@ That's the picture in Psalm 119. “Your word is a lamp to my feet And a light t
 
 The psalmist says he's inclined his heart to perform God's statutes forever. He calls God's testimonies the joy of his heart. That's not someone who reads the Bible out of guilt. It's someone who's found it to be life.
 
-Isaiah says the grass withers and the flower fades, but the word of our God stands forever. Hebrews says it's living and active, sharper than any two edged sword. When a woman called out that Jesus' mother was blessed, Jesus answered that those who hear the word of God and observe it are blessed.
+Isaiah says the grass withers and the flower fades, but the word of our God stands forever. Hebrews says it's living and active, sharper than any two-edged sword. When a woman called out that Jesus' mother was blessed, Jesus answered that those who hear the word of God and observe it are blessed.
 
 You don't have to be a scholar. Start small. Read a passage, ask what it says about God, what it says about you, and what you should do about it. Then take the next step. The light will be there.""",
 days=[
@@ -167,28 +167,28 @@ days=[
 try_="Invite a younger woman, or a newer believer, to coffee this week. Ask about her life, and share one thing God has taught you. If you're younger, ask an older woman you admire to do the same with you.",
 pray="Thank God for the women who've poured into you. Ask Him to show you who you could encourage."),
 
-dict(title="She Gave All She Had", passage="Mark 12:41-44",
+dict(title="Two Small Coins", passage="Mark 12:38-44",
 key=("Mark 12:43", "this poor widow put in more than all the contributors to the treasury;"),
-devo="""Jesus sat down across from the temple treasury and watched people put in their offerings. Many rich people put in large sums. Then a poor widow came and put in two small copper coins, worth very little.
+devo="""Right before this scene, Jesus warned the crowd about certain scribes. They loved long robes, the best seats, and respectful greetings in the market. They offered long prayers for appearance's sake, and they “devour widows’ houses.”
 
-Jesus called His disciples over. He said, “Truly I say to you, this poor widow put in more than all the contributors to the treasury.” They all gave out of their surplus. But she, out of her poverty, put in all she owned, all she had to live on.
+Then Jesus sat down across from the temple treasury and watched. Rich people put in large sums. A poor widow put in two small copper coins. Jesus said, “Truly I say to you, this poor widow put in more than all the contributors to the treasury.” They gave out of their surplus. She gave all she had to live on.
 
-God doesn't measure gifts by the size of the check. He measures them by the heart, and by the cost. What looks small to people can look huge to Him.
+Jesus honors her. A gift's worth to God isn't measured by its size. Two coins given in trust said more than all their large sums.
 
-Paul praised the churches of Macedonia, who gave out of deep poverty and great joy, beyond their ability. God loves a cheerful giver, he says, and He's able to make all grace abound to you.
+But notice where Mark puts this story. Jesus had just condemned leaders who grew rich while widows grew poor, and here is a widow left with nothing. Many Bible teachers believe Jesus is doing both things at once: honoring her devotion and grieving a religious system that took her last coins.
 
-Generosity isn't only about money. It's time, attention, hospitality, prayer, and encouragement. Every woman has something to give, no matter how little she thinks it is. Proverbs says the generous will be prosperous, and whoever waters others will be watered too. Give what you have, and trust God with the rest.""",
+So this passage isn't a command for struggling women to empty their bank accounts, or a promise that giving everything will bring money back. God cares about your needs, and His word condemns anyone who uses religion to take from the vulnerable. What He wants is a heart that trusts Him, gives freely and without pressure, and treats women like her with justice and care.""",
 days=[
-("Mark 12:41-44", "What does it tell you about God that He noticed the widow's two coins?"),
+("Mark 12:38-44", "Why do you think Jesus pointed out this widow right after warning about leaders who devour widows' houses?"),
 ("2 Corinthians 9:6-8", "Do you give cheerfully, or out of guilt or obligation?"),
 ("2 Corinthians 8:1-5", "When has someone's generosity in a hard season moved you?"),
-("Luke 6:38", "Where could you give generously this week?"),
+("Isaiah 10:1-2", "Who around you could be taken advantage of, and how could you stand with them?"),
 ("Proverbs 11:25", "When have you been refreshed by refreshing someone else?"),
 ("Acts 20:35", "What would it look like to be more blessed by giving than receiving this week?"),
-("Proverbs 3:9-10", "What would honoring the Lord with your first and best look like for you?"),
+("2 Corinthians 8:13-15", "How does Paul's concern that givers not be crushed change the way you think about giving?"),
 ],
-try_="Give something this week that costs you a little. Money, time, or something you value. Do it quietly, and do it cheerfully.",
-pray="Tell God what you're tempted to hold onto too tightly. Ask Him to open your hands, like the widow's."),
+try_="Give something this week freely, with no pressure and no guilt, whether it's money, time, or a meal. If you know a widow or anyone struggling to make ends meet, look for a way to give to her.",
+pray="Thank God that He sees every gift, large or small. Ask Him for a trusting heart, and for eyes to see the people others overlook."),
 
 dict(title="Full of Good Works", passage="Acts 9:36-42",
 key=("Acts 9:36", "this woman was abounding with deeds of kindness and charity which she continually did."),
@@ -269,7 +269,7 @@ devo="""The last chapter of the Bible gives us a glimpse of forever. A river of 
 
 And then this: “they will see His face.” Everything we've longed for, everything we've waited for, comes down to that. We'll see Jesus face to face.
 
-Paul says eye has not seen and ear has not heard all that God has prepared for those who love Him. John says when He appears, we will be like Him, because we will see Him just as He is. Jesus promised He'd come again and receive us to Himself.
+John saw a city with no need of the sun or the moon, because the glory of God lights it and its lamp is the Lamb. He says when Jesus appears, we will be like Him, because we will see Him just as He is. Jesus promised He'd come again and receive us to Himself.
 
 That hope changes how we live now. Paul could say, For to me, to live is Christ and to die is gain. He wasn't eager to leave the people he loved, but he knew the best was still ahead.
 
@@ -278,7 +278,7 @@ days=[
 ("Revelation 22:1-5", "What are you most looking forward to about seeing Jesus face to face?"),
 ("John 14:1-3", "What troubles your heart today that Jesus' promise of a prepared place could calm?"),
 ("Philippians 1:21-23", "How does the hope of heaven change how you live today?"),
-("1 Corinthians 2:9", "What do you imagine God might have prepared for those who love Him?"),
+("Revelation 21:22-27", "What does it mean to you that the Lamb Himself will be the light of that city?"),
 ("1 John 3:2-3", "How does the hope of being like Jesus shape how you live now?"),
 ("Isaiah 65:17-19", "What former things are you glad won't be remembered in the new creation?"),
 ("Romans 8:22-25", "What are you groaning for, and how can you wait for it with hope?"),
@@ -296,7 +296,7 @@ Jesus defended her. Let her alone. She has done a good deed to Me. Then He said,
 
 She has done what she could. Not everything. Not the impossible. What she could.
 
-That's all God asks of you. Not to be someone else, not to do everything, just to give what you have to Jesus with your whole heart. Paul says if the readiness is present, a gift is acceptable according to what a person has, not what she doesn't have.
+God isn't asking you to be someone else or accomplish what He hasn't entrusted to you. He calls you to faithfully offer Him what He has placed in your hands. Paul says if the readiness is present, a gift is acceptable according to what a person has, not what she doesn't have.
 
 As you finish this year, look back at what God has done. He who began a good work in you will perfect it. Keep doing what you can, for Him.""",
 days=[

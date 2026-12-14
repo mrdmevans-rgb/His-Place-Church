@@ -150,9 +150,11 @@ Joseph wept. Then he said, “Do not be afraid, for am I in God’s place?” An
 
 Joseph didn't pretend what they did wasn't evil. He called it what it was. But he refused to take God's place as judge, and he saw how God had used even this.
 
-Maybe someone has hurt you deeply. Forgiveness isn't pretending the wound is small. And it isn't the same as rebuilding trust, which has to be earned, especially with someone who isn't safe. It's handing the case over to the only righteous Judge and walking away from the courtroom of revenge. Jesus said to bless those who curse you and pray for those who mistreat you. That's hard. But it's how freedom begins.""",
+Joseph got to see the good God brought out of his suffering, and we get to read it. We don't always get that view. God hasn't promised that every painful thing will have a good outcome we can point to in this life. He has promised to be at work for those who love Him, and to judge rightly in the end.
+
+Maybe someone has hurt you deeply. Forgiveness isn't pretending the wound is small. And it isn't the same as rebuilding trust, which has to be earned, especially with someone who isn't safe. It's handing the case over to the only righteous Judge and walking away from the courtroom of revenge. Jesus said to bless those who curse you and pray for those who mistreat you. That's hard, but it's where freedom begins.""",
 days=[
-("Genesis 50:15-21", "Who has meant evil against you, and how might God be able to use it for good?"),
+("Genesis 50:15-21", "Who has meant evil against you, and what would it look like to trust God with it even if you never see the good?"),
 ("Matthew 6:14-15", "What unforgiveness might be standing between you and God right now?"),
 ("Luke 6:27-28", "Who is someone you could pray for this week even though they've hurt you?"),
 ("Luke 6:36-37", "Where have you been quick to judge or condemn instead of showing mercy?"),
@@ -200,7 +202,7 @@ But words can heal too. A soothing tongue is a tree of life, Proverbs says. Like
 Many women have a gift for words. We notice, we encourage, we connect. That gift can be used to bless or to hurt. Pray with David this week: Let the words of my mouth and the meditation of my heart be acceptable in Your sight. Let your words be the kind that heal.""",
 days=[
 ("James 3:2-12", "Where have blessing and cursing been coming from the same mouth in your life?"),
-("Proverbs 15:4", "Who needs to hear a soothing, life giving word from you this week?"),
+("Proverbs 15:4", "Who needs to hear a soothing, life-giving word from you this week?"),
 ("Proverbs 25:11", "When has someone spoken the right word to you at just the right time?"),
 ("Psalm 19:14", "What would make the words of your mouth more acceptable to God?"),
 ("Proverbs 10:19", "Where would talking less help you more?"),

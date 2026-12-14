@@ -44,7 +44,7 @@ dict(title="A Gentle Answer", passage="Proverbs 15:1-4",
 key=("Proverbs 15:1", "A gentle answer turns away wrath, But a harsh word stirs up anger."),
 devo="""Proverbs puts it simply: “A gentle answer turns away wrath, But a harsh word stirs up anger.” You've probably watched it happen. One of you says something sharp, the other answers sharper, and two minutes later you're arguing about something that has nothing to do with the original problem.
 
-A gentle answer isn't a weak answer. It takes strength to lower your voice when you feel like raising it. It takes self control to slow down when you feel attacked. Gentleness is a fruit of the Spirit, which means God grows it in us. It's not just a personality type.
+A gentle answer isn't a weak answer. It takes strength to lower your voice when you feel like raising it. It takes self-control to slow down when you feel attacked. Gentleness is a fruit of the Spirit, which means God grows it in us. It's not just a personality type.
 
 The same chapter says, “A soothing tongue is a tree of life.” Your tone can bring life into your home. When the day has been loud and the kids have been loud and the news has been loud, a gentle voice at home is a gift. It tells your spouse, You're safe with me.""",
 days=[
@@ -227,7 +227,7 @@ days=[
 ("Proverbs 4:23", "What's been taking up the most room in your heart lately?"),
 ("Job 2:11-13", "When you're hurting, what helps more: talking, or just sitting together?"),
 ],
-try_="Take a twenty minute walk together this week with no destination. Ask each other two or three questions you've never asked before.",
+try_="Take a twenty-minute walk together this week with no destination. Ask each other two or three questions you've never asked before.",
 pray="Ask God to give you understanding of each other's hearts, and patience to keep drawing each other out."),
 
 dict(title="Go and Be Reconciled", passage="Matthew 5:21-24",

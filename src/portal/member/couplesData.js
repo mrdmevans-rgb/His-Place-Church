@@ -7,7 +7,7 @@ export const COUPLES = {
   "Pick a time that works for both of you, like with morning coffee, after dinner, or before bed. Same time each day makes it easier to keep.",
   "On the first day of each week, read the passage and the devotional out loud together. It takes about five minutes.",
   "Every day, read the short verse, then both of you answer the question. Take turns going first.",
-  "When your spouse is answering, just listen. Don't fix, correct, or defend. Ask a follow up question if you want to hear more.",
+  "When your spouse is answering, just listen. Don't fix, correct, or defend. Ask a follow-up question if you want to hear more.",
   "Finish by praying together, even if it's one sentence each. Use the prayer for the week as a starting point.",
   "Miss a day? No guilt. Just pick back up where you are. This is a gift, not a test."
  ],
@@ -229,9 +229,9 @@ export const COUPLES = {
     "text": "and be subject to one another in the fear of Christ."
    },
    "devo": [
-    "Before Paul says anything to husbands or wives, he says something to every believer: “be subject to one another in the fear of Christ.” It's the hinge between being filled with the Spirit and the verses about marriage that follow. A Spirit filled home starts with people who've stopped insisting on their own way.",
+    "Before Paul says anything to husbands or wives, he says something to every believer: “be subject to one another in the fear of Christ.” It's the hinge between being filled with the Spirit and the verses about marriage that follow. A Spirit-filled home starts with people who've stopped insisting on their own way.",
     "That's not a power struggle in Christian clothing. It's a humility that comes from standing in awe of Jesus. When Christ is the most important person in the room, it gets a lot easier to put the other person ahead of yourself.",
-    "Paul also says to make the most of your time, because the days are evil. That's a word for a busy, distracted world. Serving each other usually doesn't look heroic. It looks like noticing the dishes, asking how the doctor's appointment went, taking the early shift with the kids, or turning off the game to listen. Small acts of humble service are where a Christ centered marriage actually lives."
+    "Paul also says to make the most of your time, because the days are evil. That's a word for a busy, distracted world. Serving each other usually doesn't look heroic. It looks like noticing the dishes, asking how the doctor's appointment went, taking the early shift with the kids, or turning off the game to listen. Small acts of humble service are where a Christ-centered marriage actually lives."
    ],
    "days": [
     {
@@ -561,7 +561,7 @@ export const COUPLES = {
    "devo": [
     "Psalm 128 paints a picture of a blessed home. A man eats the fruit of his labor. His wife is like a fruitful vine within the house. His children are like olive plants around the table. It's a scene of ordinary life, filled with God's goodness.",
     "And it all starts in the first verse: “How blessed is everyone who fears the LORD, Who walks in His ways.” The fear of the Lord isn't being scared of God. It's taking Him seriously. It's reverence that shapes real choices about how you spend money, how you speak, what you watch, and how you treat each other.",
-    "Notice the picture includes the table. The psalm sees the family gathered around a meal. In a world of drive thrus and different schedules, that's become rare. But there's something holy about sitting together, eating what God provided, and actually looking at each other. Blessing often shows up in places that look ordinary."
+    "Notice the picture includes the table. The psalm sees the family gathered around a meal. In a world of drive-thrus and different schedules, that's become rare. But there's something holy about sitting together, eating what God provided, and actually looking at each other. Blessing often shows up in places that look ordinary."
    ],
    "days": [
     {
@@ -748,7 +748,7 @@ export const COUPLES = {
    },
    "devo": [
     "Proverbs puts it simply: “A gentle answer turns away wrath, But a harsh word stirs up anger.” You've probably watched it happen. One of you says something sharp, the other answers sharper, and two minutes later you're arguing about something that has nothing to do with the original problem.",
-    "A gentle answer isn't a weak answer. It takes strength to lower your voice when you feel like raising it. It takes self control to slow down when you feel attacked. Gentleness is a fruit of the Spirit, which means God grows it in us. It's not just a personality type.",
+    "A gentle answer isn't a weak answer. It takes strength to lower your voice when you feel like raising it. It takes self-control to slow down when you feel attacked. Gentleness is a fruit of the Spirit, which means God grows it in us. It's not just a personality type.",
     "The same chapter says, “A soothing tongue is a tree of life.” Your tone can bring life into your home. When the day has been loud and the kids have been loud and the news has been loud, a gentle voice at home is a gift. It tells your spouse, You're safe with me."
    ],
    "days": [
@@ -1204,7 +1204,7 @@ export const COUPLES = {
      "ask": "When you're hurting, what helps more: talking, or just sitting together?"
     }
    ],
-   "try": "Take a twenty minute walk together this week with no destination. Ask each other two or three questions you've never asked before.",
+   "try": "Take a twenty-minute walk together this week with no destination. Ask each other two or three questions you've never asked before.",
    "pray": "Ask God to give you understanding of each other's hearts, and patience to keep drawing each other out."
   },
   {
@@ -1401,8 +1401,8 @@ export const COUPLES = {
    "title": "Content Together",
    "passage": "1 Timothy 6:6-10",
    "key": {
-    "ref": "Hebrews 13:5",
-    "text": "Make sure that your character is free from the love of money, being content with what you have"
+    "ref": "1 Timothy 6:8",
+    "text": "If we have food and covering, with these we shall be content."
    },
    "devo": [
     "Money is one of the most common sources of conflict in marriage. Paul doesn't say money is evil. He says the love of money is a root of all sorts of evil. When money becomes what we trust, what we chase, or what we fight over, it pulls hearts away from God and from each other.",
@@ -1547,7 +1547,7 @@ export const COUPLES = {
    },
    "devo": [
     "Peter says, “Be hospitable to one another without complaint.” The word hospitable literally means love of strangers. In the early church, opening your home was one of the main ways the gospel spread. People met Jesus around ordinary tables.",
-    "Hospitality isn't the same as entertaining. You don't need a spotless house or a perfect meal. You need an open door and an open heart. Soup and conversation can do more for a lonely neighbor than a five course dinner.",
+    "Hospitality isn't the same as entertaining. You don't need a spotless house or a perfect meal. You need an open door and an open heart. Soup and conversation can do more for a lonely neighbor than a five-course dinner.",
     "Peter adds that each of us has received a gift, and we should use it to serve one another as good stewards of God's grace. Couples often have complementary gifts. One of you might love to cook while the other loves to talk. One might notice who's lonely while the other knows how to fix things. Hospitality is a beautiful thing to do together, because it turns your marriage outward. It's not just about the two of you. It's about inviting others into the love God has given you."
    ],
    "days": [
@@ -2017,7 +2017,7 @@ export const COUPLES = {
    },
    "devo": [
     "The Bible talks about sex in marriage openly and positively. God created it. He calls it good. And in 1 Corinthians 7, Paul says husbands and wives have a duty to each other, and that their bodies belong to each other. Notice that it goes both ways. Neither one is in charge of the other. Both are called to give.",
-    "Paul says not to deprive each other, except by agreement for a time so you can devote yourselves to prayer, and then come together again so Satan doesn't tempt you through lack of self control. Physical intimacy is one of the ways God protects a marriage.",
+    "Paul says not to deprive each other, except by agreement for a time so you can devote yourselves to prayer, and then come together again so Satan doesn't tempt you through lack of self-control. Physical intimacy is one of the ways God protects a marriage.",
     "This isn't about demands or pressure. Love never forces. It's about generosity, tenderness, and talking honestly about what you each need. Many couples carry hurts, fears, or mismatched expectations in this area. If that's you, there's no shame in talking with a pastor or a Christian counselor. God wants this part of your marriage to be a place of joy, not tension."
    ],
    "days": [
@@ -2059,8 +2059,8 @@ export const COUPLES = {
    "title": "Guarding Your Marriage",
    "passage": "Proverbs 5:15-21",
    "key": {
-    "ref": "Hebrews 13:4",
-    "text": "Marriage is to be held in honor among all, and the marriage bed is to be undefiled"
+    "ref": "Proverbs 5:18",
+    "text": "Let your fountain be blessed, And rejoice in the wife of your youth."
    },
    "devo": [
     "Proverbs 5 is a father's warning to his son about the danger of adultery, and a beautiful invitation at the same time. “Drink water from your own cistern.” Rejoice in the wife of your youth. Be exhilarated always with her love. God's answer to temptation isn't just avoiding the wrong thing. It's enjoying the right thing.",
@@ -2294,8 +2294,8 @@ export const COUPLES = {
    "title": "Carrying Each Other",
    "passage": "Exodus 17:8-13",
    "key": {
-    "ref": "Galatians 6:2",
-    "text": "Bear one another’s burdens, and thereby fulfill the law of Christ."
+    "ref": "Exodus 17:12",
+    "text": "Aaron and Hur supported his hands, one on one side and one on the other. Thus his hands were steady until the sun set."
    },
    "devo": [
     "When Israel fought Amalek, Moses stood on a hill with the staff of God in his hand. As long as his hands were raised, Israel prevailed. But Moses got tired. His arms grew heavy. So Aaron and Hur put a stone under him to sit on, and they held up his hands, one on each side, until the sun went down. Israel won the battle.",
@@ -2489,7 +2489,7 @@ export const COUPLES = {
   },
   {
    "title": "Phones down at the table",
-   "text": "Make meals a screen free zone. Even a quick dinner together, phones in another room, gives you a daily place to actually see each other."
+   "text": "Make meals a screen-free zone. Even a quick dinner together, phones in another room, gives you a daily place to actually see each other."
   },
   {
    "title": "Pray together before sleep",
@@ -2573,7 +2573,7 @@ export const COUPLES = {
     "Have a dessert date after the kids are in bed.",
     "Watch the sunset or the stars from your porch or backyard.",
     "Write each other love letters and read them out loud.",
-    "Have a no screens evening with music, coffee, and conversation.",
+    "Have a no-screens evening with music, coffee, and conversation.",
     "Plan your dream vacation together, even if it's years away.",
     "Do a puzzle together and talk while you work on it."
    ]

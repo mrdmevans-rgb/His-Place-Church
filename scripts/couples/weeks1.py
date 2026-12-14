@@ -80,11 +80,11 @@ pray="Ask God to love your spouse through you this week, especially in the lines
 
 dict(title="Serving Each Other", passage="Ephesians 5:15-21",
 key=("Ephesians 5:21", "and be subject to one another in the fear of Christ."),
-devo="""Before Paul says anything to husbands or wives, he says something to every believer: “be subject to one another in the fear of Christ.” It's the hinge between being filled with the Spirit and the verses about marriage that follow. A Spirit filled home starts with people who've stopped insisting on their own way.
+devo="""Before Paul says anything to husbands or wives, he says something to every believer: “be subject to one another in the fear of Christ.” It's the hinge between being filled with the Spirit and the verses about marriage that follow. A Spirit-filled home starts with people who've stopped insisting on their own way.
 
 That's not a power struggle in Christian clothing. It's a humility that comes from standing in awe of Jesus. When Christ is the most important person in the room, it gets a lot easier to put the other person ahead of yourself.
 
-Paul also says to make the most of your time, because the days are evil. That's a word for a busy, distracted world. Serving each other usually doesn't look heroic. It looks like noticing the dishes, asking how the doctor's appointment went, taking the early shift with the kids, or turning off the game to listen. Small acts of humble service are where a Christ centered marriage actually lives.""",
+Paul also says to make the most of your time, because the days are evil. That's a word for a busy, distracted world. Serving each other usually doesn't look heroic. It looks like noticing the dishes, asking how the doctor's appointment went, taking the early shift with the kids, or turning off the game to listen. Small acts of humble service are where a Christ-centered marriage actually lives.""",
 days=[
 ("Ephesians 5:15-21", "What's one way I could serve you this week that would really help?"),
 ("Mark 10:43-45", "When have you seen me serve you without being asked?"),
@@ -218,7 +218,7 @@ devo="""Psalm 128 paints a picture of a blessed home. A man eats the fruit of hi
 
 And it all starts in the first verse: “How blessed is everyone who fears the LORD, Who walks in His ways.” The fear of the Lord isn't being scared of God. It's taking Him seriously. It's reverence that shapes real choices about how you spend money, how you speak, what you watch, and how you treat each other.
 
-Notice the picture includes the table. The psalm sees the family gathered around a meal. In a world of drive thrus and different schedules, that's become rare. But there's something holy about sitting together, eating what God provided, and actually looking at each other. Blessing often shows up in places that look ordinary.""",
+Notice the picture includes the table. The psalm sees the family gathered around a meal. In a world of drive-thrus and different schedules, that's become rare. But there's something holy about sitting together, eating what God provided, and actually looking at each other. Blessing often shows up in places that look ordinary.""",
 days=[
 ("Psalm 128", "What does a blessed home look like to you, in everyday terms?"),
 ("Proverbs 1:7", "Where do you think we need more of God's wisdom right now?"),

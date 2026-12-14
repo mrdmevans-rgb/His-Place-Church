@@ -121,9 +121,9 @@ Then she heard about Jesus. She thought, If I just touch His garments, I will ge
 
 Jesus stopped. He asked who'd touched Him. She came trembling, fell at His feet, and told Him the whole truth.
 
-Jesus could've let her slip away healed. But He wanted to give her more than healing. He wanted to give her a name. “Daughter, your faith has made you well; go in peace and be healed of your affliction.” It's the only time in the Gospels we hear Jesus call a woman Daughter to her face, and every Gospel that tells her story keeps that word.
+Jesus could've let her slip away healed. But He wanted to give her more than healing. He wanted to give her a name. “Daughter, your faith has made you well; go in peace and be healed of your affliction.” This is the only time the Gospels record Jesus speaking to a woman as Daughter. Luke also tells of Him calling a woman He healed a daughter of Abraham, so she isn't the only one He claimed as family. But this word was spoken straight to her.
 
-For twelve years she'd been an outcast. Now, in front of everyone, Jesus claimed her as family. Whatever you've been carrying, and however long, Jesus doesn't just want to fix your problem. He wants you to know you belong to Him. You're His daughter.""",
+For twelve years she'd been an outcast. Now, in front of the whole crowd, Jesus called her His own. Whatever you've been carrying, and however long, Jesus doesn't just want to fix your problem. He wants you to know you belong to Him. You're His daughter.""",
 days=[
 ("Mark 5:25-34", "What have you been carrying for a long time that you need to bring to Jesus?"),
 ("Luke 13:10-17", "What has kept you bent over, and how might Jesus want to set you free?"),
@@ -144,9 +144,11 @@ Simon was disgusted. He thought, If Jesus were really a prophet, He'd know what 
 
 Jesus knew. He told Simon a story about two debtors, one who owed a lot and one who owed a little, and both were forgiven. Which one would love more? The one forgiven more, Simon said. Jesus agreed.
 
-Then He turned toward the woman and said to Simon, Do you see this woman? Simon only saw her past. Jesus saw her love. “Her sins, which are many, have been forgiven, for she loved much.” Then He spoke directly to her: “Your faith has saved you; go in peace.”
+Then He turned toward the woman and said to Simon, Do you see this woman? Simon only saw her past. Jesus saw her love. “Her sins, which are many, have been forgiven, for she loved much.”
 
-Maybe there's something in your past you've never quite gotten over. Something you're sure disqualifies you. Jesus sees you. He knows exactly what you've done. And He still says, You're forgiven. Go in peace.""",
+Notice the order in Jesus' story. The debtor who was forgiven more loved more. Her love didn't buy her forgiveness. Her tears and perfume showed that she'd already received it. And Jesus told her plainly what saved her: “Your faith has saved you; go in peace.” You don't earn God's forgiveness through devotion. You receive it by faith, and love grows out of it.
+
+Maybe there's something in your past you're sure disqualifies you. Jesus sees you. He knows exactly what you've done. And He still says, You're forgiven. Go in peace.""",
 days=[
 ("Luke 7:36-50", "Do you relate more to Simon or to the woman in this story, and why?"),
 ("Isaiah 43:25", "What does it mean to you that God chooses not to remember your sins?"),
@@ -161,7 +163,7 @@ pray="Thank Jesus for forgiving all your sins, the ones you remember and the one
 
 dict(title="Living Water", passage="John 4:7-26",
 key=("John 4:14", "but whoever drinks of the water that I will give him shall never thirst"),
-devo="""She came to the well at about the sixth hour, around noon. Many readers suspect she came then to avoid the other women, who'd likely draw water in the cooler part of the day. We don't know for sure. But we do know her life had been complicated. Jesus later mentioned she'd had five husbands, and the man she was with now wasn't her husband.
+devo="""She came to the well at about the sixth hour, around noon. Some readers guess she came then to avoid other women, but John doesn't tell us why, so we shouldn't assume it. What we do know is that her life had been complicated. Jesus later mentioned she'd had five husbands, and the man she was with now wasn't her husband.
 
 Jesus, a Jewish man, asked this Samaritan woman for a drink. That alone shocked her. Jews didn't have dealings with Samaritans. Then He offered her something better than well water. “Whoever drinks of the water that I will give him shall never thirst.”
 
@@ -211,7 +213,7 @@ But when two Israelite spies came to her house, she hid them. She told them she'
 
 When Jericho fell, Rahab and her household were saved. She came to live among God's people.
 
-Here's the stunning part. Rahab shows up in Matthew's genealogy of Jesus. She became the mother of Boaz, who married Ruth, who became the great grandmother of King David. A woman with a past is in the family line of the Messiah.
+Here's the stunning part. Rahab shows up in Matthew's genealogy of Jesus. She became the mother of Boaz, who married Ruth, who became the great-grandmother of King David. A woman with a past is in the family line of the Messiah.
 
 Hebrews lists her in the great chapter of faith, right alongside Abraham and Moses. James holds her up as an example. Your past may be messy, but it doesn't get the final word. God specializes in writing redemption into stories that look finished. Your story isn't over.""",
 days=[
@@ -257,7 +259,7 @@ Isaiah gives a promise. “The steadfast of mind You will keep in perfect peace,
 
 The key is a steadfast mind. That means a mind that keeps coming back to God, that leans on Him and stays there. Not a mind that never wanders, but one that keeps returning.
 
-Jesus told His disciples, In the world you have tribulation, but take courage; I have overcome the world. He didn't promise a trouble free life. He promised Himself in the middle of it.
+Jesus told His disciples, In the world you have tribulation, but take courage; I have overcome the world. He didn't promise a trouble-free life. He promised Himself in the middle of it.
 
 The old priestly blessing ends with these words: The LORD lift up His countenance on you, and give you peace. Peace isn't something you work up. It's something God gives. When your mind starts spinning this week, bring it back to Him. Trust in the LORD forever, as Isaiah says. He's an everlasting Rock.""",
 days=[

@@ -60,7 +60,7 @@ try_="Each of you write down your top three worries. Trade lists, then pray over
 pray="Ask God to help you seek His kingdom first, and to trust Him with tomorrow."),
 
 dict(title="Content Together", passage="1 Timothy 6:6-10",
-key=("Hebrews 13:5", "Make sure that your character is free from the love of money, being content with what you have"),
+key=("1 Timothy 6:8", "If we have food and covering, with these we shall be content."),
 devo="""Money is one of the most common sources of conflict in marriage. Paul doesn't say money is evil. He says the love of money is a root of all sorts of evil. When money becomes what we trust, what we chase, or what we fight over, it pulls hearts away from God and from each other.
 
 Paul's answer is contentment. “But godliness actually is a means of great gain when accompanied by contentment.” Contentment isn't laziness or lack of planning. It's a settled heart that says, We have enough, because we have God.
@@ -120,7 +120,7 @@ dict(title="An Open Door", passage="1 Peter 4:9-11",
 key=("1 Peter 4:9", "Be hospitable to one another without complaint."),
 devo="""Peter says, “Be hospitable to one another without complaint.” The word hospitable literally means love of strangers. In the early church, opening your home was one of the main ways the gospel spread. People met Jesus around ordinary tables.
 
-Hospitality isn't the same as entertaining. You don't need a spotless house or a perfect meal. You need an open door and an open heart. Soup and conversation can do more for a lonely neighbor than a five course dinner.
+Hospitality isn't the same as entertaining. You don't need a spotless house or a perfect meal. You need an open door and an open heart. Soup and conversation can do more for a lonely neighbor than a five-course dinner.
 
 Peter adds that each of us has received a gift, and we should use it to serve one another as good stewards of God's grace. Couples often have complementary gifts. One of you might love to cook while the other loves to talk. One might notice who's lonely while the other knows how to fix things. Hospitality is a beautiful thing to do together, because it turns your marriage outward. It's not just about the two of you. It's about inviting others into the love God has given you.""",
 days=[

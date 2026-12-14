@@ -4,7 +4,7 @@ PART = ("Every season", "Single, married, widowed, mothering, or starting over, 
 WEEKS = [
 dict(title="Whole Before Anyone Else", passage="1 Corinthians 7:32-35",
 key=("1 Corinthians 7:35", "to secure undistracted devotion to the Lord"),
-devo="""Single women hear a lot of well meaning comments. Don't worry, it'll happen. Have you tried online dating? You're too pretty to be single. Under all of it is a message that a single life is a waiting room, and real life starts at the altar.
+devo="""Single women hear a lot of well-meaning comments. Don't worry, it'll happen. Have you tried online dating? You're too pretty to be single. Under all of it is a message that a single life is a waiting room, and real life starts at the altar.
 
 Paul didn't see it that way. He was unmarried when he wrote this, and in 1 Corinthians 7 he writes that the unmarried woman can be concerned about the things of the Lord, that she may be holy both in body and spirit. He's not putting marriage down. Elsewhere he honors it highly. But he says singleness offers something marriage can't: undistracted devotion to the Lord.
 
@@ -20,7 +20,7 @@ days=[
 ("Mark 10:29-30", "What has following Jesus cost you, and what has He given you in return?"),
 ("Psalm 91:1-4", "Where are you taking refuge under God's wings in this season?"),
 ],
-try_="If you're single, plan something life giving this week, like serving somewhere, inviting friends over, or starting a project you've been putting off. If you're married, invite a single woman to share a meal with you.",
+try_="If you're single, plan something life-giving this week, like serving somewhere, inviting friends over, or starting a project you've been putting off. If you're married, invite a single woman to share a meal with you.",
 pray="Thank God that you're whole in Christ. Ask Him to use this season of your life fully, and to surround you with His family."),
 
 dict(title="Pouring Out Your Heart", passage="1 Samuel 1:9-20",
@@ -76,7 +76,9 @@ His sister stood at a distance to see what would happen. Pharaoh's daughter foun
 
 Hebrews says they did it by faith, and they weren't afraid of the king's edict. Jochebed did everything she could, then let go and trusted God with the rest.
 
-Mothering is never easy, and some seasons are especially hard. If you're raising kids or grandkids, God sees your effort. If you've longed for children and don't have them, or you've lost a child, God sees that grief too. And every woman can mother someone. Deborah was called a mother in Israel. Paul said he was gentle among believers as a nursing mother tenderly cares for her own children.""",
+Her story ended with her son safe, and God used him to rescue a nation. But trusting God doesn't guarantee a particular outcome for our children. Some faithful mothers have watched their kids walk away or have buried them. Faith means doing what we can, placing them in God's hands, and trusting His heart whatever comes.
+
+If you're raising kids or grandkids, God sees your effort. If you've longed for children and don't have them, or you've lost a child, God sees that grief too. And every woman can mother someone. Deborah was called a mother in Israel. Paul said he was gentle among believers as a nursing mother tenderly cares for her own children.""",
 days=[
 ("Exodus 2:1-10", "What or who do you need to place in God's hands and let go of?"),
 ("Hebrews 11:23", "Where do you need faith to stop being afraid of what's around you?"),
@@ -93,11 +95,13 @@ dict(title="Not Forgotten", passage="1 Kings 17:8-16",
 key=("Psalm 146:9", "The LORD protects the strangers; He supports the fatherless and the widow,"),
 devo="""During a severe famine, God sent the prophet Elijah to a widow in Zarephath. When Elijah arrived, she was gathering sticks to make one last meal for herself and her son. She told him she had only a handful of flour and a little oil, and after that, they'd die.
 
-Elijah asked her to make him a small cake first. Then he gave her a promise from God: the flour wouldn't run out and the oil wouldn't run dry until the rain came. She did what he asked, and God kept His word. There was food every day.
+Elijah asked her to make him a small cake first. Then he gave her a promise from God: the flour wouldn't run out and the oil wouldn't run dry until the rain came. She did what he asked, and God kept His word.
 
-God has a special heart for widows. He calls Himself a judge for the widows. He executes justice for the orphan and the widow. When Jesus saw a widow in Nain following the body of her only son, He felt compassion for her and said, Do not weep. Then He raised her son and gave him back to his mother.
+That was a specific promise God spoke through His prophet to one widow in one famine. It isn't a formula that if you give away your last meal, God will multiply your money. What it does show is God's heart. He knew this woman and her need when no one else did. Trusting Him in financial hardship means bringing Him your real need, and letting His people help carry it.
 
-If you've lost your husband, you may feel invisible or forgotten. The church doesn't always know how to love you well after the funeral is over. But God hasn't forgotten you. He supports the widow. Ruth told Naomi, Where you go, I will go. God's faithfulness to you is even more sure than that.""",
+God calls Himself a judge for the widows. When Jesus saw a widow in Nain following the body of her only son, He felt compassion for her and said, Do not weep. Then He raised her son and gave him back to his mother.
+
+If you've lost your husband, you may feel invisible or forgotten, especially after the funeral is over. But God hasn't forgotten you. He supports the widow, and He hasn't stopped watching over you.""",
 days=[
 ("1 Kings 17:8-16", "Where do you feel like you're down to your last handful of flour?"),
 ("Luke 7:11-15", "What does it tell you about Jesus that He felt compassion for a grieving widow?"),
@@ -114,11 +118,9 @@ dict(title="When Love Leaves", passage="Isaiah 54:4-8",
 key=("Isaiah 54:5", "For your husband is your Maker, Whose name is the LORD of hosts;"),
 devo="""Few things hurt like being left. Divorce, abandonment, betrayal, or a relationship that ended when you didn't want it to. It can leave you feeling rejected, ashamed, and unsure of who you are.
 
-God spoke these words through Isaiah to Israel, who had been unfaithful and was suffering the consequences. But God's tone is gentle. “Fear not, for you will not be put to shame.” Then He says, “For your husband is your Maker, Whose name is the LORD of hosts.” He describes Israel as a wife forsaken and grieved in spirit, and says He'll call her back with great compassion.
+God spoke these words through Isaiah to Israel, His covenant people. They'd been unfaithful and were suffering the consequences in exile. Yet God pictures Himself as a husband calling back a wife forsaken and grieved in spirit. “For your husband is your Maker, Whose name is the LORD of hosts.” He promises to gather her with great compassion. This is first a promise to a nation: God would keep His covenant even after His people had broken it.
 
-That's a picture of how God loves His people. And it speaks to every woman who's been left. He won't leave you. He sees the rejection, the shame, and the loneliness. He calls Himself your Redeemer.
-
-David wrote that even if his father and mother forsook him, the LORD would take him up. God heals the brokenhearted and binds up their wounds.
+That covenant faithfulness is the ground you can stand on. In Christ, you belong to the people God has bound Himself to, and He doesn't abandon His own. These verses weren't written about your divorce, but they show you the heart of the God who holds you. People may leave. He won't. He sees the rejection, the shame, and the loneliness, and He heals the brokenhearted and binds up their wounds.
 
 Whatever happened, whether it was your choice, theirs, or both, you are not rejected by God. There's grace for your past and hope for your future. And He's not going anywhere.""",
 days=[
@@ -136,7 +138,7 @@ pray="Tell God about the hurt you've carried. Thank Him that He'll never leave y
 
 dict(title="Fruitful in Every Season", passage="Luke 2:36-38",
 key=("Luke 2:37", "She never left the temple, serving night and day with fastings and prayers."),
-devo="""Anna doesn't get many verses, but she makes them count. She'd been married for seven years, and then her husband died. She stayed a widow for decades, and by the time we meet her, she was eighty four. Luke says she never left the temple, serving night and day with fastings and prayers.
+devo="""Anna doesn't get many verses, but she makes them count. She'd been married for seven years, and then her husband died. By the time we meet her, Anna was very old and had spent many years as a widow. Luke says she never left the temple, serving night and day with fastings and prayers.
 
 Then one day, an ordinary couple brought their baby to the temple, and Anna recognized Him. She gave thanks to God and kept speaking about Jesus to everyone looking for the redemption of Jerusalem.
 
@@ -211,7 +213,7 @@ Paul tells the Galatians to bear one another's burdens, and so fulfill the law o
 
 Look at Jesus on the cross. In the middle of His own agony, He saw His mother standing nearby. He told John, Behold, your mother. And from that hour John took her into his own household. Jesus made sure she was cared for.
 
-Boaz noticed what Ruth had done for Naomi, leaving her own homeland to care for her mother in law. He prayed the LORD would reward her work.
+Boaz noticed what Ruth had done for Naomi, leaving her own homeland to care for her mother-in-law. He prayed the LORD would reward her work.
 
 If you're a caregiver, God sees your work. Hebrews says He won't forget your work and the love you've shown. But you also need care. Jesus invites the weary to come to Him for rest. Ask for help. Accept it when it's offered. You can't pour from an empty cup.""",
 days=[
@@ -236,7 +238,9 @@ A lot of women feel guilty resting. There's always laundry, dishes, emails, appo
 
 When God gave Israel the Sabbath command in Deuteronomy, He reminded them they'd been slaves in Egypt. Slaves never get a day off. But God's people aren't slaves anymore. Rest is a mark of freedom.
 
-God told Moses, My presence shall go with you, and I will give you rest. Rest isn't just stopping. It's being with Him. David wrote that he lay down and slept and woke again, for the LORD sustained him. You have permission to rest. In fact, you have an invitation.""",
+God told Moses, My presence shall go with you, and I will give you rest. Rest isn't just stopping. It's being with Him.
+
+And please don't turn this into one more thing to feel guilty about getting wrong. Rest is a gift, not a test. If your season makes a full day off impossible, like caring for a newborn or a sick parent, start with small pauses, and let others help make room. You have permission to rest. In fact, you have an invitation.""",
 days=[
 ("Mark 6:30-32", "What keeps you from resting, even when you need it?"),
 ("Genesis 2:1-3", "What does it tell you about rest that God Himself rested?"),
@@ -246,7 +250,7 @@ days=[
 ("Exodus 33:14", "How is resting in God's presence different from simply taking a break?"),
 ("Psalm 3:5", "What would help you trust God enough to sleep well tonight?"),
 ],
-try_="Schedule a block of real rest this week, at least a few hours. Put it on your calendar. No chores, no guilt. Do something that refreshes your soul, and invite God into it.",
+try_="Put whatever real rest your season allows on your calendar this week, even if it's only an hour. No chores, no guilt. Do something that refreshes your soul, and invite God into it.",
 pray="Ask God to free you from the guilt of resting. Thank Him for His invitation to come away with Him and rest a while."),
 
 dict(title="Content Where You Are", passage="Philippians 4:10-13",

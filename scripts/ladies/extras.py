@@ -18,7 +18,7 @@ HABITS = [
     ("Meet God before the day meets you", "Before you check your phone, read a verse and pray one sentence. Even two quiet minutes can set the tone for the whole day."),
     ("Keep a journal", "Write down your answers, prayers, and what God's teaching you. Looking back months later is one of the best ways to see His faithfulness."),
     ("Find your Elizabeth", "Get one woman you can be completely honest with. Meet regularly, pray for each other, and speak faith over each other."),
-    ("Guard your scroll", "Notice how social media makes you feel. Set limits, unfollow what feeds comparison, and fill that space with something life giving."),
+    ("Guard your scroll", "Notice how social media makes you feel. Set limits, unfollow what feeds comparison, and fill that space with something life-giving."),
     ("Rest without guilt", "Take a real Sabbath each week. Rest is God's gift, not a reward you have to earn."),
     ("Take care of your body", "Sleep, eat real food, move, and go to your checkups. Caring for yourself helps you care for others."),
     ("Show up on Sunday", "Worship with your church family every week you can. Sit with someone new. Stay after and talk."),
