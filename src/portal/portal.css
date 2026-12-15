@@ -375,6 +375,25 @@
 .p-comment.m-reply { margin-left: 22px; border-left: 3px solid var(--stone-border); }
 .m-reply-form { margin-left: 22px; align-items: center; }
 .m-condense-bar { display: flex; gap: 16px; justify-content: flex-end; }
+.m-day-tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-bottom: 4px; }
+@media (max-width: 520px) { .m-day-tabs { grid-template-columns: repeat(3, 1fr); gap: 6px; } .m-day-tab { padding: 6px 8px; column-gap: 4px; } .m-day-tab-passage { white-space: normal; } }
+.m-day-tab { min-width: 0; display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; text-align: left; font: inherit; background: #fff; color: var(--ink); border: 1px solid var(--stone-border); border-radius: 10px; padding: 7px 12px; min-height: 44px; cursor: pointer; }
+.m-day-tab:hover, .m-day-tab:focus-visible { border-color: var(--oxblood); }
+.m-day-tab.on { background: var(--oxblood); border-color: var(--oxblood); color: #fff; }
+.m-day-tab-day { font-weight: 700; font-size: 14px; }
+.m-day-tab-passage { grid-column: 1; font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.m-day-tab.on .m-day-tab-passage { color: rgba(255, 255, 255, 0.85); }
+.m-day-tab-count { grid-column: 2; grid-row: 1 / span 2; font-size: 12px; font-weight: 700; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--paper); color: var(--ink); }
+.m-day-tab.on .m-day-tab-count { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.m-day-group { display: grid; gap: 8px; padding-top: 6px; }
+.m-day-group + .m-day-group { border-top: 1px solid var(--stone-border); margin-top: 8px; padding-top: 14px; }
+.m-day-group-head { margin: 0; font-size: 15px; }
+.m-day-group-head .p-link { font-weight: 700; color: var(--oxblood); }
+.m-day-group-head .p-link:disabled { color: var(--ink); cursor: default; text-decoration: none; }
+.m-day-empty { color: var(--ink-soft); margin: 4px 0; }
+.m-form-actions:has(.m-day-pick) { flex-wrap: wrap; }
+.m-day-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; margin-right: auto; }
+.m-day-pick select { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--stone-border); background: #fff; max-width: 220px; }
 .m-thread-shut { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; font-size: 14px; background: #fff; border: 1px dashed var(--stone-border); border-radius: 8px; padding: 8px 12px; color: var(--ink); cursor: pointer; min-height: 40px; }
 .m-thread-shut:hover, .m-thread-shut:focus-visible { border-color: var(--oxblood); }
 .m-thread-shut strong { flex: none; }

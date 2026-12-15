@@ -455,6 +455,13 @@ function DayList({ w, isCurrent, doneDays, onToggle, readersByDay = {}, sharing,
   )
 }
 
+// Today's weekday name if it's one of this week's readings, else null.
+const todayReading = (w) => {
+  const dow = new Date().getDay()
+  const d = dow >= 1 && dow <= 5 ? WEEKDAYS[dow - 1] : null
+  return d && (w.days || []).some((x) => x.day === d) ? d : null
+}
+
 export function Reading() {
   const me = useMe()
   const { name } = usePeople()
@@ -542,7 +549,7 @@ export function Reading() {
           </div>
         )}
         {readers.length > 0 && <div className="p-meta">Read by {readers.map((r) => name(r.user_id)).filter(Boolean).join(', ')}</div>}
-        {big && <><h4 className="p-sub">What stood out to you?</h4><Thread table="reading_comments" fk="week_id" parentId={w.id} placeholder="Share what stood out to you" /></>}
+        {big && <><h4 className="p-sub">What stood out to you?</h4><Thread table="reading_comments" fk="week_id" parentId={w.id} placeholder="Share what stood out to you" days={w.days?.length ? w.days : null} defaultDay={todayReading(w)} /></>}
         <StaffActions w={w} />
       </div>
     )
