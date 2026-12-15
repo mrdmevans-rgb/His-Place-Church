@@ -73,7 +73,8 @@ function PrayerCard({ p, praying, onChange }) {
 
 export function MemberPrayer() {
   const [view, setView] = useState('active')
-  const [adding, setAdding] = useState(false)
+  // Member home's "Share a prayer need" button opens the form right away.
+  const [adding, setAdding] = useState(() => new URLSearchParams(window.location.search).get('share') === '1')
   const [msg, setMsg] = useState('')
   const { rows, loading, reload } = useRows('member_prayers', { filter: (q) => q.eq('answered', view === 'answered'), deps: [view] })
   const { rows: praying, reload: rp } = useRows('member_praying', { order: 'created_at' })
@@ -549,6 +550,7 @@ export function Reading() {
           </div>
         )}
         {readers.length > 0 && <div className="p-meta">Read by {readers.map((r) => name(r.user_id)).filter(Boolean).join(', ')}</div>}
+        {big && me.profile.remind_hour == null && <p className="p-small m-remind-hint">Want a nudge each weekday? <Link to="/portal/account#reminders">Get a reading reminder on your phone</Link></p>}
         {big && <><h4 className="p-sub">What stood out to you?</h4><Thread table="reading_comments" fk="week_id" parentId={w.id} placeholder="Share what stood out to you" days={w.days?.length ? w.days : null} defaultDay={todayReading(w)} /></>}
         <StaffActions w={w} />
       </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Sparkles, BookOpen, Heart, MessageCircleQuestion, CalendarHeart, HandHelping, Users, BookMarked, Soup } from 'lucide-react'
+import { Sparkles, BookOpen, Heart, MessageCircleQuestion, CalendarHeart, HandHelping, Users, BookMarked, Soup, X } from 'lucide-react'
 import { supabase, friendlyError, isLoginId } from '../supabase'
 import { Badge, Empty, Notice, PageHead, fmtDate, fmtDateTime, today, useMe, usePeople, usePortal } from '../ui'
 import { Celebrations } from './Community'
@@ -54,6 +54,47 @@ const TILES = [
   ['/portal/directory', 'Directory', Users],
 ]
 
+// Remembers a small "not now" on this device only. Never blocks the page if storage is off.
+const seen = (key) => { try { return localStorage.getItem(key) === '1' } catch { return false } }
+const remember = (key) => { try { localStorage.setItem(key, '1') } catch { /* storage is off */ } }
+const mondayKey = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10) }
+
+// Once a week, for anyone who hasn't shared a prayer need in the last seven days.
+function WeeklyPrayAsk() {
+  const key = `hp-pray-ask-${mondayKey()}`
+  const [hide, setHide] = useState(() => seen(key))
+  if (hide) return null
+  return (
+    <div className="p-card m-home-ask">
+      <Heart size={22} aria-hidden="true" />
+      <div>
+        <h2 className="p-card-title">How can we pray for you this week?</h2>
+        <p>Big or small, your church family wants to pray with you. You choose who sees it, and you can keep it to the pastors only.</p>
+        <Link className="button button-primary" to="/portal/pray?share=1">Share a prayer need</Link>
+      </div>
+      <button type="button" className="m-home-ask-x" aria-label="Not this week" title="Not this week" onClick={() => { remember(key); setHide(true) }}><X size={18} /></button>
+    </div>
+  )
+}
+
+// Points people to the 52-week devotionals until they start one (or say not now).
+function DevotionalsCard() {
+  const key = 'hp-devo-card-hidden'
+  const [hide, setHide] = useState(() => seen(key))
+  if (hide || new Date() > new Date('2027-02-01T00:00:00')) return null
+  return (
+    <div className="p-card m-home-ask">
+      <BookOpen size={22} aria-hidden="true" />
+      <div>
+        <h2 className="p-card-title">New: a year of devotionals</h2>
+        <p>52 weeks, a few minutes a day, with a verse and a question for every day. The new year is a great time to start.</p>
+        <p className="m-home-ask-links"><Link to="/portal/couples">For couples</Link><Link to="/portal/men">For men</Link><Link to="/portal/ladies">For ladies</Link></p>
+      </div>
+      <button type="button" className="m-home-ask-x" aria-label="Hide this" title="Hide this" onClick={() => { remember(key); setHide(true) }}><X size={18} /></button>
+    </div>
+  )
+}
+
 export default function MemberHome() {
   const me = useMe()
   const { name } = usePeople()
@@ -70,7 +111,10 @@ export default function MemberHome() {
       rows(supabase.from('lesson_progress').select('lesson_id, completed_at, study_lessons(series_id, position, study_series(title))').order('completed_at', { ascending: false }).limit(1)),
       rows(supabase.from('pastor_questions').select('id').eq('author', me.profile.id).not('answered_at', 'is', null)),
       rows(supabase.from('email_prefs').select('profile_id').eq('profile_id', me.profile.id)),
-    ]).then(([reading, nextReading, gatherings, prayers, care, help, progress, answered, emailPrefs]) => setD({ emailChosen: emailPrefs.length > 0, reading: reading[0], nextReading: nextReading[0], gatherings, prayers, care, help, progress: progress[0], answered }))
+      rows(supabase.from('member_prayers').select('id').eq('author', me.profile.id).gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString()).limit(1)),
+      rows(supabase.from('couples_devo').select('started_on').eq('user_id', me.profile.id).limit(1)),
+      rows(supabase.from('personal_devo').select('kind').eq('user_id', me.profile.id).limit(1)),
+    ]).then(([reading, nextReading, gatherings, prayers, care, help, progress, answered, emailPrefs, myPrayers, couples, personal]) => setD({ emailChosen: emailPrefs.length > 0, reading: reading[0], nextReading: nextReading[0], gatherings, prayers, care, help, progress: progress[0], answered, prayedThisWeek: myPrayers.length > 0, startedDevo: couples.length + personal.length > 0 }))
   }, [me.profile.id])
   const first = (me.profile.full_name || '').split(' ')[0]
   // The greeting, tiles, and cards that fetch their own data show right away.
@@ -83,6 +127,8 @@ export default function MemberHome() {
       {d && !d.emailChosen && !isLoginId(me.profile.email) && <div className="p-card m-email-nudge"><strong>Get email updates?</strong> Choose emails for the weekly reading, new discussions, prayer needs, and more. <Link to="/portal/account#email-updates">Choose your emails</Link></div>}
       {d?.answered.length > 0 && <Notice tone="success">The pastor has answered your question. <Link to="/portal/ask">Read the answer</Link></Notice>}
       <PrayerListAsk />
+      {d && !d.prayedThisWeek && (me.profile.pray_listed || me.profile.pray_asked_at) && <WeeklyPrayAsk />}
+      {d && !d.startedDevo && <DevotionalsCard />}
       <ForYou />
       <NewMembers />
       <PrayForOne />

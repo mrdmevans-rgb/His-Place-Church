@@ -21,6 +21,7 @@ import {
   Smile,
   Shield,
   Star,
+  Youtube,
 } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -48,6 +49,7 @@ import womensLogoSrc from './assets/womens-ministry-logo.jpg'
 ------------------------------------------------------------------- */
 const GIVING_URL = 'https://his-place-community-church-533980.churchcenter.com/giving'
 const FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61583261639613'
+const YOUTUBE_URL = 'https://www.youtube.com/@HisPlaceCommunityChurch'
 // The church's Google Business Profile.
 const GOOGLE_PROFILE_URL = 'https://www.google.com/search?kgmid=/g/11zcs2m5nk&q=His+Place+Community+Church'
 // Paste the review link from Google Business Profile (Get more reviews, then copy
@@ -350,6 +352,27 @@ function useIsLive() {
     return () => clearInterval(id)
   }, [])
   return live
+}
+
+// A short notice across the top of every page for a special Sunday. It hides
+// itself after "until" (Eastern time), and steps aside while we're live.
+// To use it again, change the text, link, and date. Set it to null to turn it off.
+const SPECIAL_BANNER = {
+  text: 'This Sunday, December 20, our kids are performing during the 11:00 AM service. Come see them!',
+  link: '/visit',
+  linkLabel: 'Plan your visit',
+  until: '2026-12-20T13:00:00-05:00',
+}
+
+function SpecialBanner() {
+  const live = useIsLive()
+  if (!SPECIAL_BANNER || (live && LIVESTREAM_URL) || Date.now() > new Date(SPECIAL_BANNER.until).getTime()) return null
+  return (
+    <div className="special-banner">
+      <Star size={16} aria-hidden="true" /> <span>{SPECIAL_BANNER.text}</span>{' '}
+      {SPECIAL_BANNER.link && <Link to={SPECIAL_BANNER.link}>{SPECIAL_BANNER.linkLabel}</Link>}
+    </div>
+  )
 }
 
 function LiveBanner() {
@@ -2239,6 +2262,15 @@ function SermonsPage() {
             Watch live on Facebook
           </a>
         </ShellCard>
+        <ShellCard className="cta-card">
+          <div>
+            <h3><Youtube size={18} className="icon-red" style={{ verticalAlign: '-3px', marginRight: 6 }} />Every message on YouTube</h3>
+            <p>All of our sermons go up on YouTube. Subscribe and you'll know when a new one is posted.</p>
+          </div>
+          <a className="button button-secondary" href={YOUTUBE_URL} target="_blank" rel="noopener noreferrer">
+            Subscribe on YouTube
+          </a>
+        </ShellCard>
         {latest && <FeaturedSermon sermon={latest} />}
         {rest.length > 0 && (
           <>
@@ -2418,6 +2450,9 @@ function Footer() {
               <Radio size={15} /> <a href={LIVESTREAM_URL} target="_blank" rel="noopener noreferrer">Watch live Sundays on Facebook</a>
             </div>
             <div className="footer-contact-item">
+              <Youtube size={15} /> <a href={YOUTUBE_URL} target="_blank" rel="noopener noreferrer">Every sermon on YouTube</a>
+            </div>
+            <div className="footer-contact-item">
               <Star size={15} /> <a href={GOOGLE_REVIEW_URL || GOOGLE_PROFILE_URL} target="_blank" rel="noopener noreferrer">{GOOGLE_REVIEW_URL ? 'Leave us a Google review' : 'Find us on Google'}</a>
             </div>
           </div>
@@ -2463,6 +2498,7 @@ export default function App() {
     <div className="app-shell">
       <a href="#main" className="skip-link">Skip to content</a>
       <LiveBanner />
+      <SpecialBanner />
       <NavBar />
       <main id="main">
         <Routes>

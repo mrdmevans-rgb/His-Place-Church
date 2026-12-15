@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Flag, EyeOff, Eye, Heart, HandHeart, Reply, Smile, ThumbsUp, ChevronsDownUp, ChevronsUpDown, ChevronDown } from 'lucide-react'
 import { supabase, friendlyError, notify } from '../supabase'
 import { fmtDateTime, useMe, usePeople, usePortal, useRows } from '../ui'
+import { tellReply } from '../push'
 
 // Open a passage in the NASB 1995 on Bible Gateway, or study it on Blue Letter Bible.
 export const gatewayUrl = (passage) => `https://www.biblegateway.com/passage/?search=${encodeURIComponent(passage)}&version=NASB1995`
@@ -156,8 +157,11 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
   useEffect(() => { loadReactions() }, [ids]) // eslint-disable-line react-hooks/exhaustive-deps
   const send = async (text, parent, day) => {
     const tag = days && !parent ? { day: day || null } : {}
-    const { error } = await supabase.from(table).insert({ [fk]: parentId, body: text.trim(), ...(parent ? { parent_id: parent } : {}), ...tag })
+    const ins = supabase.from(table).insert({ [fk]: parentId, body: text.trim(), ...(parent ? { parent_id: parent } : {}), ...tag })
+    // Read together replies can notify the person replied to, so ask for the new id there only.
+    const { data: added, error } = await (parent && table === 'reading_comments' ? ins.select('id').single() : ins)
     if (error) { setErr(friendlyError(error)); return false }
+    if (parent && table === 'reading_comments' && added?.id) tellReply(added.id)
     setErr(''); reload(); return true
   }
   const post = async (e) => {

@@ -1,0 +1,15 @@
+# Wakes up the member portal's Read together reminders once an hour.
+# The API decides who is due (each person picks their own hour, or none) and never sends the same reminder twice in a day.
+name: Portal reminders
+on:
+  schedule:
+    - cron: "3 * * * *"
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run reminder check
+        run: |
+          curl -fsS -m 90 -X POST "https://www.hpcchurch.church/api/push?a=tick" -H "Content-Type: application/json" -d "{}"
