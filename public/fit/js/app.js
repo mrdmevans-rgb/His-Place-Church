@@ -1774,13 +1774,12 @@
     const t = todayISO(), b = dayBurn(t), goal = Number(S.settings.stepGoal) || 0, rest = restingPerDay();
     const pct = goal ? Math.min(100, Math.round(b.steps / goal * 100)) : 0;
     return `<div class="card tight movetoday"><div class="row between"><div class="vlabel">Moving today</div>${rest ? `<span class="tiny muted">Estimates</span>` : ""}</div>
-      <div class="mvgrid"><button class="mvstat" id="mvsteps"><span>Steps</span><b>${b.steps ? b.steps.toLocaleString() : "Add"}</b>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i><small>of ${goal.toLocaleString()}</small>` : `<small>${b.steps ? "Tap to change" : "From your phone or watch"}</small>`}</button>
+      <div class="mvgrid"><button class="mvstat mvtap" id="mvsteps" aria-label="${b.steps ? "Change today's steps" : "Add today's steps"}"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Steps</span><b>${b.steps ? b.steps.toLocaleString() : "Add"}</b>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i><small>of ${goal.toLocaleString()}</small>` : `<small>${b.steps ? "Tap to change" : "Tap to add from your phone or watch"}</small>`}</button>
       <div class="mvstat"><span>Active calories</span><b>${rest ? calTxt(b.total) : "?"}</b><small>${rest ? [b.work ? "workout" : "", b.act ? "activity" : "", b.steps ? "steps" : ""].filter(Boolean).join(", ") || "Nothing logged yet" : "Log your weight to see this"}</small></div></div>
-      <div class="row" style="gap:8px;margin-top:10px"><button class="btn small grow" id="mvlogs">${I.walk} Log steps</button><button class="btn small grow" id="mvloga">${I.plus} Other activity</button></div></div>`;
+      <button class="btn small block" id="mvloga" style="margin-top:10px">${I.plus} Log another activity</button></div>`;
   }
   function bindMoveToday() {
     if ($("#mvsteps")) $("#mvsteps").onclick = () => logSteps();
-    if ($("#mvlogs")) $("#mvlogs").onclick = () => logSteps();
     if ($("#mvloga")) $("#mvloga").onclick = () => logActivity();
   }
 
@@ -4513,7 +4512,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 62</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 63</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
