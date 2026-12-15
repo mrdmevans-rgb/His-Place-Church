@@ -1016,3 +1016,23 @@ a.fentry { text-decoration: none; color: inherit; }
 .fsearch input { -webkit-appearance: none; appearance: none; border: 1px solid var(--line); }
 .jtile { min-height: 54px; }
 .jtile b { font-size: .88rem; }
+
+/* Steps and calories, v62 */
+.burnest { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 12px; }
+.burnest b { font-size: 1.05rem; }
+.mvgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.mvstat { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: var(--card2); border: 0; border-radius: 14px; padding: 10px 12px; color: var(--text); font: inherit; text-align: left; min-width: 0; }
+button.mvstat { cursor: pointer; }
+.mvstat span { font-size: .76rem; color: var(--muted); font-weight: 650; }
+.mvstat b { font-size: 1.35rem; font-family: var(--display, inherit); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.mvstat small { font-size: .7rem; color: var(--muted); line-height: 1.25; }
+.mvstat .bar { display: block; width: 100%; height: 6px; margin: 6px 0 2px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.movetoday .btn svg { width: 16px; height: 16px; }
+.mvtiles { margin: 12px 0 0; }
+.mvtiles .wtile { background: var(--card2); }
+.fburn { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); }
+.fburn svg { width: 16px; height: 16px; color: var(--gold); margin-top: 2px; }
+.fburn b { color: var(--text); }
+.wchart g.wbar { cursor: pointer; outline: none; }
+.wchart g.wbar:focus-visible > rect:first-child { stroke: var(--blue); stroke-width: 2; }
+.field[hidden] { display: none; }
