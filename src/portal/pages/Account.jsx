@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase, roleLabel, teamLabel, friendlyError, callAdmin, isLoginId, loginIdOf, contactLabel } from '../supabase'
 import { Badge, Form, Notice, PageHead, useMe, usePortal } from '../ui'
 import { deviceKind, useInstall } from '../install'
+import { currentDevice, pushSupport, sendTest, turnOff, turnOn } from '../push'
 
 // Crop to a centered square and shrink to 800px so every team photo matches.
 export async function squareJpeg(file, size = 800) {
@@ -275,6 +276,67 @@ function TextSize() {
 }
 
 // Optional. Each person decides whether to add the portal to their phone or computer.
+const hourLabel = (h) => `${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'}`
+
+// Opt-in phone notifications: the Read together reminder at a time each person picks,
+// and a note when someone replies to them. Devices are turned on one at a time.
+function Reminders() {
+  const me = useMe()
+  const { reloadProfile } = usePortal()
+  const support = pushSupport()
+  const [device, setDevice] = useState(undefined) // undefined while checking
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(['', 'success'])
+  useEffect(() => { currentDevice().then(setDevice).catch(() => setDevice(null)) }, [])
+  const act = async (fn, ok) => {
+    setBusy(true); setMsg(['', 'success'])
+    try { await fn(); if (ok) setMsg([ok, 'success']) } catch (e) { setMsg([e.message || 'Something went wrong.', 'error']) }
+    setBusy(false)
+  }
+  const saveProfile = (fields, ok) => act(async () => {
+    const { error } = await supabase.from('profiles').update(fields).eq('id', me.profile.id)
+    if (error) throw new Error(friendlyError(error))
+    reloadProfile()
+  }, ok)
+  const hour = me.profile.remind_hour
+  return (
+    <div className="p-card" id="reminders">
+      <h2 className="p-card-title">Phone reminders (optional)</h2>
+      <p>Get a gentle reminder for each weekday's Read together reading, at a time you pick. You can also hear when someone replies to you. Reminders skip any day you've already checked off.</p>
+      {msg[0] && <Notice tone={msg[1]}>{msg[0]}</Notice>}
+      <div className="m-remind-row">
+        <label htmlFor="remind-hour"><strong>Daily reading reminder</strong></label>
+        <select id="remind-hour" value={hour ?? ''} disabled={busy} onChange={(e) => saveProfile({ remind_hour: e.target.value === '' ? null : Number(e.target.value) }, e.target.value === '' ? 'Daily reminders are off.' : `Saved. Reminders come at ${hourLabel(Number(e.target.value))} Eastern on weekdays.`)}>
+          <option value="">Off</option>
+          {Array.from({ length: 17 }, (_, i) => i + 5).map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
+        </select>
+      </div>
+      <label className="p-check"><input type="checkbox" checked={me.profile.notify_replies !== false} disabled={busy} onChange={(e) => saveProfile({ notify_replies: e.target.checked })} /><span>Tell me when someone replies to my Read together comment</span></label>
+      <h3 className="p-sub">This device</h3>
+      {support === 'ios-needs-app' ? (
+        <p className="p-muted">On an iPhone or iPad, notifications only work from the His Place app on your home screen. Add it using the steps in the next section, open it from your home screen, and come back here to turn notifications on.</p>
+      ) : support === 'no' ? (
+        <p className="p-muted">This browser can't show notifications. Try the His Place app on your phone, or Chrome, Edge, or Safari.</p>
+      ) : device === undefined ? (
+        <p className="p-muted">Checking...</p>
+      ) : device ? (
+        <>
+          <p>Notifications are on for this device.</p>
+          <div className="m-form-actions" style={{ justifyContent: 'flex-start' }}>
+            <button type="button" className="button button-secondary" disabled={busy} onClick={() => act(sendTest, 'Sent. It should show up in a few seconds.')}>Send a test</button>
+            <button type="button" className="p-link" disabled={busy} onClick={() => act(async () => { await turnOff(); setDevice(null) }, 'Notifications are off for this device.')}>Turn off on this device</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="p-muted">Notifications are off for this device. Nothing is sent until you turn them on.</p>
+          <button type="button" className="button button-primary" disabled={busy} onClick={() => act(async () => setDevice(await turnOn()), hour == null ? 'Notifications are on. Pick a time above if you want the daily reading reminder.' : 'Notifications are on for this device.')}>Turn on notifications</button>
+        </>
+      )}
+    </div>
+  )
+}
+
 function AppCard() {
   const app = useInstall()
   const [done, setDone] = useState('')
@@ -336,6 +398,7 @@ export default function Account() {
       <EmailCard />
       <TextSize />
       <EmailUpdates />
+      <Reminders />
       <AppCard />
       {me.isStaff && <BioEditor />}
       <Password />

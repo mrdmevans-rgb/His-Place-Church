@@ -455,6 +455,12 @@
 .m-pray-name { font-family: 'Source Serif 4', Georgia, serif; font-size: 24px; margin: 6px 0 4px; color: var(--ink); }
 .m-pray-opt { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(0,0,0,0.08); }
 .m-invite-nudge { display: flex; align-items: center; gap: 10px; }
+.m-home-ask { position: relative; display: flex; gap: 12px; align-items: flex-start; border-left: 4px solid var(--oxblood); padding-right: 44px; }
+.m-home-ask > svg { color: var(--oxblood); flex: none; margin-top: 2px; }
+.m-home-ask p { margin: 4px 0 10px; }
+.m-home-ask-links { display: flex; flex-wrap: wrap; gap: 8px 18px; font-weight: 600; margin-bottom: 0 !important; }
+.m-home-ask-x { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 8px; color: var(--ink-soft); cursor: pointer; }
+.m-home-ask-x:hover, .m-home-ask-x:focus-visible { background: var(--paper); color: var(--ink); }
 .m-invite-nudge svg { color: var(--oxblood); flex: none; }
 
 /* Invite someone */
@@ -558,3 +564,6 @@
 .m-cd-care { margin-top: 18px; }
 .m-pd-weeks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
 .m-pd-weeks .p-link { font-size: 0.9rem; }
+.m-remind-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.m-remind-row select { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--stone-border); background: #fff; min-height: 44px; }
+.m-remind-hint { margin: 8px 0 0; }

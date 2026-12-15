@@ -17,6 +17,74 @@
       "destination": "/questions/index.html"
     },
     {
+      "source": "/visit",
+      "destination": "/visit/index.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/about/index.html"
+    },
+    {
+      "source": "/faith",
+      "destination": "/faith/index.html"
+    },
+    {
+      "source": "/kids",
+      "destination": "/kids/index.html"
+    },
+    {
+      "source": "/serve",
+      "destination": "/serve/index.html"
+    },
+    {
+      "source": "/know-jesus",
+      "destination": "/know-jesus/index.html"
+    },
+    {
+      "source": "/resources",
+      "destination": "/resources/index.html"
+    },
+    {
+      "source": "/study",
+      "destination": "/study/index.html"
+    },
+    {
+      "source": "/groups",
+      "destination": "/groups/index.html"
+    },
+    {
+      "source": "/announcements",
+      "destination": "/announcements/index.html"
+    },
+    {
+      "source": "/sermons",
+      "destination": "/sermons/index.html"
+    },
+    {
+      "source": "/photos",
+      "destination": "/photos/index.html"
+    },
+    {
+      "source": "/prayer",
+      "destination": "/prayer/index.html"
+    },
+    {
+      "source": "/words",
+      "destination": "/words/index.html"
+    },
+    {
+      "source": "/next-steps",
+      "destination": "/next-steps/index.html"
+    },
+    {
+      "source": "/team",
+      "destination": "/team/index.html"
+    },
+    {
+      "source": "/join",
+      "destination": "/join/index.html"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
@@ -123,6 +191,15 @@
         {
           "key": "Service-Worker-Allowed",
           "value": "/fit/"
+        }
+      ]
+    },
+    {
+      "source": "/portal-sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
         }
       ]
     }

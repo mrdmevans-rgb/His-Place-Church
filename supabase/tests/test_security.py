@@ -749,6 +749,24 @@ check('more than 364 days is refused', lambda: sql("update public.personal_devo 
 check('starting over one leaves the other alone', lambda: sql("delete from public.personal_devo where user_id = %s and kind = 'men'", (MEM,), as_user=MEM), lambda r: r == 1)
 check('the other one is still there', lambda: sql("select kind from public.personal_devo", as_user=MEM), lambda r: r == [('ladies',)])
 
+# ---------------- phone reminders ----------------
+sql("insert into public.portal_push (user_id, endpoint, p256dh, auth) values (%s, 'https://push.example.com/a', repeat('k', 40), repeat('a', 16)), (%s, 'https://push.example.com/b', repeat('k', 40), repeat('a', 16))", (MEM, MEM2))
+check('a member sees only their own devices', lambda: sql("select endpoint from public.portal_push", as_user=MEM), lambda r: r == [('https://push.example.com/a',)])
+check('members cannot add devices directly', lambda: sql("insert into public.portal_push (user_id, endpoint, p256dh, auth) values (%s, 'https://push.example.com/c', repeat('k', 40), repeat('a', 16))", (MEM,), as_user=MEM), 'denied')
+check("a member can't change a device", lambda: sql("update public.portal_push set user_id = %s", (MEM,), as_user=MEM2), 'denied')
+check("a member can't remove someone else's device", lambda: sql("delete from public.portal_push where endpoint = 'https://push.example.com/b'", as_user=MEM), 'denied')
+check('a member can remove their own device', lambda: sql("delete from public.portal_push where endpoint = 'https://push.example.com/a'", as_user=MEM), lambda n: n == 1)
+check('signed-out visitors see no devices', lambda: sql("select count(*) from public.portal_push", anon=True), 'denied')
+check('device addresses must be https', lambda: sql("insert into public.portal_push (user_id, endpoint, p256dh, auth) values (%s, 'http://x', repeat('k', 40), repeat('a', 16))", (MEM,)), 'denied')
+check('a member picks their reminder hour', lambda: sql("update public.profiles set remind_hour = 7 where id = %s", (MEM,), as_user=MEM), lambda n: n == 1)
+check('reminder hour stays between 5 AM and 9 PM', lambda: sql("update public.profiles set remind_hour = 3 where id = %s", (MEM,), as_user=MEM), 'denied')
+check("a member can't set someone else's reminder", lambda: sql("update public.profiles set remind_hour = 7 where id = %s", (MEM2,), as_user=MEM), 'denied')
+check('reply notices are on by default', lambda: sql("select notify_replies from public.profiles where id = %s", (MEM,), as_user=MEM), lambda r: r == [(True,)])
+check('a member can turn reply notices off', lambda: sql("update public.profiles set notify_replies = false where id = %s", (MEM,), as_user=MEM), lambda n: n == 1)
+check('members cannot read the reminder log', lambda: sql("select count(*) from public.portal_push_log", as_user=MEM), 'denied')
+check('members cannot write the reminder log', lambda: sql("insert into public.portal_push_log (user_id, kind, day) values (%s, 'reading', current_date)", (MEM,), as_user=MEM), 'denied')
+sql("update public.profiles set remind_hour = null, notify_replies = true where id = %s", (MEM,))
+
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail else ''))
