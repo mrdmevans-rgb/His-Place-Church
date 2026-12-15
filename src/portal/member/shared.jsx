@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Flag, EyeOff, Eye, Heart, HandHeart, Reply, Smile, ThumbsUp, ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
+import { Flag, EyeOff, Eye, Heart, HandHeart, Reply, Smile, ThumbsUp, ChevronsDownUp, ChevronsUpDown, ChevronDown } from 'lucide-react'
 import { supabase, friendlyError, notify } from '../supabase'
 import { fmtDateTime, useMe, usePeople, usePortal, useRows } from '../ui'
 
@@ -130,7 +130,9 @@ function useCondensed(table) {
 }
 
 // A discussion under any item: comments, replies, and reactions.
-export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max = 3000 }) {
+// With days (Read together), each day's reading has its own discussion, in
+// reading order, with today's open. Replies stay with their day.
+export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max = 3000, days = null, defaultDay = null }) {
   const me = useMe()
   const { name } = usePeople()
   const { rows, reload } = useRows(table, { order: 'created_at', ascending: true, filter: (q) => q.eq(fk, parentId), deps: [parentId] })
@@ -140,6 +142,11 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
   const [reply, setReply] = useState('')
   const [err, setErr] = useState('')
   const { isCondensed, condense, expand } = useCondensed(table)
+  const dayNames = days ? days.map((d) => d.day) : []
+  const [openDays, setOpenDays] = useState(() => new Set(dayNames.includes(defaultDay) ? [defaultDay] : []))
+  const [dayBody, setDayBody] = useState({})
+  const toggleDay = (d) => setOpenDays((o) => { const n = new Set(o); if (n.has(d)) n.delete(d); else n.add(d); return n })
+  const dayOf = (c) => (dayNames.includes(c.day) ? c.day : '')
   const ids = rows.map((c) => c.id).join(',')
   const loadReactions = async () => {
     if (!ids) return setReactions([])
@@ -147,14 +154,20 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
     setReactions(data || [])
   }
   useEffect(() => { loadReactions() }, [ids]) // eslint-disable-line react-hooks/exhaustive-deps
-  const send = async (text, parent) => {
-    const { error } = await supabase.from(table).insert({ [fk]: parentId, body: text.trim(), ...(parent ? { parent_id: parent } : {}) })
+  const send = async (text, parent, day) => {
+    const tag = days && !parent ? { day: day || null } : {}
+    const { error } = await supabase.from(table).insert({ [fk]: parentId, body: text.trim(), ...(parent ? { parent_id: parent } : {}), ...tag })
     if (error) { setErr(friendlyError(error)); return false }
     setErr(''); reload(); return true
   }
   const post = async (e) => {
     e?.preventDefault()
     if (body.trim() && await send(body)) setBody('')
+  }
+  const postToDay = async (e, d) => {
+    e?.preventDefault()
+    const text = dayBody[d] || ''
+    if (text.trim() && await send(text, null, d)) setDayBody((b) => ({ ...b, [d]: '' }))
   }
   const postReply = async (e, parent) => {
     e?.preventDefault()
@@ -170,6 +183,7 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
   const latest = (c) => repliesTo(c.id).reduce((m, r) => (r.created_at > m ? r.created_at : m), c.created_at)
   const shut = (c) => isCondensed(c.id, latest(c))
   const openOnes = top.filter((c) => !shut(c)), shutOnes = top.filter(shut)
+  const countFor = (d) => top.filter((c) => dayOf(c) === d).reduce((n, c) => n + 1 + repliesTo(c.id).length, 0)
   const Comment = ({ c, isReply, threadId }) => (
     <div className={`p-comment${isReply ? ' m-reply' : ''}${c.hidden ? ' m-hidden' : ''}`} id={`c-${c.id}`}>
       <strong>{c.author === me.profile.id ? 'You' : name(c.author) || 'A member'}</strong> <span className="p-meta">{fmtDateTime(c.created_at)}</span>
@@ -185,15 +199,7 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
       </div>
     </div>
   )
-  return (
-    <div className="p-comments">
-      {top.length > 1 && (
-        <div className="m-condense-bar">
-          {openOnes.length > 0 && <button type="button" className="p-link subtle" onClick={() => condense(openOnes.map((c) => c.id))}><ChevronsDownUp size={13} aria-hidden="true" /> Condense all</button>}
-          {shutOnes.length > 0 && <button type="button" className="p-link subtle" onClick={() => expand(shutOnes.map((c) => c.id))}><ChevronsUpDown size={13} aria-hidden="true" /> Show all</button>}
-        </div>
-      )}
-      {top.map((c) => shut(c) ? (
+  const renderList = (list) => list.map((c) => shut(c) ? (
         <button key={c.id} type="button" className="m-thread-shut" onClick={() => expand([c.id])} aria-label={`Show the conversation from ${c.author === me.profile.id ? 'you' : name(c.author) || 'a member'}`}>
           <strong>{c.author === me.profile.id ? 'You' : name(c.author) || 'A member'}</strong>
           <span className="m-thread-shut-text">{c.body}</span>
@@ -215,7 +221,56 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
             </form>
           )}
         </div>
-      ))}
+      ))
+  if (days) {
+    const other = top.filter((c) => !dayOf(c))
+    return (
+      <div className="m-day-talks">
+        {days.map((d) => {
+          const list = top.filter((c) => dayOf(c) === d.day)
+          const n = countFor(d.day)
+          const open = openDays.has(d.day)
+          const id = `t-${table}-${parentId}-${d.day}`
+          return (
+            <section key={d.day} className={`m-day-talk${open ? ' open' : ''}${d.day === defaultDay ? ' today' : ''}`}>
+              <button type="button" className="m-day-talk-head" aria-expanded={open} onClick={() => toggleDay(d.day)}>
+                <span className="m-day-talk-day">{d.day === defaultDay ? 'Today' : d.day}</span>
+                <span className="m-day-talk-passage">{d.passage}</span>
+                <span className="m-day-talk-count">{n ? `${n} ${n === 1 ? 'comment' : 'comments'}` : 'No comments yet'}</span>
+                <ChevronDown size={18} className="m-day-talk-chev" aria-hidden="true" />
+              </button>
+              {open && (
+                <div className="m-day-talk-body p-comments">
+                  {list.length ? renderList(list) : <p className="p-small m-day-empty">No one has shared about {d.passage} yet. Be the first.</p>}
+                  <form className="p-comment-form" onSubmit={(e) => postToDay(e, d.day)}>
+                    <label className="sr-only" htmlFor={id}>Share what stood out to you in {d.passage}</label>
+                    <GrowText id={id} minRows={3} value={dayBody[d.day] || ''} maxLength={max} placeholder={`Share what stood out to you in ${d.passage}`} onChange={(e) => setDayBody((b) => ({ ...b, [d.day]: e.target.value }))} onSubmitKey={() => postToDay(null, d.day)} />
+                    <div className="m-form-actions"><button className="button button-secondary">Post</button></div>
+                  </form>
+                </div>
+              )}
+            </section>
+          )
+        })}
+        {other.length > 0 && (
+          <section className="m-day-talk open">
+            <h5 className="m-day-talk-other">About the whole week</h5>
+            <div className="m-day-talk-body p-comments">{renderList(other)}</div>
+          </section>
+        )}
+        {err && <span className="p-error-inline">{err}</span>}
+      </div>
+    )
+  }
+  return (
+    <div className="p-comments">
+      {top.length > 1 && (
+        <div className="m-condense-bar">
+          {openOnes.length > 0 && <button type="button" className="p-link subtle" onClick={() => condense(openOnes.map((c) => c.id))}><ChevronsDownUp size={13} aria-hidden="true" /> Condense all</button>}
+          {shutOnes.length > 0 && <button type="button" className="p-link subtle" onClick={() => expand(shutOnes.map((c) => c.id))}><ChevronsUpDown size={13} aria-hidden="true" /> Show all</button>}
+        </div>
+      )}
+      {renderList(top)}
       <form className="p-comment-form" onSubmit={post}>
         <label className="sr-only" htmlFor={`t-${table}-${parentId}`}>{placeholder}</label>
         <GrowText id={`t-${table}-${parentId}`} minRows={4} value={body} maxLength={max} placeholder={placeholder} onChange={(e) => setBody(e.target.value)} onSubmitKey={() => post()} />

@@ -328,6 +328,19 @@ check('member cannot RSVP for someone else', lambda: sql("insert into public.gat
 check('member cannot set the reading plan', lambda: sql("insert into public.reading_weeks (week_of, passage) values ('2026-11-16', 'John 1')", as_user=MEM), 'denied')
 rw = sql("insert into public.reading_weeks (week_of, passage) values ('2026-11-16', 'John 1') returning id", as_user=WORSHIP)[0][0]
 check('member comments on the reading', lambda: sql("insert into public.reading_comments (week_id, body) values (%s, 'Verse 14!')", (rw,), as_user=MEM), 'ok')
+# Comments by day
+rwd = sql("""insert into public.reading_weeks (week_of, passage, days) values ('2026-12-14', 'Luke 2, Matthew 2', '[{"day":"Monday","passage":"Luke 2"},{"day":"Tuesday","passage":"Matthew 2"}]') returning id""", as_user=WORSHIP)[0][0]
+dc = sql("insert into public.reading_comments (week_id, body, day) values (%s, 'The shepherds', 'Monday') returning id", (rwd,), as_user=MEM)[0][0]
+check('member posts a comment on one day', lambda: sql("select day from public.reading_comments where id = %s", (dc,), as_user=KIDS), lambda r: r[0][0] == 'Monday')
+check('comment day must be one of the week\'s days', lambda: sql("insert into public.reading_comments (week_id, body, day) values (%s, 'x', 'Saturday')", (rwd,), as_user=MEM), 'denied')
+check('comment day must belong to that week', lambda: sql("insert into public.reading_comments (week_id, body, day) values (%s, 'x', 'Monday')", (rw,), as_user=MEM), 'denied')
+check('comment for the whole week has no day', lambda: sql("insert into public.reading_comments (week_id, body) values (%s, 'All of it') returning day", (rwd,), as_user=KIDS), lambda r: r[0][0] is None)
+dr = sql("insert into public.reading_comments (week_id, body, parent_id, day) values (%s, 'Amen', %s, 'Tuesday') returning id", (rwd, dc), as_user=KIDS)[0][0]
+check('a reply always takes its comment\'s day', lambda: sql("select day from public.reading_comments where id = %s", (dr,), as_user=MEM), lambda r: r[0][0] == 'Monday')
+check('author moves a comment to another day', lambda: sql("update public.reading_comments set day = 'Tuesday' where id = %s", (dc,), as_user=MEM), lambda n: n == 1)
+check('its replies move with it', lambda: sql("select day from public.reading_comments where id = %s", (dr,), as_user=MEM), lambda r: r[0][0] == 'Tuesday')
+check('a reply cannot be moved on its own', lambda: sql("update public.reading_comments set day = 'Monday' where id = %s returning day", (dr,), as_user=KIDS), lambda r: r[0][0] == 'Tuesday')
+check('member cannot move someone else\'s comment', lambda: sql("update public.reading_comments set day = 'Monday' where id = %s", (dc,), as_user=KIDS), 'denied')
 check('applicant sees no community posts', lambda: sql("select (select count(*) from public.help_posts)+(select count(*) from public.gatherings)+(select count(*) from public.reading_comments)+(select count(*) from public.care_pages)", as_user=APPL), lambda r: r[0][0] == 0)
 check('visitor sees no community posts', lambda: sql("select (select count(*) from public.help_posts)+(select count(*) from public.gatherings)+(select count(*) from public.reading_weeks)", anon=True), lambda r: r[0][0] == 0)
 sql("update public.profiles set active=false where id=%s", (MEM2,))
