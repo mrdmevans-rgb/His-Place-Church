@@ -1036,3 +1036,7 @@ button.mvstat { cursor: pointer; }
 .wchart g.wbar { cursor: pointer; outline: none; }
 .wchart g.wbar:focus-visible > rect:first-child { stroke: var(--blue); stroke-width: 2; }
 .field[hidden] { display: none; }
+.mvtap { position: relative; border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
+.mvplus { position: absolute; top: 9px; right: 9px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.mvplus svg { width: 14px; height: 14px; }
+.mvtap:active { transform: scale(.98); }
