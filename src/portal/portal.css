@@ -466,19 +466,40 @@
 /* Invite someone */
 .inv-text { background: #fff; border-radius: 8px; padding: 12px 14px; line-height: 1.5; }
 .p-row-actions .button svg { vertical-align: -3px; margin-right: 4px; }
-.inv-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 16px; }
-.inv-card { display: flex; gap: 14px; align-items: center; border: 1px dashed #b9ad9c; border-radius: 10px; padding: 14px; background: #fff; color: #2B2420; }
-.inv-card img { flex: none; }
-.inv-card div { display: grid; gap: 4px; font-size: 13.5px; line-height: 1.35; }
-.inv-card strong { font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; }
-.inv-url { font-weight: 600; color: #7A2E2E; }
+.inv-sheet { display: grid; gap: 16px; margin-top: 16px; }
+/* Large print, black on white, plain sans serif: easy to read with low vision. */
+.inv-card { border: 2px dashed #6b6257; border-radius: 10px; padding: 22px 24px; background: #fff; color: #000; font-family: 'Inter', Arial, sans-serif; font-size: 17px; line-height: 1.4; }
+.inv-card h3 { margin: 0 0 8px; font-family: 'Inter', Arial, sans-serif; font-size: 30px; font-weight: 800; line-height: 1.15; color: #000; }
+.inv-card p { margin: 0; color: #000; }
+.inv-lead { font-size: 18px; margin-bottom: 14px !important; }
+.inv-body { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; }
+.inv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-weight: 600; font-size: 18px; }
+.inv-qr { display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 15px; font-weight: 700; max-width: 170px; }
+.inv-qr img { width: 150px; height: 150px; }
+.inv-join { margin-top: 16px !important; font-size: 20px; }
+.inv-url { font-size: 22px; text-decoration: underline; text-underline-offset: 3px; }
+.inv-note { margin-top: 4px !important; font-size: 16px; }
+@media (max-width: 600px) {
+  .inv-card { padding: 18px; }
+  .inv-card h3 { font-size: 24px; }
+  .inv-body { grid-template-columns: 1fr; }
+  .inv-qr { justify-self: center; }
+}
 @media print {
   body * { visibility: hidden !important; }
   .inv-sheet, .inv-sheet * { visibility: visible !important; }
-  .inv-sheet { position: absolute; left: 0; top: 0; width: 100%; margin: 0; grid-template-columns: 1fr 1fr; gap: 0; }
-  .inv-card { break-inside: avoid; height: 2.4in; border-radius: 0; box-shadow: none; }
-  .inv-card img { width: 1.3in; height: 1.3in; }
-  @page { size: letter; margin: 0.4in; }
+  .inv-sheet { position: absolute; left: 0; top: 0; width: 100%; margin: 0; gap: 0; }
+  .inv-card { break-inside: avoid; height: 5in; box-sizing: border-box; overflow: hidden; border-radius: 0; padding: 0.3in 0.4in; font-size: 16pt; display: flex; flex-direction: column; justify-content: center; }
+  .inv-card + .inv-card { border-top: none; }
+  .inv-card h3 { font-size: 28pt; }
+  .inv-lead { font-size: 16pt; }
+  .inv-list { gap: 6pt; font-size: 16pt; }
+  .inv-qr { font-size: 13pt; max-width: 2in; }
+  .inv-qr img { width: 1.85in; height: 1.85in; }
+  .inv-join { font-size: 18pt; }
+  .inv-url { font-size: 20pt; }
+  .inv-note { font-size: 15pt; }
+  @page { size: letter; margin: 0.5in 0.45in; }
 }
 
 /* Shared reading check marks */
