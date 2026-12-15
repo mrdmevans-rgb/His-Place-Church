@@ -9,7 +9,7 @@
   const tabs = document.getElementById("tabs");
 
   // ---------- State ----------
-  const blank = () => ({ profile: null, plan: null, sessions: [], weights: [], activities: [], wins: [], measures: [], health: [], breaks: [], comeback: null, habit: null, habitsDone: [], accepted: null, active: null, settings: { theme: "dark", faith: true }, community: { token: null, user: null, group: null } });
+  const blank = () => ({ profile: null, plan: null, sessions: [], weights: [], activities: [], steps: [], wins: [], measures: [], health: [], breaks: [], comeback: null, habit: null, habitsDone: [], accepted: null, active: null, settings: { theme: "dark", faith: true }, community: { token: null, user: null, group: null } });
   let S;
   try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { S = blank(); }
   // save(false) stores without counting as a change, used when sync writes its own bookkeeping.
@@ -920,7 +920,7 @@
       <div id="dtoday"></div>
       <div id="ptoday"></div>
       <div id="ctoday"></div>
-      ${quickCard()}${foodTodayCard()}
+      ${quickCard()}${moveTodayCard()}${foodTodayCard()}
       ${dailyCard(dailyDevo()) || verseCard(v)}
       ${moreCard([!brk ? holidayCard() : "", habitDays() ? habitCard() : "", coachCard(), readyBanner(), setupCard(), inviteCard(), whyCard(),
         !standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : "",
@@ -928,6 +928,7 @@
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
     bindMore();
     if ($("#logmove")) $("#logmove").onclick = () => logActivity();
+    bindMoveToday();
     if ($("#mvtoday")) $("#mvtoday").onclick = () => shiftDay(todayISO());
     if ($("#cancelw")) $("#cancelw").onclick = () => {
       const did = S.active && S.active.items.some(it => it.sets.some(x => x.done));
@@ -1681,20 +1682,136 @@
     if ($("#pbpic")) $("#pbpic").onclick = () => shareCard({ big: `${top.lb} lb`, title: `New best on ${EX[top.id].name}`, sub: `Up from ${top.prev} lb. Getting stronger, one workout at a time.` });
   }
 
+  // ---------- Steps, outside activity, and calories burned ----------
+  // Estimates only. Active calories = (MET - 1) x resting burn per hour x hours, so the resting calories your body
+  // burns anyway aren't counted twice. Resting burn uses the Mifflin-St Jeor equation from weight, height, age and sex.
+  // MET values are rounded from the Compendium of Physical Activities. Each row is easy, moderate, hard.
+  const ACTS = [["Walk", 2.8, 3.5, 4.3], ["Brisk walk", 4.3, 5, 6.3], ["Hiking", 5.3, 6, 7.8], ["Climbing stairs", 4, 5, 8.8], ["Bike", 3.5, 6.8, 8.8],
+    ["Elliptical", 4, 5, 6.5], ["Rowing", 4.8, 7, 8.5], ["Swimming or water exercise", 4, 5.5, 8], ["Dancing", 3, 4.5, 6], ["Pickleball, tennis, or other sports", 4, 6, 8],
+    ["Stretching", 2.3, 2.5, 3], ["Yard work or chores", 3, 3.8, 5], ["Other", 2.5, 4, 6]];
+  const EFFORTS = [["easy", "Easy"], ["moderate", "Moderate"], ["hard", "Hard"]];
+  const stepsList = () => S.steps || [];
+  const stepsOn = d => (stepsList().find(x => x.date === d) || {}).n || 0;
+  function restingPerDay() {
+    const p = P() || {}, lb = currentWeight(); if (!lb) return 0;
+    const kg = lb * 0.4536, cm = (Number(p.heightIn) || 0) * 2.54, age = Number(p.age) || 0;
+    if (!cm || !age) return Math.round(kg * 22);
+    return Math.max(900, Math.round(10 * kg + 6.25 * cm - 5 * age + (p.sex === "male" ? 5 : p.sex === "female" ? -161 : -78)));
+  }
+  const activeCal = (met, minutes) => Math.max(0, (met - 1) * restingPerDay() / 24 * (minutes || 0) / 60);
+  function actRow(kind) { const k = String(kind || "").toLowerCase(); return ACTS.find(r => r[0].toLowerCase() === k) || (/walk/.test(k) ? ACTS[0] : ACTS[ACTS.length - 1]); }
+  const actMet = a => a.met || actRow(a.kind)[1 + Math.max(0, EFFORTS.findIndex(e => e[0] === (a.effort || "moderate")))];
+  const actCal = a => a.cal > 0 ? a.cal : activeCal(actMet(a), a.minutes);
+  // Strength workouts: light, moderate, or vigorous resistance training, from the effort they gave (1 to 10).
+  const sessCal = s => s.type === "strength" ? activeCal(s.effort >= 8 ? 6 : s.effort >= 5 ? 5 : 3.5, s.minutes || 30) : 0;
+  // About 100 steps a minute is an easy, steady walking pace.
+  const stepCal = n => activeCal(3.5, (n || 0) / 100);
+  function dayBurn(d) {
+    const steps = stepsOn(d), s = stepCal(steps), w = S.sessions.filter(x => x.date === d).reduce((t, x) => t + sessCal(x), 0), a = S.activities.filter(x => x.date === d).reduce((t, x) => t + actCal(x), 0);
+    return { steps, stepCal: s, work: w, act: a, total: s + w + a };
+  }
+  const calTxt = v => Math.round(v).toLocaleString();
+  const andList = xs => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
+  const burnHow = () => `<details class="tips"><summary>How we estimate</summary><div class="in small"><p style="margin-top:0">Active calories are the extra you burn moving, on top of what your body burns at rest. We use your weight, height, age, and sex to figure your resting burn, then standard research values for each activity and how hard it felt.</p><p>We keep the numbers on the careful side on purpose. Most trackers overcount, and that makes it easy to eat back more than you really burned.</p><p style="margin-bottom:0">Treat these as a rough guide, not an exact count. If a watch or machine gives you a number, you can enter that instead.</p></div></details>`;
+
   function logActivity(date) {
-    modal(`<h2>Log activity</h2>
-      <label class="field"><span>What did you do?</span><select id="at"><option>Walk</option><option>Brisk walk</option><option>Hiking</option><option>Climbing stairs</option><option>Bike</option><option>Elliptical</option><option>Rowing</option><option>Swimming or water exercise</option><option>Stretching</option><option>Yard work or chores</option><option>Other</option></select></label>
+    modal(`<h2>Log activity</h2><p class="small muted" style="margin-top:-4px">Anything you did outside the app counts.</p>
+      <label class="field"><span>What did you do?</span><select id="at">${ACTS.map(r => `<option>${r[0]}</option>`).join("")}</select></label>
+      <label class="field" id="aowrap" hidden><span>What was it?</span><input type="text" id="ao" maxlength="40" placeholder="Pickup basketball, mowing, VBS games"></label>
+      <p class="lbl" style="margin-top:4px">How hard did it feel?</p>
+      <div class="seg mseg" id="aeff" role="radiogroup" aria-label="How hard">${EFFORTS.map(([k, l]) => `<button type="button" role="radio" data-mv="${k}" aria-checked="${k === "moderate"}" class="${k === "moderate" ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="twocol"><label class="field"><span>Minutes</span><input type="number" id="am" min="1" max="600" value="${Planner.walkMinutes(P(), week())}" inputmode="numeric"></label>
       <label class="field"><span>Date</span><input type="date" id="ad" value="${date || todayISO()}" max="${todayISO()}"></label></div>
+      <label class="field"><span>Calories from a watch or machine (optional)</span><input type="number" id="acal" min="0" max="5000" inputmode="numeric" placeholder="Leave blank and we'll estimate"></label>
+      <div class="card tight burnest" id="aest" aria-live="polite"></div>
       ${S.community.token ? `<label class="check"><input type="checkbox" id="as" ${S.community.user && S.community.user.share_workouts ? "checked" : ""}><span>Check in with my group</span></label>` : ""}
-      <button class="btn primary block" id="asave">Save</button>`, (bg, close) => {
+      <button class="btn primary block" id="asave">Save</button>${burnHow()}`, (bg, close) => {
+      bindMeal(bg, "aeff");
+      const kind = () => $("#at", bg).value, other = () => kind() === "Other";
+      const rec = () => { const k = kind(), row = actRow(k), eff = mealOf(bg, "aeff"), m = Math.max(1, Math.min(600, Number($("#am", bg).value) || 0)), cal = Math.max(0, Math.round(Number($("#acal", bg).value) || 0));
+        return { kind: other() ? ($("#ao", bg).value.trim().slice(0, 40) || "Other activity") : k, minutes: m, effort: eff, met: row[1 + EFFORTS.findIndex(e => e[0] === eff)], ...(cal ? { cal } : {}) }; };
+      const show = () => { $("#aowrap", bg).hidden = !other(); const r = rec(), c = actCal(r);
+        $("#aest", bg).innerHTML = restingPerDay() ? `<b>${r.cal ? "" : "About "}${calTxt(c)} active calories</b><span class="tiny muted">${r.cal ? "From your watch or machine" : `${r.minutes} minutes, ${r.effort}`}</span>` : `<span class="small">Log your weight on the Progress page to see calories burned.</span>`; };
+      ["#at", "#am", "#acal", "#ao"].forEach(s => $(s, bg).addEventListener("input", show)); $("#at", bg).addEventListener("change", show);
+      $$("#aeff [data-mv]", bg).forEach(b => b.addEventListener("click", show)); show();
       $("#asave", bg).onclick = () => {
-        const a = { id: uid(), date: $("#ad", bg).value || todayISO(), kind: $("#at", bg).value, minutes: Math.max(1, Number($("#am", bg).value) || 0) };
-        S.activities.push(a); save(); close(); toast("Logged. Every bit counts.");
+        const a = { id: uid(), date: $("#ad", bg).value || todayISO(), ...rec() };
+        S.activities.push(a); save(); close(); toast(restingPerDay() ? `Logged. About ${calTxt(actCal(a))} active calories. Every bit counts.` : "Logged. Every bit counts.");
         if ($("#as", bg) && $("#as", bg).checked) api("post", { kind: "checkin", meta: { title: a.kind, minutes: a.minutes, effort: 0, lost: lostLb() } }).catch(() => {});
         render();
       };
     });
+  }
+
+  function logSteps(date) {
+    const d0 = date || todayISO(), goal = Number(S.settings.stepGoal) || 0;
+    modal(`<h2>Log steps</h2><p class="small muted" style="margin-top:-4px">From your phone, watch, or pedometer.</p>
+      <div class="twocol"><label class="field"><span>Steps</span><input type="number" id="sn" min="0" max="100000" inputmode="numeric" value="${stepsOn(d0) || ""}" placeholder="4500"></label>
+      <label class="field"><span>Date</span><input type="date" id="sd" value="${d0}" max="${todayISO()}"></label></div>
+      <div class="card tight burnest" id="sest" aria-live="polite"></div>
+      <label class="field"><span>Daily step goal (optional)</span><input type="number" id="sg" min="0" max="50000" step="500" inputmode="numeric" value="${goal || ""}" placeholder="Like 5000"></label>
+      <p class="tiny muted">Logging the same day again replaces that day's number. If a walk you logged is already counted in your steps, it's fine to skip one or the other so it isn't counted twice.</p>
+      <button class="btn primary block" id="ssave">Save</button>${burnHow()}`, (bg, close) => {
+      const show = () => { const n = Math.max(0, Number($("#sn", bg).value) || 0);
+        $("#sest", bg).innerHTML = restingPerDay() ? `<b>About ${calTxt(stepCal(n))} active calories</b><span class="tiny muted">${n ? "About " + Math.round(n / 100) + " minutes of walking" : "Enter your steps"}</span>` : `<span class="small">Log your weight on the Progress page to see calories burned.</span>`; };
+      $("#sn", bg).addEventListener("input", show);
+      $("#sd", bg).addEventListener("change", () => { const v = stepsOn($("#sd", bg).value); $("#sn", bg).value = v || ""; show(); });
+      show(); setTimeout(() => { try { $("#sn", bg).focus(); } catch (e) {} }, 80);
+      $("#ssave", bg).onclick = () => {
+        const n = Math.round(Number($("#sn", bg).value) || 0), d = $("#sd", bg).value || todayISO();
+        if (n < 0 || n > 100000) return toast("That number looks off. Check it and try again.");
+        S.steps = stepsList().filter(x => x.date !== d).concat(n ? [{ date: d, n, at: Date.now() }] : []).sort((a, b) => a.date < b.date ? -1 : 1).slice(-800);
+        const g = Math.max(0, Math.round(Number($("#sg", bg).value) || 0)); S.settings.stepGoal = g || undefined;
+        save(); close(); buzz(25);
+        toast(!n ? "Cleared." : g && n >= g ? "Step goal met. Way to go." : "Saved. Every step counts.");
+        render();
+      };
+    });
+  }
+
+  // Today: steps and calories burned, with one tap to add more.
+  function moveTodayCard() {
+    const t = todayISO(), b = dayBurn(t), goal = Number(S.settings.stepGoal) || 0, rest = restingPerDay();
+    const pct = goal ? Math.min(100, Math.round(b.steps / goal * 100)) : 0;
+    return `<div class="card tight movetoday"><div class="row between"><div class="vlabel">Moving today</div>${rest ? `<span class="tiny muted">Estimates</span>` : ""}</div>
+      <div class="mvgrid"><button class="mvstat" id="mvsteps"><span>Steps</span><b>${b.steps ? b.steps.toLocaleString() : "Add"}</b>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i><small>of ${goal.toLocaleString()}</small>` : `<small>${b.steps ? "Tap to change" : "From your phone or watch"}</small>`}</button>
+      <div class="mvstat"><span>Active calories</span><b>${rest ? calTxt(b.total) : "?"}</b><small>${rest ? [b.work ? "workout" : "", b.act ? "activity" : "", b.steps ? "steps" : ""].filter(Boolean).join(", ") || "Nothing logged yet" : "Log your weight to see this"}</small></div></div>
+      <div class="row" style="gap:8px;margin-top:10px"><button class="btn small grow" id="mvlogs">${I.walk} Log steps</button><button class="btn small grow" id="mvloga">${I.plus} Other activity</button></div></div>`;
+  }
+  function bindMoveToday() {
+    if ($("#mvsteps")) $("#mvsteps").onclick = () => logSteps();
+    if ($("#mvlogs")) $("#mvlogs").onclick = () => logSteps();
+    if ($("#mvloga")) $("#mvloga").onclick = () => logActivity();
+  }
+
+  // Progress: the last 7 days of steps and calories burned.
+  function moveWeekCard() {
+    const t = todayISO(), days = [6, 5, 4, 3, 2, 1, 0].map(i => dayAdd(t, -i)), burns = days.map(dayBurn), rest = restingPerDay(), goal = Number(S.settings.stepGoal) || 0;
+    const stepDays = burns.filter(b => b.steps).length, totSteps = burns.reduce((s, b) => s + b.steps, 0), totCal = burns.reduce((s, b) => s + b.total, 0);
+    const chart = barWeek(days, burns.map(b => b.steps), { goal, label: v => v.toLocaleString() + " steps", aria: "Steps each day this week", goalTxt: g => "Goal " + g.toLocaleString() });
+    return `<div class="card"><div class="row between"><h3 style="margin:0">Steps and calories</h3><button class="btn small" id="pmsteps">Log steps</button></div>
+      <div class="wtiles mvtiles"><div class="wtile"><span>Avg steps</span><b>${stepDays ? Math.round(totSteps / stepDays).toLocaleString() : "0"}</b><small>${stepDays} of 7 days logged</small></div>
+      <div class="wtile"><span>Active calories</span><b>${rest ? calTxt(totCal) : "?"}</b><small>${rest ? "last 7 days" : "Log your weight"}</small></div>
+      <div class="wtile"><span>Resting burn</span><b>${rest ? calTxt(rest) : "?"}</b><small>a day, about</small></div></div>
+      ${stepDays ? chart : `<p class="small muted" style="margin:8px 0 0">Add your steps from your phone or watch each day to see your week here.</p>`}${burnHow()}</div>`;
+  }
+
+  // A simple 7 day bar chart. Days with nothing logged show a small dash.
+  function barWeek(days, vals, o = {}) {
+    const W = 320, H = 156, top = 14, base = 124, goal = o.goal || 0;
+    const max = Math.max(goal * 1.15, ...vals.map(v => v * 1.08), 1), y = v => base - (base - top) * v / max, col = W / 7, bw = 26;
+    const bars = days.map((d, i) => { const v = vals[i], x = i * col + (col - bw) / 2, yy = y(v), r = Math.min(4, (base - yy) / 2), dt = new Date(d + "T12:00:00");
+      const lab = `${foodDay(d)}: ${v > 0 ? o.label(v) : "nothing logged"}`, href = o.href ? o.href(d) : null, tag = href ? "a" : "g";
+      return `<${tag}${href ? ` href="${href}"` : ` tabindex="0"`} class="wbar" aria-label="${esc(lab)}" data-tip="${esc(lab)}"><rect x="${i * col}" y="0" width="${col}" height="${H}" fill="transparent"/>
+        ${v > 0 ? `<path class="wb" d="M${x},${base} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + r} V${base} Z"/>` : `<rect class="wnone" x="${x + bw / 2 - 5}" y="${base - 3}" width="10" height="3" rx="1.5"/>`}
+        <text x="${i * col + col / 2}" y="${base + 16}" text-anchor="middle" class="wlab">${dt.toLocaleDateString(undefined, { weekday: "short" })}</text><text x="${i * col + col / 2}" y="${base + 29}" text-anchor="middle" class="wlab dim">${dt.getDate()}</text></${tag}>`; }).join("");
+    const gl = goal ? `<line x1="0" x2="${W}" y1="${y(goal)}" y2="${y(goal)}" class="wgoal"/><text x="${W}" y="${y(goal) - 4}" text-anchor="end" class="wlab">${esc(o.goalTxt ? o.goalTxt(goal) : "Goal")}</text>` : "";
+    return `<div class="wchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || "")}"><line x1="0" x2="${W}" y1="${base}" y2="${base}" class="wbase"/>${gl}${bars}</svg><div class="wtip" hidden></div></div>`;
+  }
+  function bindCharts() {
+    $$(".wchart").forEach(ch => { const tip = $(".wtip", ch); if (!tip || ch.dataset.bound) return; ch.dataset.bound = 1;
+      $$(".wbar", ch).forEach(a => { const show = () => { const r = a.getBoundingClientRect(), c = ch.getBoundingClientRect(); tip.textContent = a.dataset.tip; tip.hidden = false; tip.style.left = Math.max(0, Math.min(c.width - tip.offsetWidth, r.left - c.left + r.width / 2 - tip.offsetWidth / 2)) + "px"; };
+        a.addEventListener("pointerenter", show); a.addEventListener("focus", show); a.addEventListener("click", show); a.addEventListener("pointerleave", () => tip.hidden = true); a.addEventListener("blur", () => tip.hidden = true); }); });
   }
 
   // ---------- Plan ----------
@@ -1853,6 +1970,7 @@
         ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:${lost > 0 ? "var(--green)" : "var(--text)"}">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b>${lost >= 5 ? ` <button class="linkbtn small" id="sharelb">Share</button>` : ""}</div>` : ""}${p.goalLb ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
         ${lost >= 4 ? `<p class="small" style="margin:10px 0 0">${pctLost() >= 1 ? `That's ${pctLost()}% of your starting weight. ` : ""}It's like setting down ${weighsLike(lost)} you used to carry everywhere.</p>` : ""}
         ${ws.length > 1 ? chart(ws) : `<p class="small muted" style="margin:10px 0 0">Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.</p>`}</div>
+      ${moveWeekCard()}
       ${winsCard()}
       ${strengthCard()}
       ${monthsCard()}
@@ -1861,8 +1979,8 @@
       <div class="card" id="photos"></div>
       <div class="card"><h3>Badges</h3><p class="tiny muted" style="margin:-4px 0 8px">Tap a badge you've earned to make a picture to share.</p>${badgeShelf()}</div>
       <div class="card"><div class="row between"><h3 style="margin:0">History</h3><button class="btn small" id="adda">Log activity</button></div>
-        <div class="hlist">${hist.length ? hist.map(h => `<details class="hrow"><summary><span class="hic ${h.k === "s" ? "s" : "a"}">${h.k === "s" ? I.dumbbell : I.walk}</span><span class="grow"><b>${h.k === "s" ? "Workout " + esc(h.label) : esc(h.kind)}</b><span class="tiny muted">${fmtDate(h.date)}, ${h.minutes || 0} min${h.pain ? ", noted pain" : ""}</span></span></summary>
-          <div class="hin small">${[h.effort ? "Effort " + h.effort + " out of 10" : "", h.feel ? "Felt " + esc(h.feel.toLowerCase()) : "", h.quick ? "Logged as done" : ""].filter(Boolean).join(". ")}
+        <div class="hlist">${hist.length ? hist.map(h => `<details class="hrow"><summary><span class="hic ${h.k === "s" ? "s" : "a"}">${h.k === "s" ? I.dumbbell : I.walk}</span><span class="grow"><b>${h.k === "s" ? "Workout " + esc(h.label) : esc(h.kind)}</b><span class="tiny muted">${fmtDate(h.date)}, ${h.minutes || 0} min${restingPerDay() ? ", about " + calTxt(h.k === "s" ? sessCal(h) : actCal(h)) + " cal" : ""}${h.pain ? ", noted pain" : ""}</span></span></summary>
+          <div class="hin small">${[h.effort ? (typeof h.effort === "number" ? "Effort " + h.effort + " out of 10" : "Felt " + h.effort) : "", h.feel ? "Felt " + esc(h.feel.toLowerCase()) : "", h.quick ? "Logged as done" : ""].filter(Boolean).join(". ")}
           ${h.k === "s" ? `<div style="margin-top:6px">${(h.items || []).map(it => `<div><b>${esc(EX[it.id] ? EX[it.id].name : it.id)}</b>: ${it.sets.map(s => s.reps + (s.lb ? " x " + s.lb + " lb" : "")).join(", ") || "no sets logged"}</div>`).join("")}</div>` : ""}
           ${h.notes ? `<div style="margin-top:6px"><i>${esc(h.notes)}</i></div>` : ""}${h.pain ? `<div style="color:var(--red);margin-top:6px">Noted pain</div>` : ""}
           <button class="btn small ghost" data-del="${h.k}:${h.id}" style="margin-top:10px">Delete this entry</button></div></details>`).join("") : `<p class="muted small" style="margin:8px 0 0">Your workouts will show up here.</p>`}</div></div>`;
@@ -1870,6 +1988,7 @@
       $("#ws", bg).onclick = () => { const lb = Number($("#wv", bg).value); if (!lb) return toast("Enter a weight."); const d = $("#wd", bg).value || todayISO(); S.weights = S.weights.filter(x => x.date !== d).concat({ date: d, lb }); save(); close(); render(); };
     });
     $("#adda").onclick = () => logActivity(); bindWins(); drawPhotos();
+    $("#pmsteps").onclick = () => logSteps(); bindCharts();
     $("#addm").onclick = measModal; $("#addh").onclick = healthModal;
     if ($("#sharein")) $("#sharein").onclick = () => { const l = measList(); const t = MEAS.reduce((a, [k]) => { const f = l.find(m => m[k]), z = [...l].reverse().find(m => m[k]); return f && z && f !== z ? a + (f[k] - z[k]) : a; }, 0); shareCard({ big: `${Math.round(t * 10) / 10} in`, title: "gone so far", sub: "The scale isn't the only way to measure progress." }); };
     if ($("#sharelb")) $("#sharelb").onclick = () => shareCard({ big: `${lost} lb`, title: "down so far", sub: "One workout, one meal, one day at a time." });
@@ -3008,7 +3127,7 @@
         <button class="fq" id="fa-menu">${I.book}<span>Menu help</span></button>
         <button class="fq" id="fa-copy">${I.copy}<span>Copy a day</span></button>
       </div>
-      <div class="card fherocard"><div class="row between fhtop"><button class="fdiet" id="fset" aria-label="Numbers and goals: ${esc(DIETS[dietKey()][0])}">${esc(DIETS[dietKey()][0])} ${I.gear}</button>${isToday ? "" : `<a class="linkbtn small" href="#/foodlog">Back to today</a>`}</div>${foodSummary(date, true)}</div>
+      <div class="card fherocard"><div class="row between fhtop"><button class="fdiet" id="fset" aria-label="Numbers and goals: ${esc(DIETS[dietKey()][0])}">${esc(DIETS[dietKey()][0])} ${I.gear}</button>${isToday ? "" : `<a class="linkbtn small" href="#/foodlog">Back to today</a>`}</div>${foodSummary(date, true)}${(() => { const b = dayBurn(date); return restingPerDay() && b.total >= 1 ? `<div class="fburn small"><span>${I.flame}</span><span>You burned about <b>${calTxt(b.total)}</b> active calories ${isToday ? "today" : "that day"} from ${andList([b.work ? "workouts" : "", b.act ? "activity" : "", b.steps ? "steps" : ""].filter(Boolean))}.</span></div>` : ""; })()}</div>
       ${MEALS.map(card).join("")}
       <a class="card tight row between" href="#/food" style="text-decoration:none;color:inherit;gap:10px"><div><b class="small">Food habits and tips</b><div class="tiny muted">One small change a week, eating out, a rough day reset, and health notes</div></div><span class="btn small ghost">Open</span></a>
       <p class="tiny muted">Nutrition comes from USDA FoodData Central and Open Food Facts. Photo estimates are rough. With allergies, always check with your server or the package.</p>`;
@@ -4394,7 +4513,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 61</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 62</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -4404,7 +4523,7 @@
   // ---------- Account and sync ----------
   // One account does two jobs: it runs the accountability groups, and it keeps the same plan and history
   // on every device you sign in on (the website on a computer and the app on a phone).
-  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks", "moves", "meals", "foods", "mealsets"];
+  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks", "moves", "meals", "foods", "mealsets", "steps"];
   let syncReady = false, syncing = false, pushTimer = null, lastPull = 0;
   const pack = () => { const o = {}; SYNC_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = S[k]; }); return o; };
   function schedulePush() { if (!S.community.token || !syncReady) return; clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncPush(); }, 2500); }
@@ -4427,6 +4546,7 @@
     S.moves = union(o.moves, n.moves, "id", true);
     S.meals = union(o.meals, n.meals, "id", true);
     S.weights = union(o.weights, n.weights, "date", false);
+    S.steps = union(o.steps, n.steps, "date", false).sort((x, y) => x.date < y.date ? -1 : 1);
     S.deleted = [...del].slice(-1000);
     S.badges = [...new Set([...(S.badges || []), ...(remote.badges || [])])];
     const mine = Object.assign({}, S.keyAt || {}), theirs = remote.keyAt || {};
