@@ -140,6 +140,7 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
   const [reactions, setReactions] = useState([])
   const [body, setBody] = useState('')
   const [replyTo, setReplyTo] = useState(null)
+  const [moved, setMoved] = useState('')
   const [reply, setReply] = useState('')
   const [err, setErr] = useState('')
   const { isCondensed, condense, expand } = useCondensed(table)
@@ -173,6 +174,17 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
     const text = dayBody[d] || ''
     if (text.trim() && await send(text, null, d)) setDayBody((b) => ({ ...b, [d]: '' }))
   }
+  // Pastors (and the person who wrote it) can move a comment to the right day's reading.
+  // Its replies go with it; the database takes care of that.
+  const moveTo = async (c, d) => {
+    if (!d || d === c.day) return
+    const { error } = await supabase.from(table).update({ day: d }).eq('id', c.id)
+    if (error) { setErr(friendlyError(error)); return }
+    const passage = days.find((x) => x.day === d)?.passage || ''
+    setErr(''); setMoved(`Moved to ${d}: ${passage}.`)
+    setOpenDays((o) => new Set([...o, d]))
+    reload()
+  }
   const postReply = async (e, parent) => {
     e?.preventDefault()
     if (reply.trim() && await send(reply, parent)) { setReply(''); setReplyTo(null) }
@@ -200,6 +212,15 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
         <HideButton table={table} row={c} onChange={reload} />
         {(c.author === me.profile.id || me.isPastoral) && <button className="p-link subtle" onClick={() => remove(c)}>Delete</button>}
         {!isReply && <button type="button" className="p-link subtle" onClick={() => condense([c.id])} title="Fold this conversation into one line. It opens again if someone replies."><ChevronsDownUp size={13} aria-hidden="true" /> Condense</button>}
+        {!isReply && days && (c.author === me.profile.id || me.isPastoral) && (
+          <label className="m-move">
+            <span>Move to</span>
+            <select value={dayOf(c)} onChange={(e) => moveTo(c, e.target.value)} aria-label={`Move this comment${repliesTo(c.id).length ? ' and its replies' : ''} to another day's reading`}>
+              {!dayOf(c) && <option value="">Choose a day</option>}
+              {days.map((d) => <option key={d.day} value={d.day}>{d.day}: {d.passage}</option>)}
+            </select>
+          </label>
+        )}
       </div>
     </div>
   )
@@ -230,6 +251,7 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
     const other = top.filter((c) => !dayOf(c))
     return (
       <div className="m-day-talks">
+        {moved && <p className="m-moved" role="status">{moved} <button type="button" className="p-link subtle" onClick={() => setMoved('')}>OK</button></p>}
         {days.map((d) => {
           const list = top.filter((c) => dayOf(c) === d.day)
           const n = countFor(d.day)
