@@ -567,3 +567,9 @@
 .m-remind-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
 .m-remind-row select { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--stone-border); background: #fff; min-height: 44px; }
 .m-remind-hint { margin: 8px 0 0; }
+.m-move { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); }
+.m-move select { font: inherit; font-size: 13px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--stone-border); background: #fff; color: var(--ink); max-width: 210px; min-height: 32px; }
+.m-moved { margin: 0; padding: 8px 12px; border-radius: 8px; background: #EEF5EC; color: #234D25; font-size: 14px; }
+.m-move span { white-space: nowrap; }
+@media (max-width: 600px) { .m-move { flex-basis: 100%; } .m-move select { flex: 1; max-width: none; min-height: 40px; font-size: 15px; } }
+.m-actions:has(.m-move) { flex-wrap: wrap; row-gap: 8px; }
