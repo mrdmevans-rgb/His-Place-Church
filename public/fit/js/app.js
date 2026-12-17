@@ -1152,14 +1152,26 @@
   }
 
   let timerInt = null;
+  // Rest runs on the real clock, not by counting ticks. Phones can pause timers while they talk and then fire them in a burst.
+  // Everything said during rest stays calm: breathing, a little water, a verse. The pep talk waits for the next set.
   function restTimer(secs, after, onEnd) {
-    clearInterval(timerInt); let t = secs; let el = $(".timer");
+    clearInterval(timerInt); let el = $(".timer");
     if (!el) { el = document.createElement("div"); el.className = "timer"; document.body.appendChild(el); }
-    const draw = () => { el.innerHTML = `<b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}</b><div class="grow small">Rest. Breathe slow and easy.</div><button class="btn small" id="t30">+30s</button><button class="btn small ghost" id="tskip">Skip</button>`;
-      $("#t30", el).onclick = () => { t += 30; draw(); }; $("#tskip", el).onclick = () => { clearInterval(timerInt); el.remove(); if (onEnd) onEnd(true); }; };
+    let endAt = Date.now() + secs * 1000, total = secs, shown = secs;
+    const said = {}, fmt = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+    const left = () => Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    const draw = () => { el.innerHTML = `<b>${fmt(shown)}</b><div class="grow small">Rest. Breathe slow and easy.</div><button class="btn small" id="t30">+30s</button><button class="btn small ghost" id="tskip">Skip</button>`;
+      $("#t30", el).onclick = () => { endAt += 30000; total += 30; shown = left(); draw(); }; $("#tskip", el).onclick = () => { clearInterval(timerInt); el.remove(); if (onEnd) onEnd(true); }; };
     draw();
-    const mid = secs >= 40 ? Math.floor(secs / 2) : -1;
-    timerInt = setInterval(() => { t--; if (t === 10) say("10 seconds."); if (t === mid && cheerOn() && Math.random() < 0.67) say(restCheer()); if (t <= 0) { clearInterval(timerInt); el.remove(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast("Rest's up. Next set when you're ready."); say(after || "Rest's up. Next set when you're ready."); if (onEnd) onEnd(false); } else { const b = $("b", el); if (b) b.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; } }, 1000);
+    timerInt = setInterval(() => {
+      const t = left(); if (t === shown) return; shown = t;
+      const gone = total - t, calm = cheerOn();
+      if (t <= 0) { clearInterval(timerInt); el.remove(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast("Rest's up. Next set when you're ready."); say(after || "Rest's up. Next set when you're ready."); if (onEnd) onEnd(false); return; }
+      if (t <= 10 && t > 3 && !said.ten) { said.ten = 1; say("10 seconds. Shake out your hands and get set."); }
+      else if (calm && total >= 40 && gone >= Math.floor(total / 2) && t > 15 && !said.mid) { said.mid = 1; said.breath = 1; say(restCheer()); }
+      else if (calm && total >= 45 && gone >= 12 && t > 25 && !said.breath) { said.breath = 1; say(pickCheer("breathe")); }
+      const b = $("b", el); if (b) b.textContent = fmt(t);
+    }, 250);
   }
 
   routes.workout = () => {
@@ -1395,7 +1407,7 @@
         if (s.done && !itemDone(rec)) {
           const last = cheerOn() && doneN + 1 === rec.sets.length;
           restTimer(restS, last ? `Rest's up. ${pickCheer("lastset").replace("{n}", name)}` : `Rest's up. Set ${doneN + 1} of ${name}. Go when you're ready.`, skipped => midSetCue(idx, skipped ? 20 : 25));
-          say(`Set ${doneN} done. ${cheerOn() && Math.random() < 0.6 ? pickCheer("set") : ""} Rest ${restS} seconds.`);
+          say(`Set ${doneN} done. ${cheerOn() ? pickCheer("setdone") : ""} Rest ${restS} seconds.`);
         }
         if (s.done) buzz(itemDone(rec) ? [30, 60, 30] : 25);
         if (itemDone(rec)) { toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead()); autoAdvance(); }
@@ -4200,15 +4212,17 @@
     exdone: ["Nice work.", "That one's done. Well done.", "Checked off. Good job.", "Another one down.", "That's a wrap on that one.", "Great job sticking with it.", "Way to go. You're doing a great job.", "That's it. Keep at it."],
     half: ["You're halfway there. Keep that same pace.", "Halfway done. The hardest part was starting, and you already did that.", "That's half the workout behind you."],
     lastex: ["Last exercise. Finish strong.", "This is the final one. Leave it all right here.", "Last one on the list. Bring it home."],
-    rest: ["Slow breath in through your nose. Let it out slow.", "Grab a sip of water if you need it.", "Drop your shoulders and loosen your hands.", "Remember why you started.", "You're doing something today that a lot of people only talk about.", "Rest is part of the work. Enjoy it.", "Think about how good it's going to feel when you're done.", "You're doing a great job. Keep at it.", "You got this. Just a few more breaths.", "Hang in there. You're doing better than you think.", "Keep showing up like this, and nothing can stop you."],
-    verse: ["Isaiah chapter 40, verse 31 says, they that wait upon the Lord shall renew their strength.", "Philippians chapter 4, verse 13 says, I can do all things through Christ which strengtheneth me.", "Nehemiah chapter 8, verse 10 says, the joy of the Lord is your strength.", "Psalm 28, verse 7 says, the Lord is my strength and my shield.", "Second Corinthians chapter 12, verse 9 says, my grace is sufficient for thee: for my strength is made perfect in weakness.", "Joshua chapter 1, verse 9 says, be strong and of a good courage.", "Psalm 73, verse 26 says, God is the strength of my heart, and my portion for ever."],
+    setdone: ["Nice work.", "Well done.", "Good set.", "That was a solid one.", "Good job.", "That one counted.", "Steady work."],
+    rest: ["Let your heart rate come down. Easy breaths.", "Grab a sip of water if you need it.", "Drop your shoulders and loosen your hands.", "Rest is part of the work. Let your body recover.", "Relax your jaw and let your breathing slow down.", "Nothing to prove right now. Just breathe.", "Let the muscles you just worked go loose.", "Stand tall, breathe deep, and let it go.", "Roll your shoulders back a couple of times, nice and slow.", "You're right where you need to be. Slow, easy breaths."],
+    breathe: ["Breathe in slow through your nose. Now let it out through your mouth, nice and long.", "In for four. Out for six. Let your breathing do the work.", "Take a deep breath, all the way down to your belly. And let it go.", "Slow it down. Breathe in, hold it for a second, and breathe out.", "Make your breath out a little longer than your breath in. That's what settles your heart down."],
+    verse: ["Isaiah chapter 40, verse 31 says, they that wait upon the Lord shall renew their strength.", "Philippians chapter 4, verse 13 says, I can do all things through Christ which strengtheneth me.", "Nehemiah chapter 8, verse 10 says, the joy of the Lord is your strength.", "Psalm 28, verse 7 says, the Lord is my strength and my shield.", "Second Corinthians chapter 12, verse 9 says, my grace is sufficient for thee: for my strength is made perfect in weakness.", "Joshua chapter 1, verse 9 says, be strong and of a good courage.", "Psalm 73, verse 26 says, God is the strength of my heart, and my portion for ever.", "Psalm 46, verse 10 says, be still, and know that I am God.", "Matthew chapter 11, verse 28 says, come unto me, all ye that labour and are heavy laden, and I will give you rest.", "Isaiah chapter 26, verse 3 says, thou wilt keep him in perfect peace, whose mind is stayed on thee.", "Exodus chapter 33, verse 14 says, my presence shall go with thee, and I will give thee rest.", "Isaiah chapter 30, verse 15 says, in quietness and in confidence shall be your strength.", "Psalm 23 says, he leadeth me beside the still waters. He restoreth my soul.", "John chapter 14, verse 27 says, peace I leave with you, my peace I give unto you.", "Psalm 116, verse 7 says, return unto thy rest, O my soul; for the Lord hath dealt bountifully with thee."],
     during: ["You're doing great. Keep it up.", "Nice and steady. You got this.", "Keep breathing. Don't hold your breath.", "Smooth and controlled. Good form beats fast reps.", "Stay with it. You're almost there.", "Keep pushing. You're doing a great job.", "A few more. Finish this set strong.", "That's it. Keep that rhythm going.", "You're tougher than this set. Keep at it."],
     hold: ["Keep holding. You're doing great.", "Breathe through it. You got this.", "Stay tight. Almost there.", "Hold steady. Every second counts."],
     finish: ["That's a finished workout. Be proud of yourself today.", "Workout done. You kept a promise to yourself.", "You did it. Rest up, eat well, and I'll see you next time.", "All finished. That's one more day of getting stronger."]
   };
   const cheerSeen = {};
   let sinceName = 9;
-  const NAMED = ["set", "during", "hold", "exdone", "half", "lastex", "finish", "rest"];
+  const NAMED = ["set", "setdone", "during", "hold", "exdone", "half", "lastex", "finish", "rest"];
   const firstName = () => ((P() || {}).name || "").trim().split(/\s+/)[0] || "";
   function withName(k, line) {
     sinceName++;
@@ -4224,7 +4238,7 @@
     seen.push(i); while (seen.length > keep) seen.shift();
     return withName(k, list[i]);
   }
-  const restCheer = () => S.settings.faith !== false && Math.random() < 0.35 ? pickCheer("verse") : pickCheer("rest");
+  const restCheer = () => S.settings.faith !== false && Math.random() < 0.6 ? pickCheer("verse") : pickCheer("rest");
   if (canSpeak) { loadVoices(); try { speechSynthesis.addEventListener("voiceschanged", loadVoices); } catch (e) { } }
   // Phones (iPhones most of all) can drop a line that starts right after cancel(), so only cancel when something is playing and give it a beat.
   function speakNow(text, hooks) {
@@ -4284,7 +4298,7 @@
     return `<div class="card" id="voicecard"><h3>Voice coach</h3><p class="small muted">The voice that talks you through workouts. Turn it on from the top of any workout.</p>
       <label class="field"><span>Voice</span><select id="vname"></select></label>
       <label class="field"><span>Speed</span><select id="vrate">${[["0.85", "Slower"], ["0.95", "Normal"], ["1.08", "A little faster"]].map(([v, t]) => `<option value="${v}" ${v === r ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label class="check"><input type="checkbox" id="vcheer" ${cheerOn() ? "checked" : ""}><span><b>Encouragement along the way</b><span class="small muted" style="display:block">Cheers you on between sets, at halfway, and on your last exercise${S.settings.faith !== false ? ", with a Bible verse now and then during rest" : ""}.</span></span></label>
+      <label class="check"><input type="checkbox" id="vcheer" ${cheerOn() ? "checked" : ""}><span><b>Encouragement along the way</b><span class="small muted" style="display:block">Cheers you on during sets, at halfway, and on your last exercise. Rest stays calm, with breathing cues${S.settings.faith !== false ? " and a Bible verse" : ""}.</span></span></label>
       <label class="check"><input type="checkbox" id="vtips" ${S.settings.vtips !== false ? "checked" : ""}><span><b>Form tips</b><span class="small muted" style="display:block">Reads one tip when each exercise comes up.</span></span></label>
       <label class="check"><input type="checkbox" id="vnm" ${S.settings.vname !== false ? "checked" : ""}><span><b>Use my first name now and then</b></span></label>
       <div class="row" style="align-items:center"><button class="btn small ghost" id="vprev">Hear it</button><a class="small" href="#/voicetest">Not working? Run a voice check</a></div>
@@ -4349,19 +4363,22 @@
     clearMid(); stopHold(); clearInterval(timerInt); const rt = $(".timer"); if (rt) rt.remove();
     const typed = Number(rec.sets[si].reps) || 0, secs = typed >= 5 && typed <= 300 ? typed : plan.secs;
     // A few seconds to get set first. It takes a moment to grab the bar or get down into a plank.
+    // Everything here runs on the real clock. Counting ticks drifted on phones, where timers can stall while the voice talks and then fire in a rush.
     const READY = 5;
-    let side = 1, t = READY, phase = "ready", held = 0;
+    let side = 1, phase = "ready", endAt = Date.now() + READY * 1000, t = READY, holdFrom = 0, firstDone = 0;
+    const left = () => Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    const clock = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
     const el = document.createElement("div"); el.className = "timer holdt"; document.body.appendChild(el);
     const draw = () => {
       const wait = phase !== "hold";
-      el.innerHTML = `<b>${wait ? t : Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0")}</b><div class="grow small">${phase === "switch" ? "Switch sides. Get set." : phase === "ready" ? `Get in position.${plan.sides > 1 ? " First side." : ""}` : `Hold${plan.sides > 1 ? (side === 1 ? ", first side" : ", second side") : ""}. Breathe steady.`}</div>${wait ? `<button class="btn small" id="hgo">Go now</button>` : `<button class="btn small" id="h10">+10s</button>`}<button class="btn small ghost" id="hstop">Stop</button>`;
+      el.innerHTML = `<b>${wait ? t : clock(t)}</b><div class="grow small">${phase === "switch" ? "Switch sides. Get set." : phase === "ready" ? `Get in position.${plan.sides > 1 ? " First side." : ""}` : `Hold${plan.sides > 1 ? (side === 1 ? ", first side" : ", second side") : ""}. Breathe steady.`}</div>${wait ? `<button class="btn small" id="hgo">Go now</button>` : `<button class="btn small" id="h10">+10s</button>`}<button class="btn small ghost" id="hstop">Stop</button>`;
       if (wait) $("#hgo", el).onclick = () => go1();
-      else $("#h10", el).onclick = () => { t += 10; draw(); };
+      else $("#h10", el).onclick = () => { endAt += 10000; t = left(); draw(); };
       $("#hstop", el).onclick = () => finish(true);
     };
     const finish = early => {
       stopHold();
-      const got = early ? held : secs;
+      const got = early ? (phase === "hold" ? Math.floor((Date.now() - holdFrom) / 1000) : firstDone) : secs;
       if (early && got < 5) return toast("Hold stopped.");
       rec.sets[si].reps = String(got);
       const inp = $(`.ex[data-idx="${idx}"] input[data-f=reps][data-s="${si}"]`); if (inp) inp.value = rec.sets[si].reps;
@@ -4371,30 +4388,31 @@
     // Start the actual hold, either when the count runs out or when they tap Go now.
     const go1 = () => {
       const second = phase === "switch";
-      phase = "hold"; t = secs;
+      phase = "hold"; endAt = Date.now() + secs * 1000; holdFrom = Date.now(); t = secs;
       if (second) { side = 2; say("Go. Second side."); }
       else say(`Go. Hold for ${secs} seconds${plan.sides > 1 ? " on this side" : ""}.`);
       if (navigator.vibrate) navigator.vibrate(150);
       draw();
     };
-    say(`Get set. ${t}`);
+    say("Get in position.");
     draw();
     holdInt = setInterval(() => {
+      const n = left(); if (n === t) return;
+      const was = t; t = n;
       if (phase !== "hold") {
-        t--;
         if (t <= 0) return go1();
-        if (t <= 3 || phase === "ready") say(String(t));
+        if (t <= 3) say(String(t));
         return draw();
       }
-      t--; held++;
-      if (t === Math.floor(secs / 2) && secs >= 20 && cheerOn()) say(pickCheer("hold"));
-      else if (t === 10 && secs > 15) say("10 seconds left.");
+      const half = Math.floor(secs / 2);
+      if (was > half && t <= half && secs >= 20 && cheerOn()) say(pickCheer("hold"));
+      else if (was > 10 && t <= 10 && secs > 15) say("10 seconds left.");
       if (t <= 0) {
-        if (plan.sides > 1 && side === 1) { phase = "switch"; t = 5; say("Switch sides."); draw(); return; }
+        if (plan.sides > 1 && side === 1) { firstDone = secs; phase = "switch"; endAt = Date.now() + READY * 1000; t = READY; say("Switch sides. Get set."); draw(); return; }
         return finish(false);
       }
-      const b = $("b", el); if (b) b.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-    }, 1000);
+      const b = $("b", el); if (b) b.textContent = clock(t);
+    }, 200);
   }
 
   // One cheer partway through a set. It waits long enough for someone to get going, and stays quiet if they've already tapped done or are resting.
@@ -4512,7 +4530,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 63</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 64</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
