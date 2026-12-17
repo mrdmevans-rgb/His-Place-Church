@@ -1,5 +1,5 @@
-const CACHE = "renewed-v63";
-const SHELL = ["./", "index.html", "css/app.css?v=63", "js/config.js?v=63", "js/exercises.js?v=63", "js/faith.js?v=63", "js/devotions.js?v=63", "js/planner.js?v=63", "js/coach.js?v=63", "js/app.js?v=63", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+const CACHE = "renewed-v64";
+const SHELL = ["./", "index.html", "css/app.css?v=64", "js/config.js?v=64", "js/exercises.js?v=64", "js/faith.js?v=64", "js/devotions.js?v=64", "js/planner.js?v=64", "js/coach.js?v=64", "js/app.js?v=64", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "renewed-notice").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
