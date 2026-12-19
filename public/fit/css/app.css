@@ -986,8 +986,8 @@ a.fentry { text-decoration: none; color: inherit; }
 .wchart .wgoal { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 4; }
 .wchart .wlab { fill: var(--muted); font-size: 10px; font-weight: 650; }
 .wchart .wlab.dim { fill: var(--faint); }
-.wtip { position: absolute; top: -4px; transform: translateY(-100%); background: var(--text); color: var(--bg); font-size: .74rem; font-weight: 700; padding: 5px 9px; border-radius: 8px; white-space: nowrap; pointer-events: none; z-index: 2; }
-.wtip[hidden] { display: none; }
+.wchart .wtip { display: block; margin: 0; gap: 0; position: absolute; top: -4px; transform: translateY(-100%); background: var(--text); color: var(--bg); font-size: .74rem; font-weight: 700; padding: 5px 9px; border-radius: 8px; white-space: nowrap; pointer-events: none; z-index: 2; }
+.wchart .wtip[hidden] { display: none; }
 .fseg a.on, .mseg button.on { background: var(--accent); color: var(--onacc); box-shadow: none; }
 :root[data-theme="light"] .fseg a.on, :root[data-theme="light"] .mseg button.on { color: #fff; }
 
@@ -1040,3 +1040,5 @@ button.mvstat { cursor: pointer; }
 .mvplus { position: absolute; top: 9px; right: 9px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 .mvplus svg { width: 14px; height: 14px; }
 .mvtap:active { transform: scale(.98); }
+.wtip .stepbtns { display: flex; gap: 6px; margin-top: 8px; }
+.liftsw { margin-top: 12px; }

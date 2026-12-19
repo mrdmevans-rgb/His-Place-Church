@@ -162,6 +162,9 @@ const Planner = (() => {
   function cautious(p) { return (bmi(p) || 0) >= 40 || Number(p.age) >= 65 || (p.screening || []).length > 0; }
   // How hard they want to push: "ease", "steady" (default) or "all". All in only counts without health flags.
   function drive(p) { return p.push === "ease" ? "ease" : p.push === "all" && !cautious(p) ? "all" : "steady"; }
+  // Serious lifting: heavier main lifts for people who already know their way around a barbell or dumbbells.
+  // Never with health flags, and only on Built for me plans. The named programs keep their own design.
+  function lifter(p) { return !!tune(p).lifter && !cautious(p) && !program(p); }
 
   function startTier(p) {
     if (cautious(p)) return 1;
@@ -182,8 +185,10 @@ const Planner = (() => {
     const t = startTier(p), d = drive(p);
     const step = d === "all" ? 1 : d === "ease" ? 0.5 : t < 2 ? 0.75 : 1;
     const base = Math.floor(t + (phase - 1) * step);
-    const cap = d === "all" && p.experience === "regular" && phase >= 2 ? 4 : 3;
-    return Math.max(1, Math.min(cap, base + tune(p).boost));
+    const cap = lifter(p) || (d === "all" && p.experience === "regular" && phase >= 2) ? 4 : 3;
+    const lvl = Math.max(1, Math.min(cap, base + tune(p).boost));
+    // Lifters start where their experience says, not at the beginner level.
+    return lifter(p) ? Math.min(4, Math.max(lvl, p.experience === "regular" ? 4 : p.experience === "some" ? 3 : 2)) : lvl;
   }
 
   // Does this exercise need real equipment the person owns? Moves that can also be done with just a chair or
@@ -204,12 +209,18 @@ const Planner = (() => {
   }
 
   const MAIN = ["squat", "squatAlt", "hinge", "push", "pushAlt", "pull", "pullAlt"];
+  const LOADED = ["dumbbells", "kettlebell", "barbell", "landmine", "ezbar", "machines", "legmachine", "cable"];
+  const loaded = ex => ex.eq.every(opt => opt.some(k => LOADED.includes(k)));
   function dose(p, ex, phase, minutes, slot) {
     let sets = minutes <= 15 ? 2 : (tune(p).boost < 0 || (phase === 1 && startTier(p) === 1 && tune(p).boost <= 0) ? 2 : 3);
     // All in: a fourth set on the main lifts once the first month is done, when there's time for it.
     if (sets === 3 && drive(p) === "all" && phase >= 2 && minutes >= 30 && MAIN.includes(slot)) sets = 4;
     const d = ex.dose.time ? { sets, time: ex.dose.time } : { sets, reps: ex.dose.reps };
     d.rest = ex.lvl >= 4 ? "90 seconds to 2 minutes" : phase === 1 ? "60 to 90 seconds" : "60 seconds";
+    // Lifters: the big weighted lifts go heavier for fewer reps, with a fourth set and a full rest.
+    if (lifter(p) && MAIN.includes(slot) && !ex.dose.time && ex.lvl >= 3 && loaded(ex)) {
+      d.sets = minutes >= 30 ? 4 : sets; d.reps = "6 to 8"; d.rest = "2 to 3 minutes"; d.heavy = true;
+    }
     return d;
   }
 
@@ -309,5 +320,5 @@ const Planner = (() => {
   ];
   const COOLDOWN = ["Move slowly for 2 minutes and let your breathing settle.", "Seated hamstring stretch, 20 seconds each leg.", "A few deep breaths. You showed up today. That's the win."];
 
-  return { build, workout, PROGRAMS, program, programsFor, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious };
+  return { build, workout, PROGRAMS, program, programsFor, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious, lifter };
 })();

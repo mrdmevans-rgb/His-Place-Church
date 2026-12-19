@@ -1008,6 +1008,8 @@
   const needsGear = ex => ex.eq.every(o => o.length && !o.every(k => k === "chair"));
   function stepUp(ex, lb) {
     const k = ex.eq.flat();
+    // Lifters on barbell squats and deadlifts: 10 pounds at a time. Legs can take bigger jumps than arms.
+    if (Planner.lifter(P()) && k.includes("barbell") && ["squat", "hinge", "lunge"].includes(ex.pattern)) return 10;
     if (k.some(x => x === "dumbbells" || x === "kettlebell") && !k.some(x => ["cable", "machines", "legmachine", "barbell", "landmine", "ezbar"].includes(x))) return lb < 15 ? 2.5 : 5;
     if (k.some(x => ["cable", "machines", "legmachine"].includes(x))) return lb < 50 ? 5 : 10;
     return 5;
@@ -1034,10 +1036,57 @@
     if (comebackOn()) return { lb: W, text: `${seen} It's your comeback week, so stay at ${fmt(W)} or a little lighter.`, voice: `${heard} It's your comeback week, so stay there or go a little lighter.` };
     if (last.ss.pain) return { lb: W, text: `${seen} You noted pain last time. Stay at ${fmt(W)} or go lighter, and stop if it hurts.`, voice: `${heard} You noted pain last time, so stay there or go lighter, and stop if it hurts.` };
     if (!easyDay(last)) return { lb: W, text: `${seen} That workout felt hard, so stay at ${fmt(W)} today.`, voice: `${heard} That one felt hard, so stay at ${lbs(W)} today.` };
+    // Stuck: two workouts in a row at this weight came up short of the bottom of the range. Back off a little and build again.
+    const short = h => h.reps.length >= 2 && h.reps.some(r => r < low);
+    if (short(last) && hist[1] && hist[1].lb === W && short(hist[1]) && !hist[1].ss.pain) {
+      const st = stepUp(ex, W), down = Math.max(st, Math.round(W * 0.9 / st) * st);
+      if (down < W) return { lb: down, text: `${seen} You've come up short of ${low} reps at ${fmt(W)} two workouts in a row. That happens to everybody who lifts. Drop to ${fmt(down)} today, build your reps back up, and you'll pass it.`, voice: `${heard} You've been stuck there two workouts in a row, so drop to ${lbs(down)} today and build back up. That's how you get past it.` };
+    }
     if (!allTop(last)) return { lb: W, text: `${seen} Stay at ${fmt(W)} and work toward ${top} reps on every set. Adding reps comes before adding weight.`, voice: `${heard} Stay there today and work toward ${top} reps on every set.` };
+    const fast = Planner.lifter(P());
+    if (fast) { const up = W + stepUp(ex, W); return { lb: up, up: true, text: `${seen} You hit every rep, so go to ${fmt(up)} today. If your form slips, go back to ${fmt(W)}.`, voice: `${heard} You hit every rep, so go to ${lbs(up)} today.` }; }
     if (!(hist[1] && hist[1].lb === W && allTop(hist[1]) && easyDay(hist[1]))) return { lb: W, text: `${seen} Nice work. Stay at ${fmt(W)} and hit every rep once more. Do that, and you'll be ready to go up next time.`, voice: `${heard} Nice work. Stay there and hit every rep one more time, and you'll be ready to go up.` };
     const up = W + stepUp(ex, W);
     return { lb: up, up: true, text: `${seen} You've hit every rep two workouts in a row, so try ${fmt(up)} today.${top > low ? ` It's fine if you only get ${low} reps at first.` : ""} If your form slips, go back to ${fmt(W)}.`, voice: `${heard} You've hit every rep two workouts in a row, so try ${lbs(up)} today.` };
+  }
+  // Moves without weight: once every set hits the top of the range two workouts in a row (one for lifters), offer the
+  // next harder version that fits their equipment and health answers. Pain, a rough or very hard day, or a comeback week means no nudge.
+  function repHist(id, n) {
+    const out = [];
+    for (let i = S.sessions.length - 1; i >= 0 && out.length < n; i--) {
+      const ss = S.sessions[i], x = (ss.items || []).find(y => y.id === id);
+      if (x) out.push({ ss, reps: x.sets.map(z => Number(z.reps) || 0), lb: Math.max(0, ...x.sets.map(z => Number(z.lb) || 0)) });
+    }
+    return out;
+  }
+  const calmDay = ss => !ss.pain && ss.feel !== "Rough" && !(ss.effort >= 8);
+  // Timed holds grow 5 seconds once the last two workouts both held the goal on every set.
+  function holdGoal(id, base) {
+    if (comebackOn()) return base;
+    const h = repHist(id, 2);
+    if (h.length < 2 || h.some(x => x.reps.length < 2 || !calmDay(x.ss))) return base;
+    const earned = Math.min(...h.map(x => Math.min(...x.reps)));
+    if (earned < base) return base;
+    return Math.max(base, Math.min(Math.max(base * 3, 60), 120, Math.floor(earned / 5) * 5 + 5));
+  }
+  function nextStep(it) {
+    const ex = EX[it.id], p = P();
+    if (!ex || it.pull || ex.pattern === "pullup" || comebackOn()) return null;
+    const hp = holdPlan(it);
+    if (hp) return hp.secs > hp.base ? { text: `Your last two workouts held ${hp.secs - 5} seconds or more on every set, so today's goal is ${hp.secs} seconds${hp.sides > 1 ? " each side" : ""}.`, voice: `Your holds are getting longer, so today's goal is ${hp.secs} seconds.` } : null;
+    if (it.time || !it.reps || weightTip(it) || Planner.program(p)) return null;
+    const nums = String(it.reps).match(/\d+/g); if (!nums) return null;
+    const top = Number(nums[1] || nums[0]), need = Planner.lifter(p) ? 1 : 2;
+    const h = repHist(it.id, need);
+    if (h.length < need || h.some(x => x.lb > 0 || x.reps.length < 2 || !x.reps.every(r => r >= top) || !calmDay(x.ss))) return null;
+    const no = (S.settings.stepNo || {})[it.id]; if (no != null && strengthCount() - no < 3) return null;
+    const four = Planner.lifter(p) || (Planner.drive(p) === "all" && p.experience === "regular");
+    const cap = Math.min(four ? 4 : 3, Planner.maxLevel(p, Planner.phaseFor(week())) + (Planner.cautious(p) ? 0 : 1));
+    const alts = Planner.alternatives(p, it.id).filter(e => e.lvl > ex.lvl && e.lvl <= cap);
+    const nx = alts.find(e => e.id === ex.harder) || alts.find(e => e.pattern === ex.pattern) || alts[0];
+    const when = need === 1 ? "last time" : "two workouts in a row";
+    if (!nx) return { text: `You hit all ${top} reps on every set ${when}. To make it tougher without changing moves, take 3 slow seconds on the way down.`, voice: `You hit every rep ${when}. Take 3 slow seconds on the way down to make it tougher.` };
+    return { id: nx.id, text: `You hit all ${top} reps on every set ${when}. You're ready for ${nx.name}.`, voice: `You hit every rep ${when}, so you're ready for ${nx.name}. Tap try it if you'd like to move up.` };
   }
   // Strength history: the heaviest weight logged for each exercise in each workout, oldest first.
   const topLb = it => Math.max(0, ...(it.sets || []).map(z => Number(z.lb) || 0));
@@ -1221,7 +1270,10 @@
         <span class="num">${isPull ? "Pull up practice" : idx + 1}</span><span class="by">${esc(vid.ch)}</span><span class="donebadge">${I.check}</span></button>
       <div class="ex-head">${chip(ex)}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest ${esc(it.rest)}</span></div>
       ${it.play ? `<div class="playfor">${I.heart}<span><b>For the grandkids:</b> ${esc(it.play)}</span></div>` : ""}
-      ${(() => { const t = weightTip(it); return t ? `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>` : `<div class="small muted" style="margin-top:4px">${it.start ? "<b>Start with:</b> " + esc(it.start) : esc(ex.start)}</div>`; })()}</div>
+      ${(() => { const t = weightTip(it); if (t) return `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>`;
+        const n = !rec.sets.some(x => x.done) && nextStep(it);
+        if (n) return `<div class="wtip up">${I.up}<span class="grow">${esc(n.text)}${n.id ? `<span class="row wrap stepbtns"><button class="btn small primary" data-stepup="${n.id}">Try ${esc(EX[n.id].name)}</button><button class="btn small ghost" data-stepno>Not yet</button></span>` : ""}</span></div>`;
+        return `<div class="small muted" style="margin-top:4px">${it.start ? "<b>Start with:</b> " + esc(it.start) : esc(ex.start)}</div>`; })()}</div>
       <div class="ex-body">${ex.videos[1] ? `<button class="linkbtn small" data-vid="${ex.videos[1].id}" data-ex="${ex.id}">${I.play} Another demo from ${esc(ex.videos[1].ch)}</button>` : ""}${tips(ex)}
       <div class="sets"><div class="sethdr"><span>Set</span><span>${it.time ? "Seconds" : "Reps"}</span><span>Weight lb</span><span>Done</span></div>
       ${rec.sets.map((s, si) => `<div class="set"><span class="n">${si + 1}</span>
@@ -1381,7 +1433,8 @@
 
   function fillReps(idx, s) {
     const all = S.active.w.items.concat(S.active.w.pullup ? [S.active.w.pullup] : []);
-    if (!s.reps) s.reps = String(all[idx].time || all[idx].reps).match(/\d+/)?.[0] || "";
+    const hp = holdPlan(all[idx]);
+    if (!s.reps) s.reps = hp ? String(hp.secs) : String(all[idx].time || all[idx].reps).match(/\d+/)?.[0] || "";
     // A blank weight means they used the same weight as last time. Save it, so their progress history stays complete.
     if (!s.lb && !all[idx].time) { const w = goWeight(all[idx]); if (w) s.lb = String(w); }
   }
@@ -1403,7 +1456,8 @@
         const s = rec.sets[btn.dataset.done]; s.done = !s.done; clearMid(); stopHold();
         if (s.done) { fillReps(idx, s); $(`input[data-f=reps][data-s="${btn.dataset.done}"]`, card).value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${btn.dataset.done}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; }
         btn.classList.toggle("on", s.done); btn.setAttribute("aria-pressed", s.done); save(); refresh();
-        const restS = Planner.phaseFor(A.week) === 1 ? 75 : 60, name = EX[rec.id].name, doneN = rec.sets.filter(x => x.done).length;
+        const itP = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx];
+        const restS = itP && itP.heavy ? 150 : Planner.phaseFor(A.week) === 1 ? 75 : 60, name = EX[rec.id].name, doneN = rec.sets.filter(x => x.done).length;
         if (s.done && !itemDone(rec)) {
           const last = cheerOn() && doneN + 1 === rec.sets.length;
           restTimer(restS, last ? `Rest's up. ${pickCheer("lastset").replace("{n}", name)}` : `Rest's up. Set ${doneN + 1} of ${name}. Go when you're ready.`, skipped => midSetCue(idx, skipped ? 20 : 25));
@@ -1423,6 +1477,15 @@
       if ($("[data-adjust]", card)) $("[data-adjust]", card).onclick = () => adjustModal(rec.id, { idx });
       if ($("[data-skipit]", card)) $("[data-skipit]", card).onclick = () => skipModal(idx);
       if ($("[data-hold]", card)) $("[data-hold]", card).onclick = () => startHold(idx);
+      const su = $("[data-stepup]", card);
+      if (su) su.onclick = () => {
+        const newId = su.dataset.stepup, old = rec.id;
+        tuneSet(t => { const key = Object.keys(t.swap).find(k => t.swap[k] === old) || old; t.swap[key] = newId; t.avoid = t.avoid.filter(x => x !== newId); });
+        if (!S.active) startSession(nextLabel());
+        swapInSession(idx, newId); save(); toast(`Moved up to ${EX[newId].name}. Take the first set easy while you learn it.`); rerenderAt(idx);
+      };
+      const sn = $("[data-stepno]", card);
+      if (sn) sn.onclick = () => { S.settings.stepNo = Object.assign({}, S.settings.stepNo, { [rec.id]: strengthCount() }); save(); rerenderAt(idx); };
       if ($("[data-form]", card)) $("[data-form]", card).onclick = e => openForm(e.currentTarget.dataset.form, idx);
       if ($("[data-unskip]", card)) $("[data-unskip]", card).onclick = () => { rec.skip = false; delete rec.skipWhy; save(); rerenderAt(idx); };
     });
@@ -1865,6 +1928,7 @@
         <p class="lbl">Difficulty</p>
         <div class="seg" data-set="boost">${boosts.map(([v, l]) => `<button data-v="${v}" class="${t.boost === v ? "on" : ""}">${l}</button>`).join("")}</div>
         <p class="tiny muted">${boostTxt[t.boost]}</p>
+        <label class="check liftsw"><input type="checkbox" id="lifter" ${Planner.lifter(p) ? "checked" : ""} ${Planner.cautious(p) ? "disabled" : ""}><span><b>Serious lifting</b><span class="small muted" style="display:block">${Planner.cautious(p) ? "Your health answers keep this off for now. Once your doctor clears you for heavy lifting, update your health check in Update my info." : "For people who already know their way around the weights. Barbell lifts open up right away, the big lifts go to 4 sets of 6 to 8 reps with 2 to 3 minutes of rest, and the weight goes up as soon as you hit every rep."}</span></span></label>
         <p class="lbl">Variety</p>
         <div class="row"><button class="btn grow" id="mix">${I.shuffle} Mix it up</button>${t.mix ? `<button class="btn ghost grow" id="unmix">Back to original</button>` : ""}</div>
         <p class="tiny muted" style="margin-bottom:0">${t.mix ? `You're on variation ${t.mix + 1}. ` : ""}Mix it up swaps in different exercises that work the same muscles at your level. Tap it again any time for another set. To change just one exercise, tap Change next to it.</p></div>`}
@@ -1894,6 +1958,13 @@
       toast(k === "routine" ? (v === "ABC" ? "Three workouts in your rotation now." : "Back to two workouts.") : "Difficulty set to " + boosts.find(z => z[0] === v)[1].toLowerCase() + ".");
       render();
     });
+    if ($("#lifter")) $("#lifter").onchange = e => {
+      const on = e.target.checked;
+      if (on && !confirm("Serious lifting means heavier weights and faster jumps. Warm up well, use a spotter or safety pins on bench and squats, and stop if anything hurts. Turn it on?")) { e.target.checked = false; return; }
+      tuneSet(x => { x.lifter = on; });
+      toast(on ? "Serious lifting is on. Your plan has been rebuilt." : "Serious lifting is off. Back to the standard plan.");
+      render();
+    };
     $$("#progseg [data-pv]").forEach(b => b.onclick = () => {
       const v = b.dataset.pv; if (v === (prog ? t.program : "")) return;
       if (v && !confirm(`Switch to ${Planner.PROGRAMS[v].name}? Your history stays. Week 1 starts today, and you can change the start date after.`)) return;
@@ -4283,7 +4354,7 @@
       else if (!A.half && done * 2 >= live.length) { A.half = true; save(); extra = pickCheer("half"); }
     }
     const cues = EX[it.id].cues || [], tip = S.settings.vtips !== false && cues.length ? ` Tip. ${cues[(S.sessions.length + idx) % cues.length]}` : "";
-    const hold = holdPlan(it), wt = weightTip(it), heavy = wt ? ` ${wt.voice}` : "";
+    const hold = holdPlan(it), wt = weightTip(it), ns = !wt && nextStep(it), heavy = wt ? ` ${wt.voice}` : ns ? ` ${ns.voice}` : "";
     say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.${heavy}${tip}${hold ? " Tap start hold and I'll count you in." : ""}`);
     midSetCue(idx, 40);
   }
@@ -4319,8 +4390,8 @@
     const t = String(it.time || "");
     if (!t || /minute|round/.test(t)) return null;
     const nums = (t.match(/\d+/g) || []).map(Number); if (!nums.length) return null;
-    const secs = nums.length > 1 && S.active && Planner.phaseFor(S.active.week) > 1 ? nums[1] : nums[0];
-    return { secs, sides: /each (side|leg|arm)/.test(t) ? 2 : 1 };
+    const base = nums.length > 1 && S.active && Planner.phaseFor(S.active.week) > 1 ? nums[1] : nums[0];
+    return { secs: holdGoal(it.id, base), base, sides: /each (side|leg|arm)/.test(t) ? 2 : 1 };
   }
   // Camera form check. Only some moves can be judged from the side with a phone camera.
   // While it's new, only admins see it. Flip FORM_EVERYONE to open it to every member.
@@ -4530,7 +4601,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 64</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 65</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
