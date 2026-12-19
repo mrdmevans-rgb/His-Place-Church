@@ -1042,3 +1042,13 @@ button.mvstat { cursor: pointer; }
 .mvtap:active { transform: scale(.98); }
 .wtip .stepbtns { display: flex; gap: 6px; margin-top: 8px; }
 .liftsw { margin-top: 12px; }
+.warmups { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--card2); }
+.warmups ul { margin: 6px 0 0; padding-left: 18px; font-size: .88rem; }
+.warmups li { margin: 3px 0; }
+.warmups li.work { list-style: none; margin-left: -18px; margin-top: 6px; }
+.pmout { margin-top: 12px; min-height: 40px; }
+.pmside { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.pmside .pl { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 54px; padding: 0 6px; border-radius: 6px; background: var(--accent); color: var(--onacc); font-weight: 800; font-size: .82rem; }
+.pmside .p35 { height: 48px; } .pmside .p25 { height: 42px; } .pmside .p10 { height: 34px; } .pmside .p5 { height: 28px; } .pmside .p2_5 { height: 22px; min-width: 28px; font-size: .7rem; }
+.fweek .vlabel { margin: 0; }
+.timer .tnext { display: block; font-weight: 700; margin-top: 2px; }

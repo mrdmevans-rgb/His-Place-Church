@@ -602,6 +602,25 @@
     ["Two weeks in", "Look at what you've done. Two weeks ago this was just an idea, and now it's something you do. The workouts probably feel a little easier than they did at first. That's your body getting stronger. Keep at it. Before long the app may suggest a little more, and you'll be ready for it."]
   ];
   // Shows the next unread note, no more than one a day, starting on day 1 and catching up through day 21.
+  // A new member's first week: three small wins. People who get a quick win early are the ones who come back.
+  function firstWeekCard() {
+    if (!S.plan || !S.plan.startDate || S.settings.fwDone) return "";
+    const day = daysAgo(S.plan.startDate) + 1; if (day < 1 || day > 7) return "";
+    const list = [
+      { t: "Get one workout in", d: "Your first workout. Even the 10 minute version counts.", done: S.sessions.length > 0, href: "#/workout", b: "Start a workout" },
+      { t: "Log one meal", d: "Just one. Scan the barcode or search for it. It doesn't have to be perfect.", done: mealsList().length > 0, href: "#/food", b: "Log a meal" },
+      { t: "Take a walk or log your steps", d: "Ten minutes around the block counts.", done: S.activities.length > 0 || stepsList().length > 0, act: true, b: "Log a walk or steps" }];
+    const left = list.filter(x => !x.done).length;
+    if (!left) return `<div class="card fweek win"><div class="bigcheck">${I.check}</div><h3>Your first week wins are done</h3><p class="small">A workout, a meal, and a walk. That's how this works, one small thing at a time. Keep stacking days like this one.</p><button class="btn small" id="fwok">Thanks</button></div>`;
+    return `<div class="card fweek"><div class="row between"><div class="vlabel">Your first week, day ${day} of 7</div><span class="tiny muted">${3 - left} of 3 done</span></div>
+      <h3>Three small wins this week</h3>
+      <ul class="setlist">${list.map(x => `<li class="${x.done ? "done" : ""}"><span class="sdot">${x.done ? I.check : ""}</span><div class="grow"><b>${esc(x.t)}</b>${x.done ? "" : `<p class="small muted">${esc(x.d)}</p>${x.act ? `<button class="btn small primary" id="fwact">${esc(x.b)}</button>` : `<a class="btn small primary" href="${x.href}">${esc(x.b)}</a>`}`}</div></li>`).join("")}</ul></div>`;
+  }
+  function bindFirstWeek() {
+    if ($("#fwok")) $("#fwok").onclick = () => { S.settings.fwDone = 1; save(); render(); };
+    if ($("#fwact")) $("#fwact").onclick = () => logActivity();
+    if ($(".fweek.win") && !S.settings.fwParty) { S.settings.fwParty = 1; save(); confetti(); }
+  }
   function guideCard() {
     if (!S.plan || !S.plan.startDate) return "";
     const day = daysAgo(S.plan.startDate) + 1, seen = S.settings.guideSeen || 0;
@@ -914,6 +933,7 @@
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a past day to log a workout you already did. Tap an upcoming workout day to move it.</p></div>
       </div></div>
+      ${firstWeekCard()}
       ${guideCard()}
       ${checkinCard()}
       ${recapCard()}
@@ -926,7 +946,7 @@
         !standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : "",
         !S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""])}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
-    bindMore();
+    bindMore(); bindFirstWeek();
     if ($("#logmove")) $("#logmove").onclick = () => logActivity();
     bindMoveToday();
     if ($("#mvtoday")) $("#mvtoday").onclick = () => shiftDay(todayISO());
@@ -1014,6 +1034,8 @@
     if (k.some(x => ["cable", "machines", "legmachine"].includes(x))) return lb < 50 ? 5 : 10;
     return 5;
   }
+  // Serious lifting: every 6th week of the plan is an easy week. Weights drop about 10% so joints and tendons catch up.
+  const easyWeek = (date = todayISO()) => Planner.lifter(P()) && S.plan && S.plan.startDate && Planner.weekNumber(S.plan, new Date(date + "T12:00:00")) % 6 === 0;
   function weightTip(it) {
     const ex = EX[it.id];
     if (it.time || it.pull || !it.reps || !needsGear(ex) || ex.pattern === "pullup") return null;
@@ -1022,7 +1044,7 @@
     const hist = [];
     for (let i = S.sessions.length - 1; i >= 0 && hist.length < 2; i--) {
       const ss = S.sessions[i], x = (ss.items || []).find(y => y.id === it.id);
-      if (!x) continue;
+      if (!x || (ss.date !== todayISO() && easyWeek(ss.date) && !easyWeek())) continue;
       const lb = Math.max(0, ...x.sets.map(z => Number(z.lb) || 0));
       if (!lb) { if (!hist.length) return null; break; }
       hist.push({ ss, lb, reps: x.sets.map(z => Number(z.reps) || low) });
@@ -1033,6 +1055,7 @@
     const easyDay = h => !h.ss.pain && h.ss.feel !== "Rough" && !(h.ss.effort >= 8);
     const allTop = h => h.reps.length >= 2 && h.reps.every(r => r >= top);
     const lbs = n => (Math.round(n * 10) / 10) + (n === 1 ? " pound" : " pounds"), heard = `Last time you did ${lbs(W)}.`;
+    if (easyWeek()) { const st = stepUp(ex, W), down = Math.max(st, Math.round(W * 0.9 / st) * st); return { lb: down, text: `${seen} It's your easy week. Every 6th week, drop to about ${fmt(down)} and keep your reps crisp. Your joints and tendons catch up, and you'll come back stronger next week.`, voice: `${heard} It's your easy week, so drop to about ${lbs(down)} today.` }; }
     if (comebackOn()) return { lb: W, text: `${seen} It's your comeback week, so stay at ${fmt(W)} or a little lighter.`, voice: `${heard} It's your comeback week, so stay there or go a little lighter.` };
     if (last.ss.pain) return { lb: W, text: `${seen} You noted pain last time. Stay at ${fmt(W)} or go lighter, and stop if it hurts.`, voice: `${heard} You noted pain last time, so stay there or go lighter, and stop if it hurts.` };
     if (!easyDay(last)) return { lb: W, text: `${seen} That workout felt hard, so stay at ${fmt(W)} today.`, voice: `${heard} That one felt hard, so stay at ${lbs(W)} today.` };
@@ -1071,7 +1094,7 @@
   }
   function nextStep(it) {
     const ex = EX[it.id], p = P();
-    if (!ex || it.pull || ex.pattern === "pullup" || comebackOn()) return null;
+    if (!ex || it.pull || ex.pattern === "pullup" || comebackOn() || easyWeek()) return null;
     const hp = holdPlan(it);
     if (hp) return hp.secs > hp.base ? { text: `Your last two workouts held ${hp.secs - 5} seconds or more on every set, so today's goal is ${hp.secs} seconds${hp.sides > 1 ? " each side" : ""}.`, voice: `Your holds are getting longer, so today's goal is ${hp.secs} seconds.` } : null;
     if (it.time || !it.reps || weightTip(it) || Planner.program(p)) return null;
@@ -1087,6 +1110,55 @@
     const when = need === 1 ? "last time" : "two workouts in a row";
     if (!nx) return { text: `You hit all ${top} reps on every set ${when}. To make it tougher without changing moves, take 3 slow seconds on the way down.`, voice: `You hit every rep ${when}. Take 3 slow seconds on the way down to make it tougher.` };
     return { id: nx.id, text: `You hit all ${top} reps on every set ${when}. You're ready for ${nx.name}.`, voice: `You hit every rep ${when}, so you're ready for ${nx.name}. Tap try it if you'd like to move up.` };
+  }
+  // Plate math for a standard 45 pound bar.
+  const PLATES = [45, 35, 25, 10, 5, 2.5];
+  function platesFor(total, bar = 45) {
+    let side = (total - bar) / 2; if (side < -1e-9) return null;
+    const out = []; for (const pl of PLATES) while (side >= pl - 1e-9) { out.push(pl); side -= pl; }
+    return side > 0.01 ? null : out;
+  }
+  const plateTxt = (total, bar = 45) => { const pl = platesFor(total, bar); return pl === null ? "" : pl.length ? pl.join(" + ") + " on each side" : "just the bar"; };
+  const usesBar = ex => ex.eq.flat().includes("barbell");
+  // Warm-up sets before a heavy lift: work up to the working weight instead of starting cold.
+  function warmups(it) {
+    const ex = EX[it.id];
+    if (!ex || it.time || !it.reps || comebackOn()) return null;
+    const bar = usesBar(ex), target = goWeight(it);
+    if (bar && !target) return { bar, target: 0, steps: [] };
+    if (!target || (bar ? target < 95 : !(it.heavy && target >= 30))) return null;
+    const r = bar ? 5 : 5, round = n => Math.round(n / r) * r;
+    const plan = bar ? [[45, 8], [round(target * 0.5), 5], [round(target * 0.7), 3], ...(target >= 185 ? [[round(target * 0.85), 1]] : [])] : [[round(target * 0.5), 8], [round(target * 0.75), 4]];
+    const steps = []; plan.forEach(([lb, reps]) => { if (lb >= (bar ? 45 : 5) && lb < target && !steps.some(x => x[0] >= lb)) steps.push([lb, reps]); });
+    return { bar, target, steps };
+  }
+  function warmBlock(it) {
+    const w = warmups(it); if (!w) return "";
+    const lb = n => `${Math.round(n * 10) / 10} lb`;
+    const row = ([n, reps]) => `<li><b>${n === 45 && w.bar ? "Empty bar" : lb(n)}</b> for ${reps}${w.bar && n > 45 ? `<span class="muted">, ${plateTxt(n)}</span>` : ""}</li>`;
+    return `<div class="warmups"><div class="row between"><span class="lbl" style="margin:0">Warm-up sets</span>${w.bar ? `<button class="linkbtn small" data-plates="${w.target || ""}">Plate math</button>` : ""}</div>
+      ${w.steps.length ? `<ul>${w.steps.map(row).join("")}<li class="work"><b>Then ${lb(w.target)}</b> for your working sets${w.bar ? `<span class="muted">, ${plateTxt(w.target) || "use the closest plates you have"}</span>` : ""}</li></ul>` : `<p class="small muted" style="margin:4px 0 0">Do 8 to 10 reps with the empty bar, then a couple of lighter sets before your working weight. Don't log warm-up sets.</p>`}</div>`;
+  }
+  function plateModal(start) {
+    modal(`<h2>Plate math</h2><p class="small muted">Type the total weight and see what goes on each side.</p>
+      <label class="field"><span>Total weight (lb)</span><input type="number" id="pmw" inputmode="decimal" min="0" max="1000" step="2.5" value="${start || ""}" placeholder="135"></label>
+      <p class="lbl">Bar</p><div class="seg" id="pmbar"><button data-b="45" class="on">Standard 45 lb</button><button data-b="35">35 lb</button><button data-b="25">EZ bar 25 lb</button></div>
+      <div class="pmout" id="pmout" aria-live="polite"></div>
+      <p class="tiny muted" style="margin:10px 0 0">Assumes plates of 45, 35, 25, 10, 5, and 2.5 lb. Always use collars.</p>
+      <button class="btn block" data-close style="margin-top:12px">Done</button>`, bg => {
+      let bar = 45;
+      const show = () => {
+        const t = Number($("#pmw", bg).value), out = $("#pmout", bg);
+        if (!t) { out.innerHTML = ""; return; }
+        if (t < bar) { out.innerHTML = `<p class="small">That's lighter than the bar by itself.</p>`; return; }
+        const pl = platesFor(t, bar);
+        out.innerHTML = pl === null ? `<p class="small">That weight can't be made exactly with these plates. Try ${Math.floor((t - bar) / 5) * 5 + bar} or ${Math.ceil((t - bar) / 5) * 5 + bar} lb.</p>`
+          : pl.length ? `<div class="pmside">${pl.map(x => `<span class="pl p${String(x).replace(".", "_")}">${x}</span>`).join("")}</div><p class="small" style="margin:8px 0 0"><b>On each side:</b> ${pl.join(" + ")}</p>` : `<p class="small">Just the bar.</p>`;
+      };
+      $("#pmw", bg).oninput = show;
+      $$("#pmbar [data-b]", bg).forEach(b => b.onclick = () => { bar = Number(b.dataset.b); $$("#pmbar [data-b]", bg).forEach(x => x.classList.toggle("on", x === b)); show(); });
+      show(); setTimeout(() => $("#pmw", bg).focus(), 50);
+    });
   }
   // Strength history: the heaviest weight logged for each exercise in each workout, oldest first.
   const topLb = it => Math.max(0, ...(it.sets || []).map(z => Number(z.lb) || 0));
@@ -1203,19 +1275,20 @@
   let timerInt = null;
   // Rest runs on the real clock, not by counting ticks. Phones can pause timers while they talk and then fire them in a burst.
   // Everything said during rest stays calm: breathing, a little water, a verse. The pep talk waits for the next set.
-  function restTimer(secs, after, onEnd) {
+  function restTimer(secs, after, onEnd, label) {
     clearInterval(timerInt); let el = $(".timer");
     if (!el) { el = document.createElement("div"); el.className = "timer"; document.body.appendChild(el); }
+    el.classList.toggle("between", after === null);
     let endAt = Date.now() + secs * 1000, total = secs, shown = secs;
     const said = {}, fmt = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
     const left = () => Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-    const draw = () => { el.innerHTML = `<b>${fmt(shown)}</b><div class="grow small">Rest. Breathe slow and easy.</div><button class="btn small" id="t30">+30s</button><button class="btn small ghost" id="tskip">Skip</button>`;
+    const draw = () => { el.innerHTML = `<b>${fmt(shown)}</b><div class="grow small">Rest. Breathe slow and easy.${label ? `<span class="tnext">Next: ${esc(label)}</span>` : ""}</div><button class="btn small" id="t30">+30s</button><button class="btn small ghost" id="tskip">Skip</button>`;
       $("#t30", el).onclick = () => { endAt += 30000; total += 30; shown = left(); draw(); }; $("#tskip", el).onclick = () => { clearInterval(timerInt); el.remove(); if (onEnd) onEnd(true); }; };
     draw();
     timerInt = setInterval(() => {
       const t = left(); if (t === shown) return; shown = t;
       const gone = total - t, calm = cheerOn();
-      if (t <= 0) { clearInterval(timerInt); el.remove(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast("Rest's up. Next set when you're ready."); say(after || "Rest's up. Next set when you're ready."); if (onEnd) onEnd(false); return; }
+      if (t <= 0) { clearInterval(timerInt); el.remove(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); if (after === null) toast("Rest's up."); else { toast("Rest's up. Next set when you're ready."); say(after || "Rest's up. Next set when you're ready."); } if (onEnd) onEnd(false); return; }
       if (t <= 10 && t > 3 && !said.ten) { said.ten = 1; say("10 seconds. Shake out your hands and get set."); }
       else if (calm && total >= 40 && gone >= Math.floor(total / 2) && t > 15 && !said.mid) { said.mid = 1; said.breath = 1; say(restCheer()); }
       else if (calm && total >= 45 && gone >= 12 && t > 25 && !said.breath) { said.breath = 1; say(pickCheer("breathe")); }
@@ -1238,6 +1311,7 @@
         ${S.settings.faith ? `<p class="wpray">${esc(PRAYERS.before)}</p>` : ""}
         <div class="banner stop small" style="margin:10px 0"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</div>
         ${p.limitNote ? `<div class="banner info small"><b>Your note:</b> ${esc(p.limitNote)}</div>` : ""}
+        ${easyWeek() && !w.comeback ? `<div class="banner info small"><b>Easy week.</b> Every 6th week on Serious lifting, the weights drop about 10%. Same moves, crisp reps, nothing grinding. You'll be back to full weight next week.</div>` : ""}
         ${w.comeback ? `<div class="banner info small"><b>Comeback week.</b> 2 sets of everything, lighter than usual. Finish feeling like you could do more.</div>` : ""}
       ${canSpeak ? `<div class="wvoice"><label class="check" style="margin:0"><input type="checkbox" id="vcoach" ${S.settings.voice ? "checked" : ""}><span><b>Voice coach</b><span class="small muted" style="display:block">Calls out each exercise and your rest so you can keep your phone down. Your screen stays on while it's running.</span></span></label><div class="row" style="margin-top:8px;align-items:center"><button class="btn small ghost" id="vtest">Test voice</button><a class="small" href="#/settings/voice">Change voice and encouragement</a></div></div>` : ""}
         <details class="wwarm"${focus || !A.warm.length ? " open" : ""}><summary><b>Warm up, about ${w.warmupMinutes} minutes</b><span class="small muted" id="wwarmn">${A.warm.length} of ${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).length} done</span></summary>${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).map((x, i) => `<label class="check"><input type="checkbox" data-warm="${i}" ${A.warm.includes(i) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</details>
@@ -1269,6 +1343,7 @@
       <button class="ex-hero" data-vid="${vid.id}" data-ex="${ex.id}" style="--pc:${pat(ex)[1]}" aria-label="Play video: ${esc(vid.title)}"><img loading="lazy" src="${thumbHQ(vid.id)}" alt=""><span class="play">${I.play}</span>
         <span class="num">${isPull ? "Pull up practice" : idx + 1}</span><span class="by">${esc(vid.ch)}</span><span class="donebadge">${I.check}</span></button>
       <div class="ex-head">${chip(ex)}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest ${esc(it.rest)}</span></div>
+      ${warmBlock(it)}
       ${it.play ? `<div class="playfor">${I.heart}<span><b>For the grandkids:</b> ${esc(it.play)}</span></div>` : ""}
       ${(() => { const t = weightTip(it); if (t) return `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>`;
         const n = !rec.sets.some(x => x.done) && nextStep(it);
@@ -1464,13 +1539,13 @@
           say(`Set ${doneN} done. ${cheerOn() ? pickCheer("setdone") : ""} Rest ${restS} seconds.`);
         }
         if (s.done) buzz(itemDone(rec) ? [30, 60, 30] : 25);
-        if (itemDone(rec)) { toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead()); autoAdvance(); }
+        if (itemDone(rec)) { exerciseRest(idx); autoAdvance(); }
         else if (isFocus()) drawStepNav();
       });
       if ($("[data-alldone]", card)) $("[data-alldone]", card).onclick = () => {
         rec.sets.forEach((s, si) => { s.done = true; fillReps(idx, s); const inp = $(`input[data-f=reps][data-s="${si}"]`, card); if (inp) inp.value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${si}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; });
         $$("[data-done]", card).forEach(b => { b.classList.add("on"); b.setAttribute("aria-pressed", "true"); });
-        save(); refresh(); buzz([30, 60, 30]); toast("Nice. On to the next one."); sayItem(nextOpen(0), doneLead());
+        save(); refresh(); buzz([30, 60, 30]); exerciseRest(idx);
         if (isFocus()) autoAdvance();
         else { const nx = card.closest(".wstep") && card.closest(".wstep").nextElementSibling; const ex = nx && $(".ex", nx); if (ex) ex.scrollIntoView({ behavior: "smooth", block: "start" }); }
       };
@@ -1484,6 +1559,7 @@
         if (!S.active) startSession(nextLabel());
         swapInSession(idx, newId); save(); toast(`Moved up to ${EX[newId].name}. Take the first set easy while you learn it.`); rerenderAt(idx);
       };
+      const pm = $("[data-plates]", card); if (pm) pm.onclick = () => plateModal(Number(pm.dataset.plates) || "");
       const sn = $("[data-stepno]", card);
       if (sn) sn.onclick = () => { S.settings.stepNo = Object.assign({}, S.settings.stepNo, { [rec.id]: strengthCount() }); save(); rerenderAt(idx); };
       if ($("[data-form]", card)) $("[data-form]", card).onclick = e => openForm(e.currentTarget.dataset.form, idx);
@@ -4355,7 +4431,8 @@
     }
     const cues = EX[it.id].cues || [], tip = S.settings.vtips !== false && cues.length ? ` Tip. ${cues[(S.sessions.length + idx) % cues.length]}` : "";
     const hold = holdPlan(it), wt = weightTip(it), ns = !wt && nextStep(it), heavy = wt ? ` ${wt.voice}` : ns ? ` ${ns.voice}` : "";
-    say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.${heavy}${tip}${hold ? " Tap start hold and I'll count you in." : ""}`);
+    const warm = warmups(it) ? " Do your warm-up sets first." : "";
+    say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.${heavy}${warm}${tip}${hold ? " Tap start hold and I'll count you in." : ""}`);
     midSetCue(idx, 40);
   }
   function fillVoices() {
@@ -4537,6 +4614,19 @@
     } catch (e) { log.push("crashed " + e.message); show(); }
   }
   const doneLead = () => cheerOn() ? pickCheer("exdone") : "Nice work.";
+  // Between exercises: a real rest before the next one. The coach names what's next, keeps the rest calm,
+  // and introduces the next exercise when the timer runs out (or right away if they tap Skip).
+  function exerciseRest(idx) {
+    const A = S.active; if (!A) return;
+    const nx = nextOpen(0), more = nx < A.items.length || (A.w.cardio && !A.cardioDone);
+    if (!more) { toast("Nice. That's the last one."); sayItem(nx, doneLead()); return; }
+    const it = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx], secs = it && it.heavy ? 150 : 90;
+    const nextName = nx < A.items.length ? EX[A.items[nx].id].name : EX[A.w.cardio.id].name;
+    clearMid();
+    restTimer(secs, null, skipped => { if (S.active) sayItem(nextOpen(0), skipped ? "" : "Rest's up."); }, nextName);
+    toast(`Nice. Rest ${secs} seconds, then ${nextName}.`);
+    say(`${doneLead()} Rest ${secs} seconds. ${nextName} is next.`);
+  }
   function nextOpen(from) { const A = S.active; for (let i = from; i < A.items.length; i++) if (!A.items[i].skip && !itemDone(A.items[i])) return i; return A.items.length; }
 
   // ---------- Comeback week ----------
@@ -4601,7 +4691,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 65</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 66</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
