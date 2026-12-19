@@ -382,7 +382,7 @@ const EXERCISES = [
     watch: ["Never go to failure. Stop with a rep or two in the tank."],
     easier: "scap_pull", harder: null },
 
-  { id: "band_pullup", name: "Band Assisted Pull Up", pattern: "pullup", lvl: 3, eq: [["pullupbar", "bands"]], stress: ["shoulders"],
+  { id: "band_pullup", name: "Band Assisted Pull Up", pattern: "pullup", lvl: 3, eq: [["pullupbar", "pullbands"], ["pullupbar", "bands"]], stress: ["shoulders"],
     dose: { reps: "3 to 5" },
     start: "Loop a thick band over the bar and put one foot or knee in it. Move to a thinner band as you get stronger.",
     videos: [V("Y2mBEsLHTi0", "Progressions to help you GET YOUR FIRST PULL UP (4 Exercises)", "Amanda Bisk"), V("r-3lDm5L_zA", "Negative pull up plus scap pull up", "PowerMonkeyFitness")],
@@ -966,6 +966,7 @@ const EQUIPMENT = [
   { id: "bench", label: "Weight bench" },
   { id: "barbell", label: "Barbell and squat rack with safety arms" },
   { id: "pullupbar", label: "Pull up bar (rated for your weight)" },
+  { id: "pullbands", label: "Pull up assistance bands (big loop bands)" },
   { id: "cable", label: "Lat pulldown or cable machine" },
   { id: "machines", label: "Gym machines (leg press, chest press)" },
   { id: "battlerope", label: "Battle rope" },

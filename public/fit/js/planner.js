@@ -250,8 +250,10 @@ const Planner = (() => {
     let pullup = null;
     if ((p.goals || []).includes("pullup") && minutes >= 20) {
       const pid = LADDERS.pullup[Math.max(1, Math.min(drive(p) === "all" ? 4 : 3, phase + tune(p).boost + (drive(p) === "all" ? 1 : 0))) - 1];
-      const ex = EX[pid];
-      if (available(p, ex)) pullup = { id: pid, sets: 3, ...(ex.dose.time ? { time: ex.dose.time } : { reps: ex.dose.reps }), rest: "90 seconds" };
+      // With assistance bands, the negative pull up stage trades off with band assisted pull ups: negatives on A, band work on the other days.
+      const pick2 = pid === "negative_pullup" && label !== "A" && available(p, EX.band_pullup) ? "band_pullup" : pid;
+      const ex = EX[pick2];
+      if (available(p, ex)) pullup = { id: pick2, sets: 3, ...(ex.dose.time ? { time: ex.dose.time } : { reps: ex.dose.reps }), rest: "90 seconds" };
     }
     let cardio = null;
     if (s.cardio) {
