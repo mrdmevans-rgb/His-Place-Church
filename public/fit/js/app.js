@@ -1160,6 +1160,31 @@
       show(); setTimeout(() => $("#pmw", bg).focus(), 50);
     });
   }
+  // One exercise's history, newest first. Opens from the History button so it never adds to the page.
+  function exHistory(id) {
+    return S.sessions.filter(ss => (ss.items || []).some(x => x.id === id && (x.sets || []).length)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0)
+      .map(ss => { const x = ss.items.find(y => y.id === id); return { date: ss.date, sets: x.sets, lb: Math.max(0, ...x.sets.map(z => Number(z.lb) || 0)), reps: x.sets.map(z => Number(z.reps) || 0) }; });
+  }
+  function historyModal(id) {
+    const ex = EX[id], h = exHistory(id), timed = !!(ex.dose && ex.dose.time), heavy = h.some(x => x.lb > 0);
+    const val = x => heavy ? x.lb : Math.max(...x.reps), unit = heavy ? "lb" : timed ? "seconds" : "reps";
+    const best = h.length ? h.reduce((m, x) => val(x) > val(m) ? x : m, h[0]) : null, first = h[h.length - 1];
+    const line = x => x.sets.map(z => (heavy && Number(z.lb) ? `${Number(z.lb)} lb x ` : "") + `${Number(z.reps) || 0}${timed ? " sec" : ""}`).join(", ");
+    let chart = "";
+    const pts = h.slice(0, 12).reverse();
+    if (pts.length >= 2) {
+      const W = 300, H = 90, vs = pts.map(val), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
+      const xy = pts.map((x, i) => [12 + i * (W - 24) / (pts.length - 1), H - 14 - (val(x) - lo) / span * (H - 30)]);
+      chart = `<svg class="hchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(unit)} over your last ${pts.length} workouts"><polyline points="${xy.map(q => q.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${xy.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>`).join("")}<text x="12" y="${H - 1}" class="hlab">${esc(fmtDate(pts[0].date))}</text><text x="${W - 12}" y="${H - 1}" text-anchor="end" class="hlab">${esc(fmtDate(pts[pts.length - 1].date))}</text></svg>`;
+    }
+    modal(`${chip(ex)}<h2 style="margin-top:8px">${esc(ex.name)}</h2><p class="small muted" style="margin-top:-4px">Your history</p>
+      ${h.length ? `<div class="stiles">${[[h.length, h.length === 1 ? "time done" : "times done"], [`${val(best)}`, `best, ${unit}`], [first && val(first) !== val(h[0]) ? `${val(h[0]) > val(first) ? "+" : ""}${Math.round((val(h[0]) - val(first)) * 10) / 10}` : "0", `since your first time`]].map(([b, l]) => `<div class="stile"><b>${esc(String(b))}</b><span>${esc(l)}</span></div>`).join("")}</div>
+        ${chart}
+        <ul class="list hlist">${h.slice(0, 10).map(x => `<li class="row between"><span class="small"><b>${esc(fmtDate(x.date))}</b></span><span class="small muted" style="text-align:right">${esc(line(x))}</span></li>`).join("")}</ul>
+        ${h.length > 10 ? `<p class="tiny muted">Showing your last 10 of ${h.length}.</p>` : ""}`
+      : `<p class="small">Nothing logged for this one yet. Once you check off a set, it shows up here.</p>`}
+      <button class="btn block" data-close style="margin-top:12px">Close</button>`);
+  }
   // Strength history: the heaviest weight logged for each exercise in each workout, oldest first.
   const topLb = it => Math.max(0, ...(it.sets || []).map(z => Number(z.lb) || 0));
   function liftLog(skip) {
@@ -1311,6 +1336,7 @@
         ${S.settings.faith ? `<p class="wpray">${esc(PRAYERS.before)}</p>` : ""}
         <div class="banner stop small" style="margin:10px 0"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</div>
         ${p.limitNote ? `<div class="banner info small"><b>Your note:</b> ${esc(p.limitNote)}</div>` : ""}
+        ${S.settings.superset && !w.comeback && w.items.length > 1 ? `<div class="banner info small"><b>Supersets are on.</b> Exercises 1 and 2 go back to back with no rest between them, then you rest. Same for 3 and 4. Turn it off in Settings, Workouts.</div>` : ""}
         ${easyWeek() && !w.comeback ? `<div class="banner info small"><b>Easy week.</b> Every 6th week on Serious lifting, the weights drop about 10%. Same moves, crisp reps, nothing grinding. You'll be back to full weight next week.</div>` : ""}
         ${w.comeback ? `<div class="banner info small"><b>Comeback week.</b> 2 sets of everything, lighter than usual. Finish feeling like you could do more.</div>` : ""}
       ${canSpeak ? `<div class="wvoice"><label class="check" style="margin:0"><input type="checkbox" id="vcoach" ${S.settings.voice ? "checked" : ""}><span><b>Voice coach</b><span class="small muted" style="display:block">Calls out each exercise and your rest so you can keep your phone down. Your screen stays on while it's running.</span></span></label><div class="row" style="margin-top:8px;align-items:center"><button class="btn small ghost" id="vtest">Test voice</button><a class="small" href="#/settings/voice">Change voice and encouragement</a></div></div>` : ""}
@@ -1342,7 +1368,7 @@
     return `<div class="ex${itemDone(rec) ? " complete" : ""}" data-idx="${idx}">
       <button class="ex-hero" data-vid="${vid.id}" data-ex="${ex.id}" style="--pc:${pat(ex)[1]}" aria-label="Play video: ${esc(vid.title)}"><img loading="lazy" src="${thumbHQ(vid.id)}" alt=""><span class="play">${I.play}</span>
         <span class="num">${isPull ? "Pull up practice" : idx + 1}</span><span class="by">${esc(vid.ch)}</span><span class="donebadge">${I.check}</span></button>
-      <div class="ex-head">${chip(ex)}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest ${esc(it.rest)}</span></div>
+      <div class="ex-head">${chip(ex)}${ssTag(idx) ? ` <span class="pill sspill">${ssTag(idx)}</span>` : ""}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest ${esc(it.rest)}</span></div>
       ${warmBlock(it)}
       ${it.play ? `<div class="playfor">${I.heart}<span><b>For the grandkids:</b> ${esc(it.play)}</span></div>` : ""}
       ${(() => { const t = weightTip(it); if (t) return `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>`;
@@ -1358,7 +1384,7 @@
       ${holdPlan(it) ? `<button class="btn small block primary" data-hold style="margin-top:6px">${I.clock} Start ${holdPlan(it).secs} second hold${holdPlan(it).sides > 1 ? ", each side" : ""}</button>` : ""}
       ${formOk(ex.id) ? `<button class="btn small block ghost" data-form="${ex.id}" style="margin-top:6px">${I.coach} Check my form with the camera${FORM_EVERYONE ? "" : ` <span class="pill">Beta</span>`}</button>` : ""}
       <button class="btn small block alldone" data-alldone style="margin-top:6px">${I.check} All sets done</button>
-      <div class="row" style="margin-top:6px"><button class="btn small ghost grow" data-skipit>Skip</button><button class="btn small ghost grow" data-adjust>Swap</button></div>
+      <div class="row" style="margin-top:6px"><button class="btn small ghost grow" data-skipit>Skip</button><button class="btn small ghost grow" data-adjust>Swap</button><button class="btn small ghost grow" data-hist>History</button></div>
       </div></div>`;
   }
 
@@ -1533,13 +1559,14 @@
         btn.classList.toggle("on", s.done); btn.setAttribute("aria-pressed", s.done); save(); refresh();
         const itP = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx];
         const restS = itP && itP.heavy ? 150 : Planner.phaseFor(A.week) === 1 ? 75 : 60, name = EX[rec.id].name, doneN = rec.sets.filter(x => x.done).length;
-        if (s.done && !itemDone(rec)) {
+        const ss = s.done && ssAfterSet(idx, restS);
+        if (!ss && s.done && !itemDone(rec)) {
           const last = cheerOn() && doneN + 1 === rec.sets.length;
           restTimer(restS, last ? `Rest's up. ${pickCheer("lastset").replace("{n}", name)}` : `Rest's up. Set ${doneN + 1} of ${name}. Go when you're ready.`, skipped => midSetCue(idx, skipped ? 20 : 25));
           say(`Set ${doneN} done. ${cheerOn() ? pickCheer("setdone") : ""} Rest ${restS} seconds.`);
         }
         if (s.done) buzz(itemDone(rec) ? [30, 60, 30] : 25);
-        if (itemDone(rec)) { exerciseRest(idx); autoAdvance(); }
+        if (!ss && itemDone(rec)) { exerciseRest(idx); autoAdvance(); }
         else if (isFocus()) drawStepNav();
       });
       if ($("[data-alldone]", card)) $("[data-alldone]", card).onclick = () => {
@@ -1551,6 +1578,7 @@
       };
       if ($("[data-adjust]", card)) $("[data-adjust]", card).onclick = () => adjustModal(rec.id, { idx });
       if ($("[data-skipit]", card)) $("[data-skipit]", card).onclick = () => skipModal(idx);
+      if ($("[data-hist]", card)) $("[data-hist]", card).onclick = () => historyModal(rec.id);
       if ($("[data-hold]", card)) $("[data-hold]", card).onclick = () => startHold(idx);
       const su = $("[data-stepup]", card);
       if (su) su.onclick = () => {
@@ -2082,9 +2110,10 @@
       <p class="small"><b>Start with:</b> ${esc(ex.start)}</p>${!Planner.available(P(), ex) ? `<div class="banner info small">Not in your plan right now because of your equipment, limitations, or floor setting.</div>` : ""}
       ${videos(ex)}${tips(ex).replace("<details class=\"tips\">", "<details class=\"tips\" open>")}
       ${formOk(ex.id) ? `<button class="btn small block ghost" data-form style="margin:8px 0">${I.coach} Check my form with the camera${FORM_EVERYONE ? "" : ` <span class="pill">Beta</span>`}</button>` : ""}
-      <div class="swaps">${ex.easier ? `<button class="btn small ghost" data-open2="${ex.easier}">Easier: ${esc(EX[ex.easier].name)}</button>` : ""}${ex.harder ? `<button class="btn small ghost" data-open2="${ex.harder}">Harder: ${esc(EX[ex.harder].name)}</button>` : ""}</div>`, (bg, close) => {
+      <div class="swaps">${exHistory(id).length ? `<button class="btn small" data-hist2>${I.log} Your history</button>` : ""}${ex.easier ? `<button class="btn small ghost" data-open2="${ex.easier}">Easier: ${esc(EX[ex.easier].name)}</button>` : ""}${ex.harder ? `<button class="btn small ghost" data-open2="${ex.harder}">Harder: ${esc(EX[ex.harder].name)}</button>` : ""}</div>`, (bg, close) => {
       $$("[data-vid]", bg).forEach(b => b.onclick = () => { close(); playVideo(b.dataset.vid, b.dataset.ex); });
       $$("[data-open2]", bg).forEach(b => b.onclick = () => { close(); openExercise(b.dataset.open2); });
+      if ($("[data-hist2]", bg)) $("[data-hist2]", bg).onclick = () => { close(); historyModal(id); };
       if ($("[data-form]", bg)) $("[data-form]", bg).onclick = () => { close(); openForm(id); };
     });
   }
@@ -2288,12 +2317,15 @@
       <section class="sset" data-sec="workout"><div class="card"><h3>During workouts</h3>
         <label class="check"><input type="checkbox" id="fo" ${S.settings.focus !== false ? "checked" : ""}><span>One exercise at a time<span class="small muted" style="display:block">Big buttons, swipe between exercises, and it moves on by itself when you finish one. Turn off to see the whole workout on one page.</span></span></label>
         <label class="check"><input type="checkbox" id="tg" ${S.settings.together !== false ? "checked" : ""}><span>Work out together<span class="small muted" style="display:block">When an accountability partner is working out at the same time, you'll see each other and can send a cheer. Needs sharing workouts turned on.</span></span></label>
+        <label class="check"><input type="checkbox" id="ssu" ${S.settings.superset ? "checked" : ""}><span>Supersets to save time<span class="small muted" style="display:block">Pairs your exercises, 1 with 2 and 3 with 4. Do one set of each back to back, then rest. Cuts about a third off your workout without making it easier.</span></span></label>
         <label class="check"><input type="checkbox" id="bz" ${S.settings.buzz !== false ? "checked" : ""}><span>Buzz when I check off a set<span class="small muted" style="display:block">On phones that can vibrate. Most iPhones can't do this from a web app.</span></span></label></div>
       ${voiceCard()}</section>
       <section class="sset" data-sec="display"><div class="card"><h3>Display</h3>
         <label class="check"><input type="checkbox" id="th" ${S.settings.theme === "light" ? "checked" : ""}><span>Light mode</span></label>
         <p class="lbl" style="margin-top:10px">Color</p>
         <div class="swatches" role="radiogroup" aria-label="App color">${ACCENTS.map(([k, name, d, l]) => `<button class="swatch${(S.settings.accent || "green") === k ? " on" : ""}" data-acc="${k}" role="radio" aria-checked="${(S.settings.accent || "green") === k}" style="--sw:${S.settings.theme === "light" ? l : d}"><i>${I.check}</i>${name}</button>`).join("")}</div>
+        <p class="lbl" style="margin-top:10px">Text size</p>
+        <div class="seg tsgrid" id="tsize">${[[0, "Standard"], [1, "Large"], [2, "Larger"], [3, "Largest"]].map(([v, l]) => `<button data-ts="${v}" class="${(Number(S.settings.textSize) || 0) === v ? "on" : ""}" style="font-size:${[0.85, 0.95, 1.05, 1.15][v]}rem">${l}</button>`).join("")}</div>
         <label class="check"><input type="checkbox" id="ez" ${S.settings.easy ? "checked" : ""}><span>Easy Read: bigger text and buttons, stronger contrast, and less motion</span></label>
         <label class="check"><input type="checkbox" id="fa" ${S.settings.faith ? "checked" : ""}><span>Show daily scripture and prayers</span></label></div>
 </section>
@@ -2317,12 +2349,14 @@
     $("#fo").onchange = e => { S.settings.focus = e.target.checked; save(); };
     $("#tg").onchange = e => { S.settings.together = e.target.checked; save(); };
     $("#bz").onchange = e => { S.settings.buzz = e.target.checked; save(); if (e.target.checked) buzz(30); };
+    $("#ssu").onchange = e => { S.settings.superset = e.target.checked; save(); toast(e.target.checked ? "Supersets are on for your next workout." : "Supersets are off."); };
     if (arg === "why") setTimeout(() => { const w = $("#whyEdit"); if (w) { w.scrollIntoView({ block: "center" }); w.focus(); } }, 150);
     $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); $$("[data-acc]").forEach(b => { const a = ACCENTS.find(x => x[0] === b.dataset.acc); b.style.setProperty("--sw", S.settings.theme === "light" ? a[3] : a[2]); }); };
     $$("[data-acc]").forEach(b => b.onclick = () => {
       S.settings.accent = b.dataset.acc === "green" ? undefined : b.dataset.acc; applyTheme(); save();
       $$("[data-acc]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); });
     });
+    $$("#tsize [data-ts]").forEach(b => b.onclick = () => { S.settings.textSize = Number(b.dataset.ts); applyTheme(); save(); $$("#tsize [data-ts]").forEach(x => x.classList.toggle("on", x === b)); toast(`Text size: ${b.textContent}.`); });
     $("#ez").onchange = e => { S.settings.easy = e.target.checked; applyTheme(); save(); toast(e.target.checked ? "Easy Read is on." : "Easy Read is off."); };
     $("#fa").onchange = e => { S.settings.faith = e.target.checked; save(); };
     $("#restart").onclick = () => { if (confirm("Start your plan over at week 1? Your history stays.")) { S.plan.startDate = todayISO(); save(); toast("Back to week 1."); } };
@@ -2347,7 +2381,7 @@
     ["plan", "My plan", "plan", () => `${S.plan ? S.plan.strengthDays + " workouts a week, about " + S.plan.minutes + " minutes" : "Your schedule and goals"}. Your why.`],
     ["workout", "Workouts and voice coach", "coach", () => `${S.settings.focus !== false ? "One exercise at a time" : "Whole workout on one page"}. Voice coach ${S.settings.voice ? "on" : "off"}.`],
     ["remind", "Reminders and calendar", "bell", "Workout reminders, nudges, and calendar alerts."],
-    ["display", "Look and feel", "star", () => `${S.settings.theme === "light" ? "Light" : "Dark"} mode, ${(ACCENTS.find(a => a[0] === (S.settings.accent || "green")) || ["", "Green"])[1].toLowerCase()}${S.settings.easy ? ", Easy Read" : ""}.`],
+    ["display", "Look and feel", "star", () => `${S.settings.theme === "light" ? "Light" : "Dark"} mode, ${(ACCENTS.find(a => a[0] === (S.settings.accent || "green")) || ["", "Green"])[1].toLowerCase()}${Number(S.settings.textSize) ? ", " + ["", "large", "larger", "largest"][S.settings.textSize] + " text" : ""}${S.settings.easy ? ", Easy Read" : ""}.`],
     ["account", "Account and sharing", "group", () => S.community.token && S.community.user ? `Signed in as ${S.community.user.display}.` : "Sign in to back up and sync."],
     ["data", "Your data and privacy", "shield", "Back up, restore, and the fine print."]
   ];
@@ -4614,6 +4648,32 @@
     } catch (e) { log.push("crashed " + e.message); show(); }
   }
   const doneLead = () => cheerOn() ? pickCheer("exdone") : "Nice work.";
+  // Supersets: exercises 1 and 2 are a pair, then 3 and 4, and so on. One set of each back to back, then one rest.
+  // Saves time without making the workout easier. Pull up practice and cardio stay on their own.
+  function ssPartner(idx) {
+    const A = S.active; if (!S.settings.superset || !A || A.w.comeback) return -1;
+    const n = A.w.items.length; if (idx >= n) return -1;
+    const j = idx % 2 ? idx - 1 : idx + 1; if (j >= n) return -1;
+    return A.items[j] && !A.items[j].skip && !(A.items[idx] || {}).skip ? j : -1;
+  }
+  const ssTag = idx => ssPartner(idx) < 0 ? "" : `Superset ${Math.floor(idx / 2) + 1}, ${idx % 2 ? "second" : "first"}`;
+  function goToEx(i) {
+    if (isFocus()) showStep(stepOf(i));
+    else { const c = $(`.ex[data-idx="${i}"]`); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  }
+  // After a set in a superset. Returns true when it took care of what comes next.
+  function ssAfterSet(idx, restS) {
+    const j = ssPartner(idx); if (j < 0) return false;
+    const A = S.active, me = A.items[idx], pr = A.items[j];
+    if (itemDone(pr)) return false;
+    const mine = me.sets.filter(x => x.done).length, theirs = pr.sets.filter(x => x.done).length, pname = EX[pr.id].name;
+    if (theirs < mine) { say(`Set ${mine} done. Now ${pname}, set ${theirs + 1}. No rest.`); toast(`Now ${pname}. No rest.`); setTimeout(() => goToEx(j), 400); return true; }
+    const first = Math.min(idx, j), nx = !itemDone(A.items[first]) ? first : first === idx ? j : idx;
+    const nname = EX[A.items[nx].id].name, round = A.items[nx].sets.filter(x => x.done).length + 1;
+    restTimer(restS, `Rest's up. Round ${round}. Start with ${nname}.`, () => { if (S.active) goToEx(nx); }, nname);
+    say(`That's round ${mine}. ${cheerOn() ? pickCheer("setdone") : ""} Rest ${restS} seconds.`);
+    return true;
+  }
   // Between exercises: a real rest before the next one. The coach names what's next, keeps the rest calm,
   // and introduces the next exercise when the timer runs out (or right away if they tap Skip).
   function exerciseRest(idx) {
@@ -4691,7 +4751,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 66</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 67</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -4931,7 +4991,7 @@
 
   // Accent colors people can pick: [key, name, dark mode color, light mode color]. Must match the CSS.
   const ACCENTS = [["green", "Green", "#9be15d", "#2f9e44"], ["purple", "Purple", "#b794ff", "#7c3aed"], ["pink", "Pink", "#ff8cc6", "#c2185b"], ["orange", "Orange", "#ff7a1a", "#c2410c"], ["blue", "Blue", "#7f9cff", "#2952cc"], ["gold", "Gold", "#ffc542", "#946200"]];
-  function applyTheme() { document.documentElement.dataset.theme = S.settings.theme; if (S.settings.accent && S.settings.accent !== "green") document.documentElement.dataset.accent = S.settings.accent; else delete document.documentElement.dataset.accent; document.documentElement.classList.toggle("easy", !!S.settings.easy); const m = $('meta[name="theme-color"]'); if (m) m.content = S.settings.theme === "light" ? "#f2f2f7" : "#000000"; }
+  function applyTheme() { document.documentElement.dataset.theme = S.settings.theme; if (S.settings.accent && S.settings.accent !== "green") document.documentElement.dataset.accent = S.settings.accent; else delete document.documentElement.dataset.accent; document.documentElement.classList.toggle("easy", !!S.settings.easy); [1, 2, 3].forEach(n => document.documentElement.classList.toggle("ts" + n, Number(S.settings.textSize) === n)); const m = $('meta[name="theme-color"]'); if (m) m.content = S.settings.theme === "light" ? "#f2f2f7" : "#000000"; }
 
   // ---------- Opened from a notification ----------
   function showNotice(title, body) {
