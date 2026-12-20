@@ -416,19 +416,27 @@ export function Gatherings() {
 
 /* ======================= Weekly reading ======================= */
 const mondayOf = (d = new Date()) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return localISO(x) }
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const dayLines = (days) => (Array.isArray(days) ? days.map((d) => `${d.day}: ${d.passage}`).join('\n') : '')
-const linesToDays = (text) => (text || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l, i) => {
+const questionLines = (days) => (Array.isArray(days) ? days.filter((d) => d.question).map((d) => `${d.day}: ${d.question}`).join('\n') : '')
+const splitLine = (l, i) => {
   const m = l.match(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*:\s*(.+)$/i)
-  return m ? { day: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), passage: m[2].trim() } : { day: WEEKDAYS[i] || `Day ${i + 1}`, passage: l }
-})
+  return m ? { day: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), text: m[2].trim() } : { day: WEEKDAYS[i] || `Day ${i + 1}`, text: l }
+}
+const lines = (text) => (text || '').split('\n').map((l) => l.trim()).filter(Boolean)
+// Daily readings, with each day's question (if any) stored alongside it.
+const linesToDays = (text, questions) => {
+  const qs = Object.fromEntries(lines(questions).map(splitLine).map((q) => [q.day, q.text]))
+  return lines(text).map(splitLine).map(({ day, text: passage }) => (qs[day] ? { day, passage, question: qs[day].slice(0, 500) } : { day, passage }))
+}
+// Today's day name, Monday through Saturday. Sunday is a catch-up day.
+const dayName = () => { const dow = new Date().getDay(); return dow >= 1 && dow <= 6 ? WEEKDAYS[dow - 1] : null }
 
 function DayList({ w, isCurrent, doneDays, onToggle, readersByDay = {}, sharing, onShare }) {
   const me = useMe()
   const { name } = usePeople()
   if (!w.days?.length) return null
-  const dow = new Date().getDay() // 0 Sunday ... 6 Saturday
-  const todayName = isCurrent && dow >= 1 && dow <= 5 ? WEEKDAYS[dow - 1] : null
+  const todayName = isCurrent ? dayName() : null
   const checks = isCurrent && onToggle
   return (
     <>
@@ -440,6 +448,7 @@ function DayList({ w, isCurrent, doneDays, onToggle, readersByDay = {}, sharing,
               {checks && <input type="checkbox" checked={done} onChange={() => onToggle(d.day, !done)} aria-label={`I read ${d.day}'s reading, ${d.passage}`} />}
               <span className="m-day">{d.day === todayName ? 'Today' : d.day}</span>
               <a href={gatewayUrl(d.passage)} target="_blank" rel="noopener noreferrer">{d.passage}</a>
+              {d.day === todayName && d.question && <span className="m-day-question"><strong>Today's question: </strong>{d.question}</span>}
               {(readersByDay[d.day] || []).length > 0 && (
                 <span className="m-day-readers">Read by {nameList((readersByDay[d.day] || []).map((id) => (id === me.profile.id ? 'you' : (name(id) || 'a member').split(' ')[0])))}</span>
               )}
@@ -451,15 +460,14 @@ function DayList({ w, isCurrent, doneDays, onToggle, readersByDay = {}, sharing,
       {checks && onShare && (sharing
         ? <p className="p-small m-share-reading">Your church family can see the days you've read. <button type="button" className="p-link" onClick={() => onShare(false)}>Keep my check marks private</button></p>
         : <p className="p-small m-share-reading">Only you see your check marks right now. Sharing them lets others know you're reading along, even if you don't post. <button type="button" className="p-link" onClick={() => onShare(true)}>Let others see when I've read</button></p>)}
-      {isCurrent && (dow === 0 || dow === 6) && <p className="p-small">It's the weekend. Catch up on anything you missed, and share what stood out below.</p>}
+      {isCurrent && new Date().getDay() === 0 && <p className="p-small">It's Sunday, a day to catch up. Read anything you missed, and share what stood out below.</p>}
     </>
   )
 }
 
-// Today's weekday name if it's one of this week's readings, else null.
+// Today's day name if it's one of this week's readings, else null.
 const todayReading = (w) => {
-  const dow = new Date().getDay()
-  const d = dow >= 1 && dow <= 5 ? WEEKDAYS[dow - 1] : null
+  const d = dayName()
   return d && (w.days || []).some((x) => x.day === d) ? d : null
 }
 
@@ -493,12 +501,13 @@ export function Reading() {
   const fields = [
     { name: 'week_of', label: 'Week starting (Monday)', type: 'date', required: true, default: mondayOf(), half: true },
     { name: 'passage', label: 'Passage for the week', required: true, half: true, placeholder: 'John 1-5', max: 120 },
-    { name: 'days', label: 'Daily readings', type: 'textarea', rows: 5, help: 'One per line, like Monday: John 1' },
+    { name: 'days', label: 'Daily readings', type: 'textarea', rows: 6, help: 'One per line, Monday through Saturday, like Monday: John 1' },
+    { name: 'day_questions', label: 'A question for each day', type: 'textarea', rows: 6, help: 'One per line, like Monday: What did Jesus mean by born again?' },
     { name: 'note', label: 'A short introduction', type: 'textarea', rows: 3 },
-    { name: 'question', label: 'A question to think about', max: 500 },
+    { name: 'question', label: 'A question for the whole week', max: 500 },
   ]
   const save = async (v) => {
-    const payload = { week_of: v.week_of, passage: v.passage, note: v.note || '', question: v.question || '', days: linesToDays(v.days) }
+    const payload = { week_of: v.week_of, passage: v.passage, note: v.note || '', question: v.question || '', days: linesToDays(v.days, v.day_questions) }
     const { error } = editing === 'new' ? await supabase.from('reading_weeks').insert(payload) : await supabase.from('reading_weeks').update(payload).eq('id', editing.id)
     if (error) return /duplicate/.test(error.message) ? 'That week already has a reading.' : error
     setEditing(null); setMsg('Saved.'); reload(); return null
@@ -542,7 +551,7 @@ export function Reading() {
         <div className="p-item-head"><h3>{label || `Week of ${fmtDate(w.week_of)}: `}{w.passage}</h3>{!label?.startsWith('Starting') && <Badge tone="info">{readers.length} read it</Badge>}</div>
         {w.note && <p className="p-pre">{w.note}</p>}
         <DayList w={w} isCurrent={big} doneDays={doneDays} onToggle={big ? toggleDay : null} readersByDay={big ? readersByDay : {}} sharing={sharing} onShare={big ? share : null} />
-        {w.question && <Notice tone="info"><strong>Think about: </strong>{w.question}</Notice>}
+        {w.question && <Notice tone="info"><strong>For the whole week: </strong>{w.question}</Notice>}
         {!label?.startsWith('Starting') && (
           <div className="m-lesson-bar">
             <button className={`button ${iDid ? 'button-secondary' : 'button-primary'}`} onClick={toggle}>{iDid ? "I've read it this week" : 'Mark the week as read'}</button>
@@ -550,7 +559,7 @@ export function Reading() {
           </div>
         )}
         {readers.length > 0 && <div className="p-meta">Read by {readers.map((r) => name(r.user_id)).filter(Boolean).join(', ')}</div>}
-        {big && me.profile.remind_hour == null && <p className="p-small m-remind-hint">Want a nudge each weekday? <Link to="/portal/account#reminders">Get a reading reminder on your phone</Link></p>}
+        {big && me.profile.remind_hour == null && <p className="p-small m-remind-hint">Want a daily nudge? <Link to="/portal/account#reminders">Get a reading reminder on your phone</Link></p>}
         {big && <><h4 className="p-sub">What stood out to you?</h4><Thread table="reading_comments" fk="week_id" parentId={w.id} placeholder="Share what stood out to you" days={w.days?.length ? w.days : null} defaultDay={todayReading(w)} /></>}
         <StaffActions w={w} />
       </div>
@@ -558,11 +567,11 @@ export function Reading() {
   }
   return (
     <>
-      <PageHead title="Read together" intro="One reading each weekday, the same passage for the whole church. Read it, mark the week done, and share what God showed you.">
+      <PageHead title="Read together" intro="One reading a day, Monday through Saturday, the same passage for the whole church. Read it, mark the week done, and share what God showed you.">
         {me.isStaff && !editing && <button className="button button-secondary" onClick={() => { setEditing('new'); setMsg('') }}>Plan a week</button>}
       </PageHead>
       <Notice tone="success">{msg}</Notice>
-      {editing && <div className="p-card"><Form key={editing === 'new' ? 'new' : editing.id} fields={fields} initial={editing === 'new' ? {} : { ...editing, days: dayLines(editing.days) }} onSubmit={save} onCancel={() => setEditing(null)} submitLabel="Save" /></div>}
+      {editing && <div className="p-card"><Form key={editing === 'new' ? 'new' : editing.id} fields={fields} initial={editing === 'new' ? {} : { ...editing, days: dayLines(editing.days), day_questions: questionLines(editing.days) }} onSubmit={save} onCancel={() => setEditing(null)} submitLabel="Save" /></div>}
       {current ? <Week w={current} big label="This week: " />
         : next ? <Week w={next} label={`Starting ${fmtDate(next.week_of)}: `} />
         : <Empty>No reading planned yet.{me.isStaff ? ' Use "Plan a week" to start.' : ''}</Empty>}

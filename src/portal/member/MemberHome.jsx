@@ -140,11 +140,11 @@ export default function MemberHome() {
         <div className="p-card">
           <h2 className="p-card-title">This week's reading</h2>
           {d.reading ? (() => {
-            const dow = new Date().getDay()
-            const todays = dow >= 1 && dow <= 5 ? d.reading.days?.[dow - 1] : null
+            const dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]
+            const todays = (d.reading.days || []).find((x) => x.day === dayName)
             return <>
               <p><strong>{d.reading.passage}</strong></p>
-              {todays ? <p>Today: <a href={gatewayUrl(todays.passage)} target="_blank" rel="noopener noreferrer">{todays.passage}</a></p> : <PassageLinks passage={d.reading.passage} />}
+              {todays ? <><p>Today: <a href={gatewayUrl(todays.passage)} target="_blank" rel="noopener noreferrer">{todays.passage}</a></p>{todays.question && <p className="p-small">{todays.question}</p>}</> : <PassageLinks passage={d.reading.passage} />}
               <p><Link to="/portal/read">Read together and share</Link></p>
             </>
           })() : d.nextReading ? <><p>Starts {fmtDate(d.nextReading.week_of)}: <strong>{d.nextReading.passage}</strong></p><p><Link to="/portal/read">See the plan</Link></p></> : <p className="p-muted">Coming soon.</p>}

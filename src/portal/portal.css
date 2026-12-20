@@ -594,3 +594,8 @@
 .m-move span { white-space: nowrap; }
 @media (max-width: 600px) { .m-move { flex-basis: 100%; } .m-move select { flex: 1; max-width: none; min-height: 40px; font-size: 15px; } }
 .m-actions:has(.m-move) { flex-wrap: wrap; row-gap: 8px; }
+
+/* Read together: a question for each day's reading */
+.m-day-question { flex-basis: 100%; margin-left: 32px; font-size: 14px; font-weight: 400; color: var(--ink); line-height: 1.45; }
+.m-days:not(.m-days-check) .m-day-question { margin-left: 0; }
+.m-day-q { margin: 0 0 12px; padding: 10px 12px; background: var(--paper); border-left: 3px solid var(--oxblood); border-radius: 6px; line-height: 1.5; }

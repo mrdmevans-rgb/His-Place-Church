@@ -267,10 +267,11 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
               </button>
               {open && (
                 <div className="m-day-talk-body p-comments">
+                  {d.question && <p className="m-day-q"><strong>Question for {d.day === defaultDay ? 'today' : d.day}: </strong>{d.question}</p>}
                   {list.length ? renderList(list) : <p className="p-small m-day-empty">No one has shared about {d.passage} yet. Be the first.</p>}
                   <form className="p-comment-form" onSubmit={(e) => postToDay(e, d.day)}>
                     <label className="sr-only" htmlFor={id}>Share what stood out to you in {d.passage}</label>
-                    <GrowText id={id} minRows={3} value={dayBody[d.day] || ''} maxLength={max} placeholder={`Share what stood out to you in ${d.passage}`} onChange={(e) => setDayBody((b) => ({ ...b, [d.day]: e.target.value }))} onSubmitKey={() => postToDay(null, d.day)} />
+                    <GrowText id={id} minRows={3} value={dayBody[d.day] || ''} maxLength={max} placeholder={d.question ? `Share your answer, or anything that stood out to you in ${d.passage}` : `Share what stood out to you in ${d.passage}`} onChange={(e) => setDayBody((b) => ({ ...b, [d.day]: e.target.value }))} onSubmitKey={() => postToDay(null, d.day)} />
                     <div className="m-form-actions"><button className="button button-secondary">Post</button></div>
                   </form>
                 </div>

@@ -8,7 +8,7 @@ const JOIN = 'https://www.hpcchurch.church/join'
 
 // What's in the portal, in plain words. Keep this to things every member can use.
 const FEATURES = [
-  'Read the Bible together each weekday',
+  'Read the Bible together six days a week',
   'Share prayer needs and pray for others',
   'Bible studies and year-long devotionals',
   'Ask the Pastor your questions',

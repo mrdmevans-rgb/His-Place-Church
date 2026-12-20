@@ -17,7 +17,7 @@ export function checkinNote(n, { first, reading }) {
   const link = `${site()}/portal`
   const readingLine1 = reading
     ? `Right now we're reading ${reading} together, and it's been so good to see people encouraging each other along the way. You don't have to write anything long or have it all figured out. Even just reading along with us is a great place to start.`
-    : `We read a little of the Bible together each weekday, and it's been so good to see people encouraging each other along the way. You don't have to write anything long or have it all figured out. Even just reading along with us is a great place to start.`
+    : `We read a little of the Bible together six days a week, and it's been so good to see people encouraging each other along the way. You don't have to write anything long or have it all figured out. Even just reading along with us is a great place to start.`
   const readingLine2 = reading
     ? `This week we're reading ${reading}, and you'd be welcome to jump right in, even if you just read along.`
     : `You'd be welcome to jump right back in anytime, even if you just read along.`

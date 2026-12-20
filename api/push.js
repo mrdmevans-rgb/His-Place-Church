@@ -11,7 +11,6 @@ import webpush from 'web-push'
 import { MEMBER_ROLES, db as getDb, json, readBody } from './_email.js'
 
 const TZ = 'America/New_York'
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
 class Fail extends Error { constructor(msg, status = 400) { super(msg); this.status = status } }
 const run = async (q) => { const { data, error } = await q; if (error) throw new Error(error.message); return data }
 
@@ -73,7 +72,6 @@ async function signedIn(db, req) {
 
 async function tick(db) {
   const now = easternNow()
-  if (!WEEKDAYS.includes(now.weekday)) return { ok: true, skipped: 'weekend' }
   const week = await run(db.from('reading_weeks').select('id, days').eq('week_of', now.monday).maybeSingle())
   const today = (week?.days || []).find((d) => d.day === now.weekday)
   if (!today) return { ok: true, skipped: 'no reading today' }
@@ -91,7 +89,7 @@ async function tick(db) {
   const claimed = await run(db.from('portal_push_log').upsert(due.map((user_id) => ({ user_id, kind: 'reading', day: now.date })), { onConflict: 'user_id,kind,day', ignoreDuplicates: true }).select('user_id'))
   const sent = await sendTo(db, claimed.map((r) => r.user_id), {
     title: `Today's reading: ${today.passage}`,
-    body: 'Read along with your church family, then share what stood out to you.',
+    body: today.question ? `Today's question: ${today.question}` : 'Read along with your church family, then share what stood out to you.',
     url: '/portal/read',
     tag: `reading-${now.date}`,
   })
