@@ -302,11 +302,11 @@ function Reminders() {
   return (
     <div className="p-card" id="reminders">
       <h2 className="p-card-title">Phone reminders (optional)</h2>
-      <p>Get a gentle reminder for each weekday's Read together reading, at a time you pick. You can also hear when someone replies to you. Reminders skip any day you've already checked off.</p>
+      <p>Get a gentle reminder for each day's Read together reading, Monday through Saturday, at a time you pick. You can also hear when someone replies to you. Reminders skip any day you've already checked off.</p>
       {msg[0] && <Notice tone={msg[1]}>{msg[0]}</Notice>}
       <div className="m-remind-row">
         <label htmlFor="remind-hour"><strong>Daily reading reminder</strong></label>
-        <select id="remind-hour" value={hour ?? ''} disabled={busy} onChange={(e) => saveProfile({ remind_hour: e.target.value === '' ? null : Number(e.target.value) }, e.target.value === '' ? 'Daily reminders are off.' : `Saved. Reminders come at ${hourLabel(Number(e.target.value))} Eastern on weekdays.`)}>
+        <select id="remind-hour" value={hour ?? ''} disabled={busy} onChange={(e) => saveProfile({ remind_hour: e.target.value === '' ? null : Number(e.target.value) }, e.target.value === '' ? 'Daily reminders are off.' : `Saved. Reminders come at ${hourLabel(Number(e.target.value))} Eastern, Monday through Saturday.`)}>
           <option value="">Off</option>
           {Array.from({ length: 17 }, (_, i) => i + 5).map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
         </select>
