@@ -1063,3 +1063,4 @@ html.ts3 { font-size: 135%; } html.ts3 body { font-size: 21.5px; }
 .seg.tsgrid button { min-width: 0; white-space: nowrap; }
 html.ts1 nav.tabs a, html.ts2 nav.tabs a, html.ts3 nav.tabs a { font-size: 11.5px; letter-spacing: -.01em; }
 html.ts1 nav.tabs a svg, html.ts2 nav.tabs a svg, html.ts3 nav.tabs a svg { padding: 3px 8px; width: 40px; height: 30px; }
+.gidea { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--card2)); }

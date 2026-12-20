@@ -3283,9 +3283,10 @@
       return `<div class="hm${ov ? " over" : ""}"><div class="row between"><span>${esc(MAC[k][1])}</span><b>${macTxt(k, t[k])}</b></div>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i><small>${ov ? macTxt(k, t[k] - goal) + " over" : "of " + macTxt(k, goal)}</small>` : ""}</div>`; }).join("");
     const noGoals = !Object.values(g).some(Number);
     return `<div class="fhero${big ? "" : " compact"}"><div class="fring">${ringSvg(goal0 ? v0 / goal0 : 0, over)}<div class="fringc"><b>${bigN}</b><span>${esc(word)}</span></div></div>
-      <div class="fside">${goal0 ? `<div class="tiny muted fring-of">${macTxt(k0, v0)} of ${macTxt(k0, goal0)} ${k0 === "cal" ? "calories" : MAC[k0][1].toLowerCase()}</div>` : ""}${side}${big && noGoals ? `<p class="tiny muted" style="margin:6px 0 0">Add a daily goal in Numbers and goals to see what's left.</p>` : ""}</div></div>
+      <div class="fside">${goal0 ? `<div class="tiny muted fring-of">${macTxt(k0, v0)} of ${macTxt(k0, goal0)} ${k0 === "cal" ? "calories" : MAC[k0][1].toLowerCase()}</div>` : ""}${side}${big && noGoals ? `<button class="linkbtn tiny" data-goalhelp style="margin:6px 0 0;text-align:left">Set a daily goal to see what's left. Help me pick</button>` : ""}</div></div>
       ${big && rest.length ? `<div class="mrest">${rest.map(k => `<span>${esc(MAC[k][1])} <b>${macTxt(k, t[k])}</b></span>`).join("")}</div>` : ""}`;
   }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-goalhelp]"); if (b) { e.preventDefault(); e.stopPropagation(); foodSettings(true); } }, true);
   function foodTodayCard() {
     const t = todayISO(); if (!mealsList().some(e => e.date === t)) return "";
     return `<a class="card tight foodtoday" href="#/foodlog" style="display:block;text-decoration:none;color:inherit"><div class="row between"><div class="vlabel">Food today</div><span class="tiny muted">${DIETS[dietKey()][0]}</span></div>${foodSummary(t)}</a>`;
@@ -3324,7 +3325,7 @@
       <a class="card tight row between" href="#/food" style="text-decoration:none;color:inherit;gap:10px"><div><b class="small">Food habits and tips</b><div class="tiny muted">One small change a week, eating out, a rough day reset, and health notes</div></div><span class="btn small ghost">Open</span></a>
       <p class="tiny muted">Nutrition comes from USDA FoodData Central and Open Food Facts. Photo estimates are rough. With allergies, always check with your server or the package.</p>`;
     const meal = isToday ? guessMeal() : "dinner";
-    $("#fset").onclick = foodSettings;
+    $("#fset").onclick = () => foodSettings();
     $("#fa-add").onclick = () => addFood(date, meal);
     $("#fa-scan").onclick = () => scanFlow(date, meal);
     $("#fa-plate").onclick = () => photoHelp("plate", date);
@@ -3467,15 +3468,49 @@
     });
   }
 
-  function foodSettings() {
+  // A starting point for calories and protein from what they've already told us. Never saved until they tap Save.
+  function goalIdea() {
+    const p = P() || {}, lb = currentWeight(), rest = restingPerDay(); if (!lb || !rest) return null;
+    const days = Number((S.plan || {}).strengthDays || 0) + Number((S.plan || {}).moveDays || 0);
+    const keep = Math.round(rest * Math.min(1.5, 1.2 + 0.05 * days) / 10) * 10;
+    const lose = (p.goals || []).includes("lose") || !(p.goals || []).length;
+    const floor = p.sex === "male" ? 1500 : p.sex === "female" ? 1200 : 1400;
+    const cut = Math.min(500, Math.round(keep * 0.2));
+    const cal = lose ? Math.max(floor, Math.round((keep - cut) / 10) * 10) : keep;
+    // Protein from a reference weight, so people with a lot to lose don't get a number nobody could eat.
+    const h = Number(p.heightIn) || 0, healthy = h ? 25 * h * h / 703 : 0;
+    const ref = healthy && lb > healthy ? healthy + 0.4 * (lb - healthy) : lb * (healthy ? 1 : 0.8);
+    const prot = Math.round(ref * 0.7 / 5) * 5;
+    const extra = dietKey() === "keto" ? { net: 25 } : dietKey() === "lowcarb" ? { net: 100 } : {};
+    return { keep, cal, prot, lose, perWeek: lose ? Math.round((keep - cal) * 7 / 3500 * 10) / 10 : 0, extra, guessed: !h || !Number(p.age) };
+  }
+  function foodSettings(help) {
     const g = S.settings.macGoal || {}, hide = new Set(S.settings.hideMac || []);
     modal(`<h2>Numbers and goals</h2>
       <label class="field"><span>How I'm eating</span><select id="fdiet">${Object.entries(DIETS).map(([k, d]) => `<option value="${k}" ${dietKey() === k ? "selected" : ""}>${d[0]}</option>`).join("")}</select></label>
       <p class="tiny muted">This picks which numbers show up big at the top. Menu help uses it too.</p>
       <p class="lbl">Show these</p>${MACS.map(([k, l]) => `<label class="check"><input type="checkbox" data-mshow="${k}" ${hide.has(k) ? "" : "checked"}><span>${l}</span></label>`).join("")}
-      <p class="lbl">Daily goals (optional)</p><p class="tiny muted" style="margin-top:0">Use numbers from your doctor, dietitian, or plan. Leave blank to just keep track.</p>
+      <div class="row between" style="align-items:center;margin-top:14px"><p class="lbl" style="margin:0">Daily goals (optional)</p><button class="btn small" id="ghelp">${I.bolt} Help me pick</button></div>
+      <div id="gidea"></div>
+      <p class="tiny muted" style="margin-top:6px">Use numbers from your doctor, dietitian, or plan if you have them. Leave blank to just keep track.</p>
       <div class="twocol">${MACS.map(([k, l, u]) => `<label class="field"><span>${l}${u ? " (" + u + ")" : ""}</span><input type="number" min="0" inputmode="numeric" data-mgoal="${k}" value="${g[k] || ""}"></label>`).join("")}</div>
       <button class="btn primary block" id="fsave">Save</button>`, (bg, close) => {
+      const showIdea = () => {
+        const x = goalIdea(), box = $("#gidea", bg);
+        if (!x) { box.innerHTML = `<div class="banner info small">Add your weight first, on the Progress page, and this can suggest a starting point.</div>`; return; }
+        const n = v => Number(v).toLocaleString();
+        box.innerHTML = `<div class="gidea"><p class="small" style="margin:0">${x.lose ? `About <b>${n(x.keep)}</b> calories a day keeps you where you are. <b>${n(x.cal)}</b> a day aims for about ${x.perWeek} ${x.perWeek === 1 ? "pound" : "pounds"} a week, which is a pace you can keep.` : `About <b>${n(x.cal)}</b> calories a day keeps you where you are while you get stronger.`} <b>${x.prot} g</b> of protein a day helps you hold on to muscle${x.lose ? " while you lose" : ""}.${x.extra.net ? ` For ${DIETS[dietKey()][0].toLowerCase()}, keep net carbs under <b>${x.extra.net} g</b>.` : ""}</p>
+          <p class="tiny muted" style="margin:6px 0 0">${x.guessed ? "Add your height and age in Update my info for a closer number. " : ""}This is a starting point from your weight${x.guessed ? "" : ", height, and age"} and how often you work out. Check with your doctor, especially with diabetes, kidney disease, pregnancy, or medicine that's affected by what you eat. Adjust after 2 or 3 weeks based on how you feel and what the scale does.</p>
+          <button class="btn small primary" id="guse" style="margin-top:8px">Use these</button></div>`;
+        $("#guse", bg).onclick = () => {
+          const set = (k, v) => { const i = $(`[data-mgoal="${k}"]`, bg); if (i) i.value = v; const c = $(`[data-mshow="${k}"]`, bg); if (c) c.checked = true; };
+          set("cal", x.cal); set("p", x.prot); Object.entries(x.extra).forEach(([k, v]) => set(k, v));
+          toast("Filled in. Tap Save to keep them.");
+          const sv = $("#fsave", bg); if (sv) sv.scrollIntoView({ block: "center", behavior: "smooth" });
+        };
+      };
+      $("#ghelp", bg).onclick = showIdea;
+      if (help) { showIdea(); setTimeout(() => { const b = $("#gidea", bg); if (b) b.scrollIntoView({ block: "center" }); }, 80); }
       $("#fsave", bg).onclick = () => {
         S.settings.diet = $("#fdiet", bg).value;
         S.settings.hideMac = $$("[data-mshow]", bg).filter(x => !x.checked).map(x => x.dataset.mshow);
@@ -4751,7 +4786,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 67</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 68</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
