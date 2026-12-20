@@ -1064,3 +1064,40 @@ html.ts3 { font-size: 135%; } html.ts3 body { font-size: 21.5px; }
 html.ts1 nav.tabs a, html.ts2 nav.tabs a, html.ts3 nav.tabs a { font-size: 11.5px; letter-spacing: -.01em; }
 html.ts1 nav.tabs a svg, html.ts2 nav.tabs a svg, html.ts3 nav.tabs a svg { padding: 3px 8px; width: 40px; height: 30px; }
 .gidea { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--card2)); }
+
+/* v69: Log button, folds, compact Today and Progress */
+.logbtn { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px 0 10px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #0b0b0b); font: inherit; font-weight: 800; font-size: .92rem; cursor: pointer; flex: none; box-shadow: 0 8px 22px -10px var(--accent); }
+.logbtn svg { width: 18px; height: 18px; }
+.logbtn:active { transform: scale(.96); }
+.lmgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.lmi { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; background: var(--card2); border: 1px solid var(--edge, var(--line)); border-radius: 14px; padding: 12px; color: var(--text); font: inherit; cursor: pointer; min-height: 84px; min-width: 0; }
+.lmi svg { width: 22px; height: 22px; color: var(--accent); margin-bottom: 4px; }
+.lmi b { font-size: .92rem; }
+.lmi span { font-size: .74rem; color: var(--muted); line-height: 1.25; }
+.lmi:active { transform: scale(.98); }
+details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary .grow b { display: block; }
+details.fold > summary .grow span { display: block; margin-top: 2px; }
+details.fold > summary::after { content: ""; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .2s; margin: -4px 4px 0 0; flex: none; }
+details.fold[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+details.fold.card > summary b { font-size: 1.05rem; }
+details.fold.card[open] > summary { margin-bottom: 12px; }
+.track h3 { margin: 0 0 2px; }
+.trow { border-top: 1px solid var(--line); }
+.trow > summary { padding: 14px 0; }
+.trow .fold-in { padding-bottom: 12px; }
+.trow .fold-in .card { background: none; border: 0; box-shadow: none; padding: 0; margin: 0; }
+.trow .fold-in .card h3, .trow #photos h3 { display: none; }
+.trow #photos > .row.between:first-child { justify-content: flex-end; }
+.trow .fold-in .card > .row.between:first-child { justify-content: flex-end; }
+.qrow { display: flex; gap: 6px; margin-top: 8px; }
+.qmini { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--card2); border: 0; border-radius: 12px; padding: 10px 4px; color: var(--text); font: inherit; cursor: pointer; text-decoration: none; }
+.qmini svg { width: 20px; height: 20px; color: var(--accent); }
+.qmini b { font-size: .74rem; line-height: 1.15; text-align: center; }
+.qmini:active { transform: scale(.97); }
+a.mvstat { text-decoration: none; }
+.mvstat { position: relative; }
+html.ts2 .qmini b, html.ts3 .qmini b { font-size: .68rem; }
+html.ts3 .logbtn span { display: none; }
+html.ts3 .logbtn { padding: 0 11px; }
