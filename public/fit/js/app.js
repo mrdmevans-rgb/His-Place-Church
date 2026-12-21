@@ -1472,7 +1472,7 @@
     bindSession();
   };
 
-  const PROG_ICON = { "": I.bolt, fullbody_pullup: I.dumbbell, chair_start: I.heart, grandkid_ready: I.group, walk_with_me: I.walk };
+  const PROG_ICON = { "": I.bolt, my_gear: I.flame, fullbody_pullup: I.dumbbell, chair_start: I.heart, grandkid_ready: I.group, walk_with_me: I.walk };
   const itemDone = rec => rec.skip || rec.sets.every(s => s.done);
 
   function exCard(it, idx, isPull) {
@@ -1483,7 +1483,7 @@
         <span class="num">${isPull ? "Pull up practice" : idx + 1}</span><span class="by">${esc(vid.ch)}</span><span class="donebadge">${I.check}</span></button>
       <div class="ex-head">${chip(ex)}${ssTag(idx) ? ` <span class="pill sspill">${ssTag(idx)}</span>` : ""}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest ${esc(it.rest)}</span></div>
       ${warmBlock(it)}
-      ${it.play ? `<div class="playfor">${I.heart}<span><b>For the grandkids:</b> ${esc(it.play)}</span></div>` : ""}
+      ${it.play ? `<div class="playfor">${I.heart}<span><b>For the grandkids:</b> ${esc(it.play)}</span></div>` : ""}${it.gear ? `<div class="gearfor">${I.dumbbell}<span>Using your ${esc(it.gear)}</span></div>` : ""}
       ${(() => { const t = weightTip(it); if (t) return `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>`;
         const n = !rec.sets.some(x => x.done) && nextStep(it);
         if (n) return `<div class="wtip up">${I.up}<span class="grow">${esc(n.text)}${n.id ? `<span class="row wrap stepbtns"><button class="btn small primary" data-stepup="${n.id}">Try ${esc(EX[n.id].name)}</button><button class="btn small ghost" data-stepno>Not yet</button></span>` : ""}</span></div>`;
@@ -2156,6 +2156,7 @@
           const meta = !k ? "Adapts to you as you grow" : [v.weeks ? v.weeks + " weeks" : "Ongoing", v.seated ? "seated" : ""].filter(Boolean).join(", ");
           return `<button data-pv="${k}" class="ptile${on ? " on" : ""}${k ? "" : " wide"}" role="radio" aria-checked="${on}"><span class="pic">${ic}</span><span class="ptxt"><b>${esc(v.short || v.name)}</b><small>${esc(meta)}</small></span><span class="pchk" aria-hidden="true">${I.check}</span></button>`; }).join("")}</div>
         <p class="tiny muted">${prog ? esc(prog.blurb) : "Your workouts are picked from your answers, equipment, and anything you're working around, and they step up on their own."}</p>
+        ${gearBox(p, prog, t, wk)}
         ${prog && prog.weeks && wk > prog.weeks ? `<div class="banner info small"><b>You finished ${esc(prog.name)}.</b> That's ${prog.weeks} weeks of showing up. You can keep going at this level as long as you like, or tap Built for me to get a plan that keeps growing with you.</div>` : ""}
         ${prog ? `<label class="field"><span class="lbl">Started on</span><input type="date" id="pstart" value="${esc(S.plan.startDate)}"></label>
         ${prog.extras ? `<label class="check"><input type="checkbox" id="pextras" ${t.extras ? "checked" : ""}><span>Add the extras after week 4: reverse lunges and the barbell squat on A, curls and lateral raises on B</span></label>` : ""}
@@ -2221,6 +2222,13 @@
       save(); toast(v ? "You're on " + Planner.PROGRAMS[v].name + "." : "Back to the plan built for you."); render();
     });
     if ($("#pstart")) $("#pstart").onchange = e => { if (!e.target.value) return; S.plan.startDate = e.target.value; tuneSet(() => {}); toast("Start date saved."); render(); };
+    if ($("#gearshake")) $("#gearshake").onclick = () => { if (!activeSafe()) return; tuneSet(x => { x.gearShake = (x.gearShake || 0) + 1; }); S.active = null; save(); toast("A whole new set of exercises is in. Watch the demos before you start."); render(); };
+    if ($("#gearback")) $("#gearback").onclick = () => { if (!activeSafe()) return; tuneSet(x => { x.gearShake = 0; }); S.active = null; save(); toast("Back to this block's original exercises."); render(); };
+    $$("[data-gear]").forEach(b => b.onclick = () => { const k = b.dataset.gear, off = Planner.tune(p).gearOff || [], out = !off.includes(k);
+      if (out && Planner.gearOwned(p).length - off.length <= 2) return toast("Keep at least 2 pieces so there's enough to build your workouts.");
+      if (!activeSafe()) return; tuneSet(x => { x.gearOff = out ? [...off, k] : off.filter(z => z !== k); }); S.active = null; save();
+      toast(out ? `Leaving out your ${Planner.gearName(k)}. Your workouts have been rebuilt.` : `Your ${Planner.gearName(k)} is back in.`); render(); });
+    if ($("#gogear")) $("#gogear").onclick = () => { const b = $('#progseg [data-pv="my_gear"]'); if (b) b.click(); };
     if ($("#pextras")) $("#pextras").onchange = e => { tuneSet(x => { x.extras = e.target.checked; }); toast(e.target.checked ? "Extras added from week 5 on." : "Extras taken out."); render(); };
     if ($("#mix")) $("#mix").onclick = () => { tuneSet(x => { x.mix += 1; }); toast("Fresh exercises are in. Watch the demos before you start."); render(); };
     if ($("#unmix")) $("#unmix").onclick = () => { tuneSet(x => { x.mix = 0; }); toast("Back to your original exercises."); render(); };
@@ -2235,6 +2243,22 @@
     $$("[data-unavoid]").forEach(b => b.onclick = () => { tuneSet(x => { x.avoid = x.avoid.filter(i => i !== b.dataset.unavoid); }); render(); });
     bindTracker(); bindReady();
   };
+
+  // My Gear: which of their pieces get used this week, and a button for a whole new set of exercises.
+  function gearBox(p, prog, t, wk) {
+    const owned = Planner.gearOwned(p);
+    if (!prog) return Planner.programsFor(p).some(([k]) => k === "my_gear") ? `<button class="btn block gearcta" id="gogear">${I.flame} Put all my equipment to work</button>` : "";
+    if (Planner.tune(p).program !== "my_gear") return "";
+    const g = Planner.gearWeek(p, wk), used = owned.filter(k => g.used.includes(k)), off = owned.filter(k => g.off.includes(k)), left = owned.filter(k => !g.used.includes(k) && !off.includes(k));
+    const chip = (k, cls, label) => `<button class="gchip${cls}" data-gear="${k}" aria-pressed="${!off.includes(k)}" aria-label="${esc(Planner.gearName(k))}, ${label}">${cls === " on" ? I.check : ""}${esc(Planner.gearName(k))}</button>`;
+    return `<div class="gearbox"><b>This week you'll use ${used.length} of your ${owned.length} pieces</b>
+      <div class="gchips">${used.map(k => chip(k, " on", "in use this week")).join("")}${left.map(k => chip(k, "", "rotates in later")).join("")}${off.map(k => chip(k, " off", "left out")).join("")}</div>
+      <p class="tiny muted" style="margin:6px 0 0">Tap a piece to leave it out of your workouts. Tap it again to bring it back.${left.length ? ` The faded ones rotate in as your exercises change${left.includes("pullbands") ? ". Pull up bands join the pull up practice around week 9" : ""}.` : ""}</p>
+      <div class="row" style="margin-top:10px"><button class="btn primary grow" id="gearshake">${I.shuffle} Shake it up</button>${t.gearShake ? `<button class="btn ghost grow" id="gearback">Undo</button>` : ""}</div>
+      <p class="tiny muted" style="margin:6px 0 0">Shake it up swaps in a completely different set of exercises for all three workouts. They also rotate on their own every 4 weeks.</p></div>`;
+  }
+  // Don't throw away a workout that's already been started without asking.
+  function activeSafe() { const A = S.active; return !(A && A.items && A.items.some(r => (r.sets || []).some(x => x.done))) || confirm("You have a workout in progress. Changing exercises will clear it. Keep going?"); }
 
   function historyBars() {
     const ws = weekStart();
@@ -5049,7 +5073,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 75</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 76</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

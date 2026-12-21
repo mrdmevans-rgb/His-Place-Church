@@ -1276,3 +1276,16 @@ html.easy .badgehero.shine .medal::after, html.easy .eart .er1 { animation: none
 .baslide input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: ew-resize; }
 @media (prefers-reduced-motion: reduce) { .jpulse, .yslide { animation: none; } }
 html.easy .jpulse { animation: none; }
+
+/* v76: My Gear program */
+.gearfor { display: flex; gap: 8px; align-items: center; margin-top: 8px; padding: 8px 11px; border-radius: 12px; font-size: .86rem; font-weight: 650; background: color-mix(in srgb, var(--h-orange) 14%, var(--card2)); }
+.gearfor svg { width: 17px; height: 17px; flex: none; color: var(--h-orange); }
+.gearcta { margin-top: 4px; border-color: color-mix(in srgb, var(--h-orange) 45%, var(--line)); background: linear-gradient(120deg, color-mix(in srgb, var(--h-orange) 18%, var(--card2)), var(--card2)); }
+.gearcta svg { color: var(--h-orange); }
+.gearbox { margin-top: 12px; padding: 12px; border-radius: 16px; background: color-mix(in srgb, var(--h-orange) 8%, var(--card2)); border: 1px solid color-mix(in srgb, var(--h-orange) 25%, var(--line)); }
+.gchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.gchip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 99px; font-size: .8rem; font-weight: 650; background: var(--card); color: var(--muted); border: 1px dashed var(--line); }
+.gchip.on { color: var(--text); border: 1px solid color-mix(in srgb, var(--h-orange) 50%, transparent); background: color-mix(in srgb, var(--h-orange) 16%, var(--card)); }
+.gchip { cursor: pointer; font-family: inherit; }
+.gchip.off { text-decoration: line-through; opacity: .55; border-style: solid; }
+.gchip svg { width: 13px; height: 13px; color: var(--h-orange); }

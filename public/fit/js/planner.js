@@ -118,8 +118,67 @@ const Planner = (() => {
         };
       },
       cardio: (p, label, week) => { const m = [5, 8, 10, 13, 16, 20, 25, 30][Math.min(7, week - 1)]; return { id: "walking", minutes: m, note: `Walk ${m} minutes at a pace where you could still hold a conversation. Two shorter walks count too.` }; }
+    },
+    // Built only from the equipment they own. Three different workouts that spread across all their gear,
+    // a cardio finisher that rotates through their machines, and fresh exercises every 4 weeks or on demand.
+    my_gear: {
+      name: "My Gear", short: "My Gear", hideIf: p => (p.limits || []).includes("seated") || gearOwned(p).length < 3,
+      blurb: "Three different workouts, A, B, and C, built only from the equipment you own. Each one leans on gear the others don't, and a cardio finisher rotates through your machines. Every 4 weeks the exercises rotate on their own.",
+      note: "Weeks 1 and 2 are 2 sets while you learn the new moves, then 3 sets. Start every new exercise light. Tap Shake it up any time for a completely new set of exercises.",
+      labels: ["A", "B", "C"], minutes: 40, warmupMinutes: 5,
+      days: (p, week) => gearWeek(p, week).days,
+      cardio: (p, label, week) => gearWeek(p, week).cardio[label] || null
     }
   };
+  // Equipment this person owns that real exercises use. The chair and a step don't count as gear here.
+  function gearOwned(p) { return (p.equipment || []).filter(k => k !== "chair" && k !== "step" && EXERCISES.some(e => e.eq.some(o => o.includes(k)))); }
+  // The gear an exercise would use for this person: the first equipment option they fully own.
+  function gearOf(p, e) { const o = e.eq.find(opt => opt.length && has(p, opt) && opt.some(k => k !== "chair")); return o ? o.filter(k => k !== "chair") : []; }
+  const GEAR_DAYS = {
+    A: ["squat", "push", "pull", "hinge", "arms", "core", "carry"],
+    B: ["hinge", "shoulders", "pull", "lunge", "arms", "core", "push"],
+    C: ["squat", "push", "pull", "lunge", "shoulders", "arms", "core"]
+  };
+  const gearName = k => { const e = (typeof EQUIPMENT !== "undefined" ? EQUIPMENT : []).find(x => x.id === k); return e ? e.label.replace(/ \(.*\)$/, "").replace(/ and squat rack with safety arms$/, "").replace(/^Gym machines$/, "machines").toLowerCase() : k; };
+  function gearWeek(p0, week) {
+    const t = tune(p0), off = t.gearOff || [], p = Object.assign({}, p0, { equipment: (p0.equipment || []).filter(k => !off.includes(k)) }), block = Math.floor((week - 1) / 4) + (t.gearShake || 0), phase = phaseFor(week);
+    const cap = Math.min(4, Math.max(2, maxLevel(p, phase))), sets = week <= 2 ? 2 : 3, rest = week <= 2 ? "60 to 90 seconds" : "60 seconds";
+    const m = Number(p.minutes) || 30, count = m <= 20 ? 4 : m <= 30 ? 5 : m <= 45 ? 6 : 7;
+    const usedEx = [], usedGear = new Set(), days = {}, cardio = {};
+    const ok = e => available(p, e) && e.lvl <= cap && !usedEx.includes(e.id) && !(e.intervals && cautious(p));
+    const rot = (arr, n) => arr.length ? arr.slice(n % arr.length).concat(arr.slice(0, n % arr.length)) : arr;
+    ["A", "B", "C"].forEach((label, li) => {
+      const items = [];
+      GEAR_DAYS[label].forEach((pat, si) => {
+        if (items.length >= count) return;
+        const all = EXERCISES.filter(e => e.pattern === pat && ok(e)).sort((a, b) => a.id < b.id ? -1 : 1);
+        const geared = all.filter(e => usesGear(p, e));
+        const pool = rot(geared.length ? geared : all, block * 7 + li * 3 + si);
+        if (!pool.length) return;
+        const fresh = e => gearOf(p, e).filter(k => !usedGear.has(k)).length;
+        const best = Math.max(...pool.map(fresh)), ex = pool.find(e => fresh(e) === best);
+        const g = gearOf(p, ex); g.forEach(k => usedGear.add(k)); usedEx.push(ex.id);
+        const c = EX[t.swap[ex.id]], use = c && available(p, c) && !usedEx.includes(c.id) ? c : ex;
+        items.push({ id: use.id, sets, ...(use.dose.time ? { time: use.dose.time } : { reps: use.dose.reps }), rest, ...(g.length && use === ex ? { gear: g.map(gearName).join(" and ") } : {}) });
+      });
+      // Pull up bar owners get hang and pull up practice on B.
+      if (label === "B" && (p.equipment || []).includes("pullupbar")) {
+        const ids = week <= 3 ? ["dead_hang"] : week <= 8 ? ["negative_pullup", "scap_pull", "dead_hang"] : ["band_pullup", "negative_pullup", "scap_pull", "dead_hang"];
+        const id = ids.find(x => EX[x] && available(p, EX[x]) && EX[x].lvl <= Math.max(cap, 3));
+        if (id) { usedGear.add("pullupbar"); items.push({ id, sets: 3, ...(EX[id].dose.time ? { time: EX[id].dose.time } : { reps: EX[id].dose.reps }), rest: "as long as you need. Stop each set with a rep or two to spare", pull: true, gear: "pull up bar" }); }
+      }
+      days[label] = items;
+    });
+    const machines = EXERCISES.filter(e => e.pattern === "cardio" && usesGear(p, e) && available(p, e) && e.lvl <= cap && !(e.intervals && cautious(p))).sort((a, b) => a.id < b.id ? -1 : 1);
+    ["A", "B", "C"].forEach((label, li) => {
+      const ex = machines.length ? machines[(li + block * 3) % machines.length] : EX.walking;
+      if (!ex) return; gearOf(p, ex).forEach(k => usedGear.add(k));
+      const mins = m <= 20 ? 6 : 10;
+      cardio[label] = { id: ex.id, minutes: mins, gear: gearOf(p, ex).map(gearName).join(" and ") || undefined,
+        note: ex.dose.time && /rope|wave|slam/.test(ex.id) ? ex.dose.time : ex.intervals ? `${mins} minutes, in ${ex.intervals}` : `${mins} minutes at a pace where you can still talk.` };
+    });
+    return { days, cardio, used: [...usedGear], owned: gearOwned(p0), off, block };
+  }
   // First exercise in the list this person has the gear for and hasn't asked to avoid.
   function choose(p, ids) {
     const t = tune(p);
@@ -322,5 +381,5 @@ const Planner = (() => {
   ];
   const COOLDOWN = ["Move slowly for 2 minutes and let your breathing settle.", "Seated hamstring stretch, 20 seconds each leg.", "A few deep breaths. You showed up today. That's the win."];
 
-  return { build, workout, PROGRAMS, program, programsFor, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious, lifter };
+  return { gearWeek, gearOwned, gearName, build, workout, PROGRAMS, program, programsFor, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious, lifter };
 })();
