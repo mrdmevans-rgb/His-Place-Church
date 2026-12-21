@@ -1458,7 +1458,7 @@
       </div></section>
       ${all.map((it, idx) => `<section class="wstep" data-step="${idx + 1}">${exCard(it, idx, it.pull || (idx === w.items.length && w.pullup))}</section>`).join("")}
       ${w.cardio ? `<section class="wstep" data-step="${all.length + 1}"><div class="ex" id="cardioCard"><button class="ex-hero" data-vid="${EX[w.cardio.id].videos[0].id}" data-ex="${w.cardio.id}" style="--pc:${pat(EX[w.cardio.id])[1]}"><img loading="lazy" src="${thumbHQ(EX[w.cardio.id].videos[0].id)}" alt=""><span class="play">${I.play}</span><span class="num">Finisher</span></button>
-        <div class="ex-head">${chip(EX[w.cardio.id])}<h3 style="margin-top:6px">${esc(EX[w.cardio.id].name)}</h3><div class="small muted">${esc(w.cardio.note)}</div></div><div class="ex-body">${tips(EX[w.cardio.id])}
+        <div class="ex-head">${chip(EX[w.cardio.id])}<h3 style="margin-top:6px">${esc(EX[w.cardio.id].name)}</h3><div class="small muted">${esc(w.cardio.note)}</div></div><div class="ex-body">${(() => { const c = cardioPlan(w.cardio); return c ? `<button class="btn primary block" id="cardioGo" style="margin:4px 0 10px">${I.clock} ${esc(c.label)}</button>` : ""; })()}${tips(EX[w.cardio.id])}
         <label class="check"><input type="checkbox" id="cardioDone" ${A.cardioDone ? "checked" : ""}><span>Done</span></label></div></div></section>` : ""}
       <section class="wstep" data-step="${steps - 1}">
       <div class="card"><h3>Cool down</h3><ul class="small" style="padding-left:20px;margin:0">${Planner.COOLDOWN.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
@@ -1707,10 +1707,11 @@
       if ($("[data-unskip]", card)) $("[data-unskip]", card).onclick = () => { rec.skip = false; delete rec.skipWhy; save(); rerenderAt(idx); };
     });
     $$("[data-vid]").forEach(b => b.onclick = () => playVideo(b.dataset.vid, b.dataset.ex));
+    if ($("#cardioGo")) $("#cardioGo").onclick = () => startCardio(A.w.cardio);
     if ($("#cardioDone")) $("#cardioDone").onchange = e => { A.cardioDone = e.target.checked; save(); updateProgress(); if (A.cardioDone) { buzz(25); autoAdvance(); } };
     $("#discard").onclick = () => { if (confirm("Discard this workout? Nothing will be saved.")) { liveStop(); S.active = null; save(); go("#/today"); } };
     $("#quick2").onclick = () => quickLog(todayISO(), A.label);
-    $("#finish").onclick = () => { keepAwake(false); clearMid(); stopHold(); liveStop(); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
+    $("#finish").onclick = () => { keepAwake(false); clearMid(); stopHold(); stopCardio(); liveStop(); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
     if ($("#vcoach")) $("#vcoach").onchange = e => { S.settings.voice = e.target.checked; save(); if (S.settings.voice) { keepAwake(true); sayItem(nextOpen(0), "Voice coach is on."); } else { try { speechSynthesis.cancel(); } catch (x) {} keepAwake(false); } };
     if (S.settings.voice) keepAwake(true);
     if ($("#vtest")) $("#vtest").onclick = testVoice;
@@ -4821,6 +4822,66 @@
     $("#vprev").onclick = () => testVoice(`First up, Glute Bridge. 3 sets of 10 reps. ${cheerOn() ? pickCheer("set") : ""}`);
   }
   // Timed holds (planks, wall sits, stretches). Seconds only; minutes of cardio and rope rounds don't get one.
+  // Timed cardio. Interval work like battle ropes counts down every round on and every rest.
+  // Steady cardio gets one countdown for the whole time.
+  function cardioPlan(c) {
+    if (!c) return null;
+    const ex = EX[c.id] || {}, txt = `${c.note || ""} ${ex.dose && ex.dose.time || ""}`, mins = Number(c.minutes) || 0;
+    let m = txt.match(/(\d+) rounds of (\d+) seconds[^\d]*?(\d+) seconds/);
+    if (m) { const r = +m[1], on = +m[2], off = +m[3]; return { rounds: r, on, off, onWord: "Go", offWord: "Rest", label: `Start interval timer: ${r} rounds, ${on} seconds on, ${off} off` }; }
+    m = txt.match(/rounds of (\d+) seconds (\w+) and (\d+) seconds (\w+)/);
+    if (m && mins) { const on = +m[1], off = +m[3], r = Math.max(1, Math.floor(mins * 60 / (on + off))); return { rounds: r, on, off, onWord: m[2] === "hard" ? "Hard" : "Go", offWord: m[4] === "easy" ? "Easy" : "Rest", label: `Start interval timer: ${r} rounds, ${on} seconds ${m[2]}, ${off} ${m[4]}` }; }
+    if (mins) return { rounds: 1, on: mins * 60, off: 0, onWord: "Go", offWord: "", label: `Start ${mins} minute timer` };
+    return null;
+  }
+  let cardioInt = null;
+  function stopCardio() { clearInterval(cardioInt); cardioInt = null; const el = $(".ctimer"); if (el) el.remove(); }
+  function startCardio(c) {
+    const plan = cardioPlan(c); if (!plan) return;
+    stopCardio(); stopHold(); clearMid(); clearInterval(timerInt); const rt = $(".timer"); if (rt) rt.remove();
+    const READY = 5, RC = 2 * Math.PI * 44, fmt = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+    let round = 1, phase = "ready", len = READY, endAt = Date.now() + READY * 1000, shown = READY, paused = 0;
+    const el = document.createElement("div"); el.className = "timer ctimer"; document.body.appendChild(el);
+    const left = () => Math.max(0, Math.ceil(((paused || Date.now()) <= endAt ? endAt - (paused || Date.now()) : 0) / 1000));
+    const ring = () => { const a = $(".tarc", el); if (a) a.style.strokeDashoffset = (RC * (1 - Math.max(0, endAt - (paused || Date.now())) / (len * 1000))).toFixed(1); };
+    const word = () => phase === "ready" ? "Get set" : phase === "on" ? plan.onWord : plan.offWord;
+    const sub = () => plan.rounds > 1 ? `Round ${round} of ${plan.rounds}` : phase === "ready" ? "Starting soon" : "Keep a pace where you can still talk";
+    const draw = () => {
+      el.dataset.phase = phase;
+      el.innerHTML = `<div class="tring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ttrk" cx="50" cy="50" r="44"/><circle class="tarc" cx="50" cy="50" r="44" stroke-dasharray="${RC.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><b role="timer" aria-label="${esc(word())}, ${shown} seconds left">${len >= 60 ? fmt(shown) : shown}</b></div>
+        <div class="grow tside"><div class="tlbl">${esc(word())}</div><div class="small muted">${esc(sub())}</div>
+        <div class="tbtns"><button class="btn small" id="cpause">${paused ? "Resume" : "Pause"}</button><button class="btn small ghost" id="cstop">Stop</button></div></div>`;
+      ring();
+      $("#cpause", el).onclick = () => { if (paused) { endAt += Date.now() - paused; paused = 0; } else paused = Date.now(); draw(); };
+      $("#cstop", el).onclick = () => stopCardio();
+    };
+    const next = () => {
+      if (phase === "ready" || phase === "off") {
+        if (phase === "off") round++;
+        phase = "on"; len = plan.on;
+        say(plan.rounds > 1 ? (round === plan.rounds ? `Last round. ${plan.onWord}!` : `${plan.onWord}!`) : `Go. ${Math.round(plan.on / 60)} minutes. You've got this.`);
+        if (navigator.vibrate) navigator.vibrate(300);
+      } else if (round < plan.rounds && plan.off) {
+        phase = "off"; len = plan.off; say(plan.offWord === "Easy" ? "Ease off. Keep moving." : "Rest. Shake out your arms and breathe.");
+        if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+      } else {
+        stopCardio(); if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 300]);
+        say("Done. That's the finisher. Great work."); toast("Finisher done.");
+        const box = $("#cardioDone"); if (box && !box.checked) { box.checked = true; box.dispatchEvent(new Event("change")); }
+        return;
+      }
+      endAt = Date.now() + len * 1000; shown = len; draw();
+    };
+    say("Get set."); draw();
+    cardioInt = setInterval(() => {
+      if (paused) return; ring(); const t = left(); if (t === shown) return; shown = t;
+      if (t <= 0) return next();
+      if (t <= 3 && (phase !== "on" || plan.rounds > 1 || len < 60)) say(String(t));
+      else if (phase === "on" && len >= 120 && t === Math.floor(len / 2)) say("Halfway there.");
+      else if (phase === "on" && len >= 120 && t === 60) say("One minute left.");
+      const b = $("b", el); if (b) { b.textContent = len >= 60 ? fmt(t) : t; }
+    }, 200);
+  }
   function holdPlan(it) {
     const t = String(it.time || "");
     if (!t || /minute|round/.test(t)) return null;
@@ -4866,7 +4927,7 @@
     const A = S.active, rec = A.items[idx], all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []), it = all[idx], plan = holdPlan(it);
     if (!plan) return;
     const si = rec.sets.findIndex(x => !x.done); if (si < 0) return;
-    clearMid(); stopHold(); clearInterval(timerInt); const rt = $(".timer"); if (rt) rt.remove();
+    clearMid(); stopHold(); stopCardio(); clearInterval(timerInt); const rt = $(".timer"); if (rt) rt.remove();
     const typed = Number(rec.sets[si].reps) || 0, secs = typed >= 5 && typed <= 300 ? typed : plan.secs;
     // A few seconds to get set first. It takes a moment to grab the bar or get down into a plank.
     // Everything here runs on the real clock. Counting ticks drifted on phones, where timers can stall while the voice talks and then fire in a rush.
@@ -5075,7 +5136,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 77</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 78</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
