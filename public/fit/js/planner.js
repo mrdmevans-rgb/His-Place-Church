@@ -153,9 +153,9 @@ const Planner = (() => {
         if (items.length >= count) return;
         const all = EXERCISES.filter(e => e.pattern === pat && ok(e)).sort((a, b) => a.id < b.id ? -1 : 1);
         const geared = all.filter(e => usesGear(p, e));
-        const pool = rot(geared.length ? geared : all, block * 7 + li * 3 + si);
+        const pool = rot(geared.length ? geared : all, block + li * 3 + si);
         if (!pool.length) return;
-        const fresh = e => gearOf(p, e).filter(k => !usedGear.has(k)).length;
+        const fresh = e => gearOf(p, e).some(k => !usedGear.has(k)) ? 1 : 0;
         const best = Math.max(...pool.map(fresh)), ex = pool.find(e => fresh(e) === best);
         const g = gearOf(p, ex); g.forEach(k => usedGear.add(k)); usedEx.push(ex.id);
         const c = EX[t.swap[ex.id]], use = c && available(p, c) && !usedEx.includes(c.id) ? c : ex;

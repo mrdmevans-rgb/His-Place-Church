@@ -1162,6 +1162,11 @@ h1 { font-weight: 750; }
 .tlbl { font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--h-blue); }
 .tbtns { display: flex; gap: 8px; margin-top: 10px; }
 .tbtns .btn { flex: 1; }
+.ctimer[data-phase="on"] .tarc { stroke: var(--h-orange); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--h-orange) 60%, transparent)); }
+.ctimer[data-phase="on"] .tlbl { color: var(--h-orange); }
+.ctimer[data-phase="off"] .tarc { stroke: var(--h-teal); }
+.ctimer[data-phase="off"] .tlbl { color: var(--h-teal); }
+.ctimer .tlbl { font-family: var(--display); font-size: 1.4rem; font-weight: 800; }
 html.ts3 .tring, html.ts2 .tring { width: 96px; height: 96px; }
 
 /* Badge shine and bounce */
