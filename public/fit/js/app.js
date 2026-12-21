@@ -707,10 +707,22 @@
     $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions"].includes(name) && a.dataset.r === "partners") || (["food", "holiday", "foodweek"].includes(name) && a.dataset.r === "foodlog")));
     window.scrollTo(0, 0);
     // A short rise-in when you move to a different page, but not when the same page redraws itself.
-    if (h !== lastRoute) { lastRoute = h; app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter"); clearTimeout(enterT); enterT = setTimeout(() => app.classList.remove("enter"), 800); }
+    const fresh = h !== lastRoute;
+    if (fresh) { lastRoute = h; app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter"); clearTimeout(enterT); enterT = setTimeout(() => app.classList.remove("enter"), 800); }
     fn(arg);
+    if (fresh) countUp();
   }
   let lastRoute = "", enterT = null;
+  // Numbers roll up to their value when a page opens. Skipped for Easy Read and reduced motion.
+  function countUp() {
+    if (document.documentElement.classList.contains("easy") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const els = $$("[data-cnt]", app).map(el => ({ el, txt: el.textContent, n: Number(el.textContent.replace(/,/g, "")) })).filter(x => x.n > 1 && isFinite(x.n));
+    if (!els.length) return; const t0 = performance.now(), dur = 900;
+    const step = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      els.forEach(x => { if (!x.el.isConnected) return; x.el.textContent = k >= 1 ? x.txt : Math.round(x.n * e).toLocaleString(); });
+      if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
   window.addEventListener("hashchange", render);
   try { const inv = new URLSearchParams(location.search).get("invite"); if (inv && /^[a-z0-9_]{3,24}$/i.test(inv)) { localStorage.setItem("renewed.invite", inv.toLowerCase()); history.replaceState(null, "", location.pathname + location.hash); } } catch (e) {}
   const inviteRef = () => { try { return localStorage.getItem("renewed.invite") || ""; } catch (e) { return ""; } };
@@ -718,7 +730,7 @@
   tabs.innerHTML = `<div class="navbrand"><img src="icons/icon-192.png" alt="">${APP}</div>` + [["today", "Today", I.today], ["plan", "Plan", I.plan], ["foodlog", "Food", I.fork], ["log", "Progress", I.log], ["library", "Library", I.lib], ["partners", "Community", I.group], ["settings", "Settings", I.gear, "deskonly"]]
     .map(([r, l, i, c]) => `<a href="#/${r}" data-r="${r}" class="${c || ""}">${i}<span>${l}</span></a>`).join("");
 
-  const header = (title, sub, opts = {}) => `<div class="top">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Back">${I.back}</a>` : ""}<div class="grow"><div class="date">${esc(sub || new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</div><h1 style="margin:0">${esc(title)}</h1></div>${opts.back || opts.noLog ? "" : `<button class="logbtn" data-logmenu aria-label="Log something">${I.plus}<span>Log</span></button>`}${S.community.user && S.community.user.admin && !opts.noAdmin ? `<a class="iconbtn admbtn" href="#/admin" aria-label="Admin">${I.shield}</a>` : ""}${opts.noGear ? "" : `<a class="iconbtn" href="#/settings" aria-label="Settings">${I.gear}</a>`}</div>`;
+  const header = (title, sub, opts = {}) => `<div class="top${opts.greet ? " gr" : ""}">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Back">${I.back}</a>` : ""}<div class="grow"><div class="date">${esc(sub || new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</div><h1 style="margin:0"${opts.greet ? ' class="greet"' : ""}>${esc(title)}</h1></div><div class="topbtns">${opts.back || opts.noLog ? "" : `<button class="logbtn" data-logmenu aria-label="Log something">${I.plus}<span>Log</span></button>`}${S.community.user && S.community.user.admin && !opts.noAdmin ? `<a class="iconbtn admbtn" href="#/admin" aria-label="Admin">${I.shield}</a>` : ""}${opts.noGear ? "" : `<a class="iconbtn" href="#/settings" aria-label="Settings">${I.gear}</a>`}</div></div>`;
 
   // ---------- Welcome & legal ----------
   const SUNRISE = `<svg class="sunrise" viewBox="0 0 400 170" role="img" aria-label="An eagle over mountains at sunrise">
@@ -908,7 +920,7 @@
         <a class="btn primary block" href="#/workout">${going ? "Pick up where you left off" : "Start workout"}</a>
         <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? `<button class="btn ghost grow" id="cancelw">Cancel workout</button>` : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div>
         ${!going && isDay ? `<p class="tiny muted" style="text-align:center;margin:10px 0 0">Can't make it today? <button class="linkbtn tiny" id="mvtoday">Move it to another day</button></p>` : ""}</div>`;
-    app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""))}
+    app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
       ${annCard()}
       <div id="instslot">${installCard()}</div>
       ${daveWelcome()}
@@ -916,9 +928,9 @@
       ${screeningFlags(p).length ? `<div class="banner warn"><b>Doctor first.</b> Your health check flagged something worth asking about. Please get clearance before you push hard. <a href="#/legal">Safety info</a></div>` : ""}
       <div class="cols">
       <div class="card glow"><div class="rings">${rings(st)}<div class="ring-legend">
-        <div class="lg"><span style="color:var(--red)">Workouts</span><b>${st.workouts}/${st.tW}</b></div>
-        <div class="lg"><span style="color:var(--green)">Active minutes</span><b>${st.minutes}/${st.tM}</b></div>
-        <div class="lg" style="margin:0"><span style="color:var(--blue)">Active days</span><b>${st.days}/${st.tD}</b></div></div></div>
+        <div class="lg"><span style="color:var(--red)">Workouts</span><b><i data-cnt>${st.workouts}</i>/${st.tW}</b></div>
+        <div class="lg"><span style="color:var(--green)">Active minutes</span><b><i data-cnt>${st.minutes}</i>/${st.tM}</b></div>
+        <div class="lg" style="margin:0"><span style="color:var(--blue)">Active days</span><b><i data-cnt>${st.days}</i>/${st.tD}</b></div></div></div>
         ${phaseBar()}<div class="row between tiny muted" style="margin-top:8px"><span>${streakWeeks()} week streak</span>${lost > 0 ? `<span style="color:var(--green);font-weight:700">${lost} lb down so far</span>` : ""}</div></div>
       <div>
       ${doneToday ? `<div class="card win"><div class="bigcheck">${I.check}</div><h2>You showed up today.</h2><p class="muted">That's done and logged. Hydrate, eat something good, and rest well.</p><a class="btn block" href="#/log">See your progress</a></div>` : ""}
@@ -929,7 +941,7 @@
       ${!doneToday && (going || (!brk && isDay && !moveDay)) ? upNext : ""}
       ${!doneToday && !going && !brk && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><div class="row"><button class="btn primary grow" id="logmove">Log activity</button>${pwLink()}</div></div>` : ""}
       ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
-          <div class="row"><button class="btn grow" id="logmove">Log a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div>${pwLink("btn ghost block")}</div>` : ""}
+          <div class="row"><button class="btn grow" id="restwalk">${I.walk} Take a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div></div>` : ""}
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a past day to log a workout you already did. Tap an upcoming workout day to move it.</p></div>
       </div></div>
@@ -948,6 +960,10 @@
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
     bindMore(); bindFirstWeek();
     if ($("#logmove")) $("#logmove").onclick = () => logActivity();
+    if ($("#restwalk")) $("#restwalk").onclick = () => S.settings.faith === false ? logActivity() : modal(`<h2>What kind of walk?</h2><div class="lmgrid">
+      <button class="lmi" data-wk="log">${I.walk}<b>I already walked</b><span>Log it here</span></button>
+      <a class="lmi" href="#/prayerwalk" data-wk="pray">${I.heart}<b>Prayer walk</b><span>Guided, with a verse and prompts</span></a></div>`, (bg, close) => {
+        $("[data-wk=log]", bg).onclick = () => { close(); logActivity(); }; $("[data-wk=pray]", bg).onclick = () => close(); });
     bindMoveToday();
     if ($("#mvtoday")) $("#mvtoday").onclick = () => shiftDay(todayISO());
     if ($("#cancelw")) $("#cancelw").onclick = () => {
@@ -1955,10 +1971,10 @@
     const eaten = mealsList().filter(e => e.date === t), cal = dayTotals(t).cal, cg = Number((S.settings.macGoal || {}).cal) || 0, showCal = macShown("cal");
     const fpct = cg ? Math.min(100, Math.round(cal / cg * 100)) : 0, left = cg - cal;
     const food = !eaten.length ? `<b>Add</b><small>Tap to log a meal</small>`
-      : showCal && cg ? `<b>${Math.abs(Math.round(left)).toLocaleString()}</b><i class="bar"><i style="width:${fpct}%"></i></i><small>${left >= 0 ? "calories left" : "calories over"} of ${cg.toLocaleString()}</small>`
+      : showCal && cg ? `<b data-cnt>${Math.abs(Math.round(left)).toLocaleString()}</b><i class="bar"><i style="width:${fpct}%"></i></i><small>${left >= 0 ? "calories left" : "calories over"} of ${cg.toLocaleString()}</small>`
       : `<b>${eaten.length}</b><small>${eaten.length === 1 ? "item" : "items"} logged${showCal ? ", " + Math.round(cal).toLocaleString() + " cal" : ""}</small>`;
     return `<div class="card tight movetoday"><div class="vlabel">Today at a glance</div>
-      <div class="mvgrid"><button class="mvstat mvtap" id="mvsteps" aria-label="${b.steps ? "Change today's steps" : "Add today's steps"}"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Steps</span><b>${b.steps ? b.steps.toLocaleString() : "Add"}</b>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i>` : ""}<small>${rest && b.total ? calTxt(b.total) + " active cal" : goal ? "Goal " + goal.toLocaleString() : "From your phone or watch"}</small></button>
+      <div class="mvgrid"><button class="mvstat mvtap" id="mvsteps" aria-label="${b.steps ? "Change today's steps" : "Add today's steps"}"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Steps</span><b${b.steps ? " data-cnt" : ""}>${b.steps ? b.steps.toLocaleString() : "Add"}</b>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i>` : ""}<small>${rest && b.total ? calTxt(b.total) + " active cal" : goal ? "Goal " + goal.toLocaleString() : "From your phone or watch"}</small></button>
       <a class="mvstat mvtap foodtile" href="#/foodlog" aria-label="Food today"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Food</span>${food}</a></div>
       ${quickCard()}</div>`;
   }
@@ -2013,8 +2029,8 @@
       ${readyBanner()}
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><button class="btn small" id="qlog">${I.check} Log a workout</button></div>${tracker()}
         <div class="row wrap" style="margin-top:12px"><span class="pill green">${S.plan.strengthDays} strength days</span>${S.plan.moveDays ? `<span class="pill blue">${S.plan.moveDays} move day${S.plan.moveDays > 1 ? "s" : ""}</span>` : ""}<span class="pill">${S.plan.minutes} min</span>${S.plan.bmi ? `<span class="pill">BMI ${S.plan.bmi}</span>` : ""}</div></div>
-      <div class="card"><h2>Program</h2>
-        <div class="progpick" id="progseg" role="radiogroup" aria-label="Program">${[["", { name: "Built for me" }], ...Planner.programsFor(p)].map(([k, v]) => { const on = k ? !!prog && t.program === k : !prog, ic = PROG_ICON[k] || I.star;
+      <div class="card"><div class="row between"><h2 style="margin:0">Program</h2><button class="btn small ghost" id="progmore" aria-expanded="false">Change</button></div>
+        <div class="progpick closed" id="progseg" role="radiogroup" aria-label="Program">${[["", { name: "Built for me" }], ...Planner.programsFor(p)].map(([k, v]) => { const on = k ? !!prog && t.program === k : !prog, ic = PROG_ICON[k] || I.star;
           const meta = !k ? "Adapts to you as you grow" : [v.weeks ? v.weeks + " weeks" : "Ongoing", v.seated ? "seated" : ""].filter(Boolean).join(", ");
           return `<button data-pv="${k}" class="ptile${on ? " on" : ""}${k ? "" : " wide"}" role="radio" aria-checked="${on}"><span class="pic">${ic}</span><span class="ptxt"><b>${esc(v.short || v.name)}</b><small>${esc(meta)}</small></span><span class="pchk" aria-hidden="true">${I.check}</span></button>`; }).join("")}</div>
         <p class="tiny muted">${prog ? esc(prog.blurb) : "Your workouts are picked from your answers, equipment, and anything you're working around, and they step up on their own."}</p>
@@ -2073,6 +2089,7 @@
       toast(on ? "Serious lifting is on. Your plan has been rebuilt." : "Serious lifting is off. Back to the standard plan.");
       render();
     };
+    $("#progmore").onclick = () => { const g = $("#progseg"), shut = g.classList.toggle("closed"); $("#progmore").textContent = shut ? "Change" : "Done"; $("#progmore").setAttribute("aria-expanded", !shut); };
     $$("#progseg [data-pv]").forEach(b => b.onclick = () => {
       const v = b.dataset.pv; if (v === (prog ? t.program : "")) return;
       if (v && !confirm(`Switch to ${Planner.PROGRAMS[v].name}? Your history stays. Week 1 starts today, and you can change the start date after.`)) return;
@@ -2156,7 +2173,7 @@
     const hist = [...S.sessions.map(s => ({ ...s, k: "s" })), ...S.activities.map(a => ({ ...a, k: "a" }))].sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 40);
     const cur = currentWeight(); const lost = lostLb();
     app.innerHTML = `${header("Progress", "Every step counts")}
-      <div class="card statgrid"><div class="stat"><b>${total}</b><span>Workouts</span></div><div class="stat"><b>${mins}</b><span>Minutes</span></div><div class="stat"><b>${streakWeeks()}</b><span>Week streak</span></div></div>
+      <div class="card statgrid"><div class="stat"><b data-cnt>${total}</b><span>Workouts</span></div><div class="stat"><b data-cnt>${mins}</b><span>Minutes</span></div><div class="stat"><b data-cnt>${streakWeeks()}</b><span>Week streak</span></div></div>
       <div class="card"><div class="row between"><h3 style="margin:0">Weight</h3><button class="btn small" id="addw">Log weight</button></div>
         ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:${lost > 0 ? "var(--green)" : "var(--text)"}">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b>${lost >= 5 ? ` <button class="linkbtn small" id="sharelb">Share</button>` : ""}</div>` : ""}${p.goalLb ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
         ${lost >= 4 ? `<p class="small" style="margin:10px 0 0">${pctLost() >= 1 ? `That's ${pctLost()}% of your starting weight. ` : ""}It's like setting down ${weighsLike(lost)} you used to carry everywhere.</p>` : ""}
@@ -4840,7 +4857,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 69</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 70</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
