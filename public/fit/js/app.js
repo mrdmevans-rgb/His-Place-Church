@@ -443,7 +443,7 @@
     S.badges = [...new Set([...(S.badges || []), ...fresh.map(b => b.id)])]; save();
     const top = fresh[fresh.length - 1], approvedUser = S.community.token && S.community.user && (S.community.user.status === "approved" || S.community.user.admin);
     confetti();
-    modal(`<div class="badgehero">${medal(top)}</div><h2 style="text-align:center">${esc(top.t)}</h2><p class="muted" style="text-align:center">${esc(top.d)}</p><p class="small" style="text-align:center">${esc(Coach.badge(top, coachFacts(), Date.now() / 6e4 | 0))}</p>
+    modal(`<div class="badgehero shine">${medal(top)}</div><h2 style="text-align:center">${esc(top.t)}</h2><p class="muted" style="text-align:center">${esc(top.d)}</p><p class="small" style="text-align:center">${esc(Coach.badge(top, coachFacts(), Date.now() / 6e4 | 0))}</p>
       ${(() => { const b = fresh.slice().reverse().find(x => daveClip(BADGE_CLIP[x.id])); return b ? daveCard(BADGE_CLIP[b.id]) : ""; })()}
       ${fresh.length > 1 ? `<p class="small" style="text-align:center">Plus ${fresh.length - 1} more: ${fresh.slice(0, -1).map(b => esc(b.t)).join(", ")}.</p>` : ""}
       ${verseCard(Faith.random("finish"), "Well done")}
@@ -713,6 +713,12 @@
     if (fresh) countUp();
   }
   let lastRoute = "", enterT = null;
+  const minibar = document.createElement("div"); minibar.className = "minibar"; minibar.setAttribute("aria-hidden", "true"); document.body.appendChild(minibar);
+  minibar.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  let mbT = 0; const mbCheck = () => { const h = $(".top h1", app), on = !!h && !$(".wprog", app) && !document.body.classList.contains("modal-open") && h.getBoundingClientRect().bottom < 4;
+    if (on && minibar.textContent !== h.textContent) minibar.textContent = h.textContent; minibar.classList.toggle("on", on); };
+  window.addEventListener("scroll", () => { if (!mbT) mbT = requestAnimationFrame(() => { mbT = 0; mbCheck(); }); }, { passive: true });
+  window.addEventListener("hashchange", () => setTimeout(mbCheck, 50));
   // Numbers roll up to their value when a page opens. Skipped for Easy Read and reduced motion.
   function countUp() {
     if (document.documentElement.classList.contains("easy") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -933,8 +939,8 @@
     const v = doneToday ? Faith.pick("finish") : isDay ? Faith.today() : Faith.pick("rest");
     const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
     const lost = lostLb();
-    const upNext = `<div class="card next"><div class="next-top">${thumbStack(ids)}<div class="grow"><span class="pill green">${going ? "In progress" : "Up next"}</span><h2>Workout ${esc(label)}</h2>
-        <div class="small muted">${ids.length} exercises${w.cardio ? " plus a cardio finisher" : ""}, about ${going && S.active.short ? S.active.short : holidayMins() || S.plan.minutes} min</div></div></div>
+    const upNext = `<div class="card next"><div class="nhero"${ids.length ? ` style="--img:url('${thumbHQ(EX[ids[0]].videos[0].id)}')"` : ""}><div class="nhero-in"><span class="pill green">${going ? "In progress" : "Up next"}</span><h2>Workout ${esc(label)}</h2>
+        <div class="small">${ids.length} exercises${w.cardio ? " plus a cardio finisher" : ""}, about ${going && S.active.short ? S.active.short : holidayMins() || S.plan.minutes} min</div></div></div>
         <ul class="mini">${w.items.map(i => `<li style="--pc:${pat(EX[i.id])[1]}"><span class="grow">${esc(EX[i.id].name)}</span><span class="muted">${i.sets} x ${esc(repsTxt(i))}</span></li>`).join("")}</ul>
         <a class="btn primary block" href="#/workout">${going ? "Pick up where you left off" : "Start workout"}</a>
         <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? `<button class="btn ghost grow" id="cancelw">Cancel workout</button>` : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div>
@@ -1342,11 +1348,13 @@
     let endAt = Date.now() + secs * 1000, total = secs, shown = secs;
     const said = {}, fmt = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
     const left = () => Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-    const draw = () => { el.innerHTML = `<b>${fmt(shown)}</b><div class="grow small">Rest. Breathe slow and easy.${label ? `<span class="tnext">Next: ${esc(label)}</span>` : ""}</div><button class="btn small" id="t30">+30s</button><button class="btn small ghost" id="tskip">Skip</button>`;
+    const RC = 2 * Math.PI * 44, ring = () => { const a = $(".tarc", el); if (a) a.style.strokeDashoffset = (RC * (1 - Math.max(0, endAt - Date.now()) / (total * 1000))).toFixed(1); };
+    const draw = () => { el.innerHTML = `<div class="tring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ttrk" cx="50" cy="50" r="44"/><circle class="tarc" cx="50" cy="50" r="44" stroke-dasharray="${RC.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><b role="timer" aria-label="Rest time left">${fmt(shown)}</b></div>
+      <div class="grow tside"><div class="tlbl">Rest</div><div class="small muted">Breathe slow and easy.</div>${label ? `<span class="tnext">Next: ${esc(label)}</span>` : ""}<div class="tbtns"><button class="btn small" id="t30">+30s</button><button class="btn small ghost" id="tskip">Skip</button></div></div>`; ring();
       $("#t30", el).onclick = () => { endAt += 30000; total += 30; shown = left(); draw(); }; $("#tskip", el).onclick = () => { clearInterval(timerInt); el.remove(); if (onEnd) onEnd(true); }; };
     draw();
     timerInt = setInterval(() => {
-      const t = left(); if (t === shown) return; shown = t;
+      ring(); const t = left(); if (t === shown) return; shown = t;
       const gone = total - t, calm = cheerOn();
       if (t <= 0) { clearInterval(timerInt); el.remove(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); if (after === null) toast("Rest's up."); else { toast("Rest's up. Next set when you're ready."); say(after || "Rest's up. Next set when you're ready."); } if (onEnd) onEnd(false); return; }
       if (t <= 10 && t > 3 && !said.ten) { said.ten = 1; say("10 seconds. Shake out your hands and get set."); }
@@ -2015,8 +2023,8 @@
       : showCal && cg ? `<b data-cnt>${Math.abs(Math.round(left)).toLocaleString()}</b><i class="bar"><i style="width:${fpct}%"></i></i><small>${left >= 0 ? "calories left" : "calories over"} of ${cg.toLocaleString()}</small>`
       : `<b>${eaten.length}</b><small>${eaten.length === 1 ? "item" : "items"} logged${showCal ? ", " + Math.round(cal).toLocaleString() + " cal" : ""}</small>`;
     return `<div class="card tight movetoday"><div class="vlabel">Today at a glance</div>
-      <div class="mvgrid"><button class="mvstat mvtap" id="mvsteps" aria-label="${b.steps ? "Change today's steps" : "Add today's steps"}"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Steps</span><b${b.steps ? " data-cnt" : ""}>${b.steps ? b.steps.toLocaleString() : "Add"}</b>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i>` : ""}<small>${rest && b.total ? calTxt(b.total) + " active cal" : goal ? "Goal " + goal.toLocaleString() : "From your phone or watch"}</small></button>
-      <a class="mvstat mvtap foodtile" href="#/foodlog" aria-label="Food today"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Food</span>${food}</a></div>
+      <div class="mvgrid"><button class="mvstat mvtap" id="mvsteps" style="--hue:var(--h-blue)" aria-label="${b.steps ? "Change today's steps" : "Add today's steps"}"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Steps</span><b${b.steps ? " data-cnt" : ""}>${b.steps ? b.steps.toLocaleString() : "Add"}</b>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i>` : ""}<small>${rest && b.total ? calTxt(b.total) + " active cal" : goal ? "Goal " + goal.toLocaleString() : "From your phone or watch"}</small></button>
+      <a class="mvstat mvtap foodtile" href="#/foodlog" style="--hue:var(--h-orange)" aria-label="Food today"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Food</span>${food}</a></div>
       ${quickCard()}</div>`;
   }
   function bindMoveToday() {
@@ -2033,7 +2041,7 @@
       <div class="wtiles mvtiles"><div class="wtile"><span>Avg steps</span><b>${stepDays ? Math.round(totSteps / stepDays).toLocaleString() : "0"}</b><small>${stepDays} of 7 days logged</small></div>
       <div class="wtile"><span>Active calories</span><b>${rest ? calTxt(totCal) : "?"}</b><small>${rest ? "last 7 days" : "Log your weight"}</small></div>
       <div class="wtile"><span>Resting burn</span><b>${rest ? calTxt(rest) : "?"}</b><small>a day, about</small></div></div>
-      ${stepDays ? chart : `<p class="small muted" style="margin:8px 0 0">Add your steps from your phone or watch each day to see your week here.</p>`}${burnHow()}</div>`;
+      ${stepDays ? chart : emptyBox(I.walk, "blue", "Add your steps from your phone or watch each day to see your week here.")}${burnHow()}</div>`;
   }
 
   // A simple 7 day bar chart. Days with nothing logged show a small dash.
@@ -2049,6 +2057,9 @@
     return `<div class="wchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || "")}"><line x1="0" x2="${W}" y1="${base}" y2="${base}" class="wbase"/>${gl}${bars}</svg><div class="wtip" hidden></div></div>`;
   }
   function bindCharts() {
+    $$(".wtchart").forEach(ch => { if (ch.dataset.bound) return; ch.dataset.bound = 1; const tip = $(".wttip", ch);
+      $$(".whit", ch).forEach(r => { const show = () => { tip.textContent = r.dataset.tip; tip.hidden = false; tip.style.left = (Number(r.dataset.x) * 100) + "%"; tip.style.top = (Number(r.dataset.y) * 100) + "%"; };
+        r.addEventListener("pointerenter", show); r.addEventListener("click", show); r.addEventListener("pointerleave", () => tip.hidden = true); }); });
     $$(".wchart").forEach(ch => { const tip = $(".wtip", ch); if (!tip || ch.dataset.bound) return; ch.dataset.bound = 1;
       $$(".wbar", ch).forEach(a => { const show = () => { const r = a.getBoundingClientRect(), c = ch.getBoundingClientRect(); tip.textContent = a.dataset.tip; tip.hidden = false; tip.style.left = Math.max(0, Math.min(c.width - tip.offsetWidth, r.left - c.left + r.width / 2 - tip.offsetWidth / 2)) + "px"; };
         a.addEventListener("pointerenter", show); a.addEventListener("focus", show); a.addEventListener("click", show); a.addEventListener("pointerleave", () => tip.hidden = true); a.addEventListener("blur", () => tip.hidden = true); }); });
@@ -2185,11 +2196,11 @@
     const groups = [["all", "All"], ["mine", "Fits me"], ["squat", "Legs"], ["hinge", "Hips"], ["push", "Push"], ["pull", "Pull"], ["core", "Core"], ["cardio", "Cardio"], ["mobility", "Stretch"], ["pullup", "Pull up"]];
     let f = sessionStorage.getItem("libf") || "mine", qy = "";
     const inst = !(matchMedia("(display-mode: standalone)").matches || navigator.standalone);
-    const tiles = [["#/devotions", I.heart, "Devotionals"], ["#/food", I.fork, "Food habits"], ["#/guide", I.plan, "First two weeks"],
-      ["#/stories", I.group, "Member stories"], ["#/story", I.flame, "Why this app exists"], ...(inst ? [["#/install", I.plus, "Install the app"]] : [])];
+    const tiles = [["#/devotions", I.heart, "Devotionals", "purple"], ["#/food", I.fork, "Food habits", "orange"], ["#/guide", I.plan, "First two weeks", "blue"],
+      ["#/stories", I.group, "Member stories", "pink"], ["#/story", I.flame, "Why this app exists", "gold"], ...(inst ? [["#/install", I.plus, "Install the app", "teal"]] : [])];
     app.innerHTML = `${header("Library", EXERCISES.length + " exercise videos")}
       <div class="vlabel" style="margin:4px 0 8px">More for the journey</div>
-      <div class="jgrid">${tiles.map(([h, ic, t], i) => `<a class="jtile${tiles.length % 2 && i === tiles.length - 1 ? " wide" : ""}" href="${h}"><span class="pic">${ic}</span><span class="ptxt"><b>${t}</b></span></a>`).join("")}</div>
+      <div class="jgrid">${tiles.map(([h, ic, t, hu], i) => `<a class="jtile${tiles.length % 2 && i === tiles.length - 1 ? " wide" : ""}" href="${h}" style="--hue:var(--h-${hu})"><span class="pic">${ic}</span><span class="ptxt"><b>${t}</b></span></a>`).join("")}</div>
       <h3 style="margin:22px 0 10px">Exercises</h3>
       <div class="fsearch lsearch">${I.search}<input type="search" id="lq" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off"></div>
       <div class="lfilt" id="lf" role="tablist" aria-label="Filter exercises">${groups.map(([k, l]) => `<button class="${k === f ? "on" : ""}" role="tab" aria-selected="${k === f}" data-f="${k}">${l}</button>`).join("")}</div>
@@ -2218,7 +2229,7 @@
       <div class="card"><div class="row between"><h3 style="margin:0">Weight</h3><button class="btn small" id="addw">Log weight</button></div>
         ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:${lost > 0 ? "var(--green)" : "var(--text)"}">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b>${lost >= 5 ? ` <button class="linkbtn small" id="sharelb">Share</button>` : ""}</div>` : ""}${p.goalLb ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
         ${lost >= 4 ? `<p class="small" style="margin:10px 0 0">${pctLost() >= 1 ? `That's ${pctLost()}% of your starting weight. ` : ""}It's like setting down ${weighsLike(lost)} you used to carry everywhere.</p>` : ""}
-        ${ws.length > 1 ? chart(ws) : `<p class="small muted" style="margin:10px 0 0">Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.</p>`}</div>
+        ${ws.length > 1 ? chart(ws) : emptyBox(I.log, "purple", "Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.")}</div>
       ${moveWeekCard()}
       ${winsCard()}
       ${strengthCard()}
@@ -2230,7 +2241,7 @@
           <div class="hin small">${[h.effort ? (typeof h.effort === "number" ? "Effort " + h.effort + " out of 10" : "Felt " + h.effort) : "", h.feel ? "Felt " + esc(h.feel.toLowerCase()) : "", h.quick ? "Logged as done" : ""].filter(Boolean).join(". ")}
           ${h.k === "s" ? `<div style="margin-top:6px">${(h.items || []).map(it => `<div><b>${esc(EX[it.id] ? EX[it.id].name : it.id)}</b>: ${it.sets.map(s => s.reps + (s.lb ? " x " + s.lb + " lb" : "")).join(", ") || "no sets logged"}</div>`).join("")}</div>` : ""}
           ${h.notes ? `<div style="margin-top:6px"><i>${esc(h.notes)}</i></div>` : ""}${h.pain ? `<div style="color:var(--red);margin-top:6px">Noted pain</div>` : ""}
-          <button class="btn small ghost" data-del="${h.k}:${h.id}" style="margin-top:10px">Delete this entry</button></div></details>`).join("") + (hist.length > 5 ? `</div><button class="btn small ghost block" id="hshow" style="margin-top:8px">Show ${hist.length - 5} more</button>` : "") : `<p class="muted small" style="margin:8px 0 0">Your workouts will show up here.</p>`}</div></div>`;
+          <button class="btn small ghost" data-del="${h.k}:${h.id}" style="margin-top:10px">Delete this entry</button></div></details>`).join("") + (hist.length > 5 ? `</div><button class="btn small ghost block" id="hshow" style="margin-top:8px">Show ${hist.length - 5} more</button>` : "") : emptyBox(I.dumbbell, "green", "Your workouts will show up here. Finish your first one and it'll be waiting for you.")}</div></div>`;
     if ($("#hshow")) $("#hshow").onclick = () => { $(".hmore").hidden = false; $("#hshow").remove(); };
     bindBadgeRow();
     $("#addw").onclick = logWeight;
@@ -2268,16 +2279,29 @@
   }
 
   function chart(ws) {
-    const pts = ws.slice(-26); const W = 600, H = 170, pad = 28;
-    const vals = pts.map(p => p.lb); const min = Math.min(...vals) - 2, max = Math.max(...vals) + 2;
-    const x = i => pad + (i * (W - pad * 2)) / Math.max(1, pts.length - 1), y = v => H - pad - ((v - min) / (max - min || 1)) * (H - pad * 2);
-    const d = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.lb).toFixed(1)}`).join(" ");
-    const area = `${d} L${x(pts.length - 1).toFixed(1)},${H - pad} L${x(0).toFixed(1)},${H - pad} Z`;
-    return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Weight trend from ${pts[0].lb} to ${pts[pts.length - 1].lb} pounds">
-      <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--green);stop-opacity:.45"/><stop offset="1" style="stop-color:var(--green);stop-opacity:0"/></linearGradient></defs>
+    const pts = ws.slice(-26), W = 600, H = 230, L = 14, Rr = 14, T = 34, B = 40, goal = Number(P().goalLb) || 0;
+    const vals = pts.map(p => p.lb); let min = Math.min(...vals), max = Math.max(...vals);
+    const showGoal = goal && goal < max && min - goal <= Math.max(12, (max - min) * 1.2); if (showGoal) min = Math.min(min, goal);
+    min -= 2; max += 2;
+    const x = i => L + (i * (W - L - Rr)) / Math.max(1, pts.length - 1), y = v => T + (1 - (v - min) / (max - min || 1)) * (H - T - B);
+    const P2 = pts.map((p, i) => [x(i), y(p.lb)]);
+    let d = `M${P2[0][0].toFixed(1)},${P2[0][1].toFixed(1)}`;
+    for (let i = 0; i < P2.length - 1; i++) { const p0 = P2[i - 1] || P2[i], p1 = P2[i], p2 = P2[i + 1], p3 = P2[i + 2] || p2;
+      d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`; }
+    const base = H - B, area = `${d} L${P2[P2.length - 1][0].toFixed(1)},${base} L${P2[0][0].toFixed(1)},${base} Z`, last = P2[P2.length - 1], first = P2[0];
+    const lab = (pt, txt, end) => `<text x="${Math.min(W - 4, Math.max(4, pt[0]))}" y="${Math.max(18, pt[1] - 14)}" class="wl" text-anchor="${end ? "end" : "start"}">${txt}</text>`;
+    const off = !showGoal && goal && goal < currentWeight() ? `<p class="tiny muted" style="margin:6px 0 0">Goal: ${goal} lb. ${Math.round((currentWeight() - goal) * 10) / 10} lb to go.</p>` : "";
+    return `<div class="wtchart"><svg class="chart wt" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend from ${pts[0].lb} to ${pts[pts.length - 1].lb} pounds">
+      <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.42"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>
+      ${[0.25, 0.5, 0.75].map(f => `<line x1="${L}" x2="${W - Rr}" y1="${(T + f * (H - T - B)).toFixed(1)}" y2="${(T + f * (H - T - B)).toFixed(1)}" class="wgrid"/>`).join("")}
+      ${showGoal ? `<line x1="${L}" x2="${W - Rr}" y1="${y(goal).toFixed(1)}" y2="${y(goal).toFixed(1)}" class="wgoal"/><text x="${W - Rr}" y="${(y(goal) - 8).toFixed(1)}" class="wl goal" text-anchor="end">Goal ${goal} lb</text>` : ""}
       <path d="${area}" fill="url(#wg)"/>
-      <path d="${d}" fill="none" stroke="var(--green)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-      <text x="${pad}" y="${H - 6}" fill="var(--faint)" font-size="12">${fmtDate(pts[0].date)}</text><text x="${W - pad}" y="${H - 6}" fill="var(--faint)" font-size="12" text-anchor="end">${fmtDate(pts[pts.length - 1].date)}</text></svg>`;
+      <path d="${d}" class="wline"/>
+      ${P2.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === P2.length - 1 ? 7 : 4.5}" class="wdot${i === P2.length - 1 ? " now" : ""}"/>`).join("")}
+      ${pts.length > 1 ? lab(first, `Start ${pts[0].lb}`, false) : ""}${lab(last, `Now ${pts[pts.length - 1].lb}`, true)}
+      <text x="${L}" y="${H - 10}" class="wl dim">${fmtDate(pts[0].date)}</text><text x="${W - Rr}" y="${H - 10}" class="wl dim" text-anchor="end">${fmtDate(pts[pts.length - 1].date)}</text>
+      ${P2.map((p, i) => `<rect x="${(p[0] - (W / pts.length) / 2).toFixed(1)}" y="0" width="${(W / pts.length).toFixed(1)}" height="${H}" fill="transparent" class="whit" data-tip="${esc(fmtDate(pts[i].date))}: ${pts[i].lb} lb" data-x="${(p[0] / W).toFixed(4)}" data-y="${(p[1] / H).toFixed(4)}"/>`).join("")}
+    </svg><div class="wttip" hidden></div></div>${off}`;
   }
 
   // ---------- Community ----------
@@ -2359,7 +2383,7 @@
         <button class="btn small ghost" id="mygoal" style="margin-top:8px">Change my weekly goal</button></div>
       <div class="card"><div class="row" style="gap:6px;margin-bottom:8px"><button class="btn small primary" data-kind="note">Encourage</button><button class="btn small ghost" data-kind="prayer">Prayer request</button></div>
         <textarea id="pb" maxlength="500" placeholder="Share a win, a struggle, or some encouragement"></textarea><button class="btn primary block" id="pp" style="margin-top:8px">Post</button></div>
-      <div class="card"><h3>Activity</h3>${d.posts.length ? d.posts.map(postHTML).join("") : `<p class="small muted">Nothing yet. Finish a workout and check in, or post some encouragement.</p>`}</div>
+      <div class="card"><h3>Activity</h3>${d.posts.length ? d.posts.map(postHTML).join("") : emptyBox(I.group, "blue", "Nothing yet. Finish a workout and check in, or post some encouragement.")}</div>
       <div class="row"><button class="btn grow" id="jg2">Join another group</button><button class="btn danger grow" id="leave">Leave group</button></div>`;
     let kind = "note";
     $$("[data-kind]").forEach(b => b.onclick = () => { kind = b.dataset.kind; $$("[data-kind]").forEach(x => x.className = "btn small " + (x.dataset.kind === kind ? "primary" : "ghost")); $("#pb").placeholder = kind === "prayer" ? "How can your group pray for you?" : "Share a win, a struggle, or some encouragement"; });
@@ -2389,7 +2413,7 @@
   routes.settings = arg => {
     const c = S.community, sec = SET_SECS.find(x => x[0] === (SET_ALIAS[arg] || arg));
     app.innerHTML = `${header(sec ? sec[1] : "Settings", sec ? "Settings" : APP, { back: sec ? "#/settings" : "#/today", noGear: true })}
-      ${sec ? "" : `<div class="setmenu">${SET_SECS.map(([k, t, ic, sub]) => `<a class="setrow" href="#/settings/${k}"><span class="seticon">${I[ic]}</span><span class="grow"><b>${t}</b><span>${esc(typeof sub === "function" ? sub() : sub)}</span></span><span class="chev"></span></a>`).join("")}<a class="setrow" href="#/feedback"><span class="seticon">${I.heart}</span><span class="grow"><b>Send Dave a note</b><span>An idea, a problem, or something good</span></span><span class="chev"></span></a></div>`}
+      ${sec ? "" : `<div class="setmenu">${SET_SECS.map(([k, t, ic, sub]) => `<a class="setrow" href="#/settings/${k}" style="--hue:var(--h-${SET_HUE[k] || "green"})"><span class="seticon">${I[ic]}</span><span class="grow"><b>${t}</b><span>${esc(typeof sub === "function" ? sub() : sub)}</span></span><span class="chev"></span></a>`).join("")}<a class="setrow" href="#/feedback" style="--hue:var(--h-pink)"><span class="seticon">${I.heart}</span><span class="grow"><b>Send Dave a note</b><span>An idea, a problem, or something good</span></span><span class="chev"></span></a></div>`}
       <div class="ssecs${sec ? " one" : ""}" data-on="${sec ? sec[0] : ""}">
       <section class="sset" data-sec="plan"><div class="card"><h3>Your plan</h3><p class="small muted">Changed equipment, schedule, or goals? Update your info and the plan rebuilds around it. Your history stays.</p><a class="btn block" href="#/setup/1">Update my info</a>
         <button class="btn ghost block" id="restart" style="margin-top:8px">Restart plan at week 1</button></div>
@@ -2461,6 +2485,7 @@
 
   // Settings opens as a short menu. Each row opens just that section. Old links like #/settings/voice still work.
   const SET_ALIAS = { voice: "workout", why: "plan", remind: "remind" };
+  const SET_HUE = { plan: "green", workout: "orange", remind: "gold", display: "purple", account: "blue", data: "teal" };
   const SET_SECS = [
     ["plan", "My plan", "plan", () => `${S.plan ? S.plan.strengthDays + " workouts a week, about " + S.plan.minutes + " minutes" : "Your schedule and goals"}. Your why.`],
     ["workout", "Workouts and voice coach", "coach", () => `${S.settings.focus !== false ? "One exercise at a time" : "Whole workout on one page"}. Voice coach ${S.settings.voice ? "on" : "off"}.`],
@@ -2476,7 +2501,7 @@
     .map(([r, l]) => `<a href="#/${r}" class="${r === on ? "on" : ""}">${l}</a>`).join("")}</div>`;
   let meAt = 0;
   async function communityReady(title, tab) {
-    app.innerHTML = `${header(title, "Better together")}<div class="card muted">Loading...</div>`;
+    app.innerHTML = `${header(title, "Better together")}${skel()}`;
     if (!navigator.onLine) { app.innerHTML = `${header(title, "Offline")}<div class="card">You're offline. The community needs an internet connection. Your workouts still log on this device.</div>`; return false; }
     if (!(await checkApi())) { app.innerHTML = `${header(title, "Not set up")}<div class="card"><h3>The community isn't turned on yet</h3><p class="muted small">Everything else in the app works without it.</p></div>`; return false; }
     if (!S.community.token) { communityIntro(); return false; }
@@ -2602,7 +2627,7 @@
     app.innerHTML = `${header("Forum", "Ask, share, encourage")}${commTabs("forum")}
       <div class="row" style="margin-bottom:10px"><input type="text" id="fq" placeholder="Search titles" aria-label="Search the forum"><button class="btn primary" id="fnew">${I.plus} New post</button></div>
       <div class="row wrap" style="gap:6px;margin-bottom:12px" id="fcats"><button class="btn small ${cat ? "ghost" : "primary"}" data-c="">All</button>${CATS.map(c => `<button class="btn small ${cat === c[0] ? "primary" : "ghost"}" data-c="${c[0]}">${c[1]}</button>`).join("")}</div>
-      <div id="flist"><div class="card muted">Loading...</div></div>
+      <div id="flist">${skel()}</div>
       <details class="tips"><summary>Forum guidelines</summary><div class="in small"><ul style="padding-left:20px;margin:0"><li>Be kind. Everyone here is starting somewhere.</li><li>Share what worked for you, but nobody here is a doctor. For pain, injuries, or medications, ask a professional.</li><li>No selling, no politics, no shaming bodies, including your own.</li><li>Keep private things private. Don't share other people's information.</li><li>See something wrong? Tap Report and an admin will look at it.</li></ul></div></details>`;
     let qv = "";
     const draw = async () => {
@@ -3160,7 +3185,12 @@
       };
     });
   }
-  const emptyRow = (title, hint, btn) => `<div class="card tight row between" style="gap:10px"><div class="grow"><b class="small">${title}</b><div class="tiny muted">${hint}</div></div>${btn}</div>`;
+  // Soft outlines of cards while a page waits on the internet.
+  const skel = (n = 3) => Array.from({ length: n }, (_, i) => `<div class="card skel" aria-hidden="true"><i style="width:${[46, 38, 52][i % 3]}%"></i><i></i><i style="width:${[72, 84, 64][i % 3]}%"></i></div>`).join("") + `<span class="sr">Loading</span>`;
+  // A small drawing for empty spots, so they invite instead of looking unfinished.
+  const eart = (ic, hue) => `<span class="eart" style="--hue:var(--h-${hue})" aria-hidden="true"><svg viewBox="0 0 64 64" class="eblob"><circle cx="32" cy="32" r="30" class="er1"/><circle cx="32" cy="32" r="22" class="er2"/></svg>${ic}</span>`;
+  const emptyBox = (ic, hue, text) => `<div class="empty">${eart(ic, hue)}<p class="small muted">${text}</p></div>`;
+  const emptyRow = (title, hint, btn, ic = I.star, hue = "gold") => `<div class="card tight row between" style="gap:12px">${eart(ic, hue)}<div class="grow"><b class="small">${title}</b><div class="tiny muted">${hint}</div></div>${btn}</div>`;
   function winsCard() {
     const list = winsList();
     if (!list.length) return emptyRow("Wins beyond the scale", "Things you can do now that you couldn't before", `<button class="btn small" id="addwin">${I.plus} Log a win</button>`);
@@ -3213,7 +3243,8 @@
   }
   // One place to log anything, from the top of every main page.
   function logMenu() {
-    const it = (k, icon, t, sub) => `<button class="lmi" data-lm="${k}">${icon}<b>${t}</b><span>${sub}</span></button>`;
+    const LH = { food: "orange", steps: "blue", act: "teal", weight: "purple", win: "gold", meas: "pink", health: "red", workout: "green" };
+    const it = (k, icon, t, sub) => `<button class="lmi" data-lm="${k}" style="--hue:var(--h-${LH[k]})">${icon}<b>${t}</b><span>${sub}</span></button>`;
     modal(`<h2>What do you want to log?</h2><div class="lmgrid">
       ${it("food", I.fork, "Food", "Scan, snap, or type")}
       ${it("steps", I.walk, "Steps", "From your phone or watch")}
@@ -3243,8 +3274,8 @@
   }
   function quickCard() {
     const q = (attrs, icon, title) => `<button class="qmini" ${attrs}>${icon}<b>${title}</b></button>`;
-    return `<div class="qrow">${habitDays() ? "" : `<a class="qmini" href="#/food">${I.check}<b>Food habit</b></a>`}
-      ${q('id="mvloga"', I.walk, "Log a walk")}${q('id="rough"', I.heart, "Rough day?")}${q('data-winq=""', I.star, "Log a win")}</div>`;
+    return `<div class="qrow">${habitDays() ? "" : `<a class="qmini" href="#/food" style="--hue:var(--h-orange)">${I.check}<b>Food habit</b></a>`}
+      ${q('id="mvloga" style="--hue:var(--h-blue)"', I.walk, "Log a walk")}${q('id="rough" style="--hue:var(--h-pink)"', I.heart, "Rough day?")}${q('data-winq="" style="--hue:var(--h-gold)"', I.star, "Log a win")}</div>`;
   }
   function winPrompt() {
     if (strengthCount() < 2) return "";
@@ -3436,10 +3467,10 @@
       ${foodSeg(date, "day")}${dayStrip(date, "#/foodlog/")}
       <button class="fsbar" id="fa-add">${I.search}<span>Search for a food</span></button>
       <div class="fquick">
-        <button class="fq" id="fa-scan">${I.scan}<span>Scan</span></button>
-        <button class="fq" id="fa-plate">${I.camera}<span>Plate photo</span></button>
-        <button class="fq" id="fa-menu">${I.book}<span>Menu help</span></button>
-        <button class="fq" id="fa-copy">${I.copy}<span>Copy a day</span></button>
+        <button class="fq" id="fa-scan" style="--hue:var(--h-blue)">${I.scan}<span>Scan</span></button>
+        <button class="fq" id="fa-plate" style="--hue:var(--h-purple)">${I.camera}<span>Plate photo</span></button>
+        <button class="fq" id="fa-menu" style="--hue:var(--h-orange)">${I.book}<span>Menu help</span></button>
+        <button class="fq" id="fa-copy" style="--hue:var(--h-teal)">${I.copy}<span>Copy a day</span></button>
       </div>
       <div class="card fherocard"><div class="row between fhtop"><button class="fdiet" id="fset" aria-label="Numbers and goals: ${esc(DIETS[dietKey()][0])}">${esc(DIETS[dietKey()][0])} ${I.gear}</button>${isToday ? "" : `<a class="linkbtn small" href="#/foodlog">Back to today</a>`}</div>${foodSummary(date, true)}${(() => { const b = dayBurn(date); return restingPerDay() && b.total >= 1 ? `<div class="fburn small"><span>${I.flame}</span><span>You burned about <b>${calTxt(b.total)}</b> active calories ${isToday ? "today" : "that day"} from ${andList([b.work ? "workouts" : "", b.act ? "activity" : "", b.steps ? "steps" : ""].filter(Boolean))}.</span></div>` : ""; })()}</div>
       ${MEALS.map(card).join("")}
@@ -3946,7 +3977,7 @@
     const visitor = !S.accepted ? `<div class="card glow"><h3>Want one of these every day?</h3><p class="small">Renewed Strength is a free fitness coach for beginners from His Place Church. A plan built for you, short devotionals, and people cheering you on.</p><a class="btn primary block" href="#/welcome">Take a look</a></div>` : "";
     const top = `${header("Devotionals", "Faith for the journey", { back })}${daily}${S.profile && S.settings.faith !== false ? `<div class="card"><h3>Prayer walk</h3><p class="small muted">Walk, roll, or sit while a short prayer prompt comes every few minutes. Choose 10 to 30 minutes.</p><a class="btn block" href="#/prayerwalk">Take a prayer walk</a></div>` : ""}${visitor}`;
     if (!S.settings.faith) app.innerHTML = `${header("Devotionals", "Faith for the journey", { back: "#/today" })}<div class="banner info small">Daily scripture is turned off. <a href="#/settings">Turn it on in Settings</a> to see a devotional here and on your Today screen.</div>`;
-    else app.innerHTML = top + (S.community.token ? `<p class="lbl">From the church</p><div class="card muted small">Loading...</div>` : "");
+    else app.innerHTML = top + (S.community.token ? `<p class="lbl">From the church</p>${skel(2)}` : "");
     bindDevoShare();
     if (!S.community.token) return;
     let r; try { r = await api("devotions"); } catch (e) { if (location.hash.startsWith("#/devotions")) app.innerHTML = (S.settings.faith ? top : header("Devotionals", "", { back: "#/today" })) + `<p class="lbl">From the church</p><div class="card small muted">${esc(navigator.onLine ? e.message : "You're offline. Posts from the church show up here when you're back online.")}</div>`; return; }
@@ -4042,7 +4073,7 @@
     if (!(await communityReady("Activity", "admin"))) return;
     if (!S.community.user.admin) return go("#/partners");
     const days = [7, 30, 90].includes(+arg) ? +arg : 30;
-    app.innerHTML = `${header("Activity", "How the app is being used", { back: "#/admin" })}<div class="card muted">Loading...</div>`;
+    app.innerHTML = `${header("Activity", "How the app is being used", { back: "#/admin" })}${skel()}`;
     let r; try { r = await api("admin_activity", { days }); } catch (e) { app.innerHTML = `${header("Activity", "", { back: "#/admin" })}<div class="card">${esc(e.message)}</div>`; return; }
     if (!location.hash.startsWith("#/activity")) return;
     const n = v => Number(v).toLocaleString();
@@ -4398,7 +4429,7 @@
   function storyItem(s) { return `<div class="card tstory"><div class="postbody">${storyBody(s.body)}</div><div class="row between small" style="margin-top:6px"><b>${s.name ? esc(s.name) : "A Renewed Strength member"}</b>${s.lost ? `<span class="pill green">${s.lost} lb down</span>` : ""}</div></div>`; }
   routes.stories = async () => {
     const back = S.profile ? "#/today" : "#/welcome";
-    app.innerHTML = `${header("Their stories", "Real people, real progress", { back })}<div class="card muted">Loading...</div>`;
+    app.innerHTML = `${header("Their stories", "Real people, real progress", { back })}${skel()}`;
     let r; try { r = await api("stories"); } catch (e) { app.innerHTML = `${header("Their stories", "", { back })}<div class="card">${esc(navigator.onLine ? e.message : "You're offline. Stories need an internet connection.")}</div>`; return; }
     const can = S.community.token && isApproved();
     app.innerHTML = `${header("Their stories", "Real people, real progress", { back })}
@@ -4432,7 +4463,7 @@
   const measList = () => (S.measures || []).filter(m => !(S.deleted || []).includes(m.id)).sort((a, b) => a.date < b.date ? -1 : 1);
   function measCard() {
     const list = measList(), first = list[0], last = list[list.length - 1];
-    if (!list.length) return emptyRow("Measurements", "Inches often drop when the scale won't. Measure once a month.", `<button class="btn small" id="addm">${I.plus} Measure</button>`);
+    if (!list.length) return emptyRow("Measurements", "Inches often drop when the scale won't. Measure once a month.", `<button class="btn small" id="addm">${I.plus} Measure</button>`, I.plus, "pink");
     const firstOf = k => list.find(m => m[k]), lastOf = k => [...list].reverse().find(m => m[k]);
     const rows = MEAS.filter(([k]) => lastOf(k)).map(([k, l]) => { const a = firstOf(k)[k], b = lastOf(k)[k], d = Math.round((a - b) * 10) / 10; return `<div class="mrow"><span>${l}</span><b>${b}"</b>${list.length > 1 && d ? `<span class="${d > 0 ? "good" : "muted"}">${d > 0 ? "-" + d : "+" + Math.abs(d)}"</span>` : "<span></span>"}</div>`; });
     const totalIn = MEAS.reduce((t, [k]) => { const a = firstOf(k), b = lastOf(k); return a && b && a !== b ? t + (a[k] - b[k]) : t; }, 0);
@@ -4907,7 +4938,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 71</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 73</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

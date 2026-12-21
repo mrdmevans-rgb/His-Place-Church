@@ -723,7 +723,7 @@ table.pgrid { display: table; width: 100%; border-collapse: collapse; margin-top
 .more[open] > summary { margin-bottom: 14px; }
 /* ---------- Modern look: depth, glow, and motion ---------- */
 :root { --radius: 22px; --edge: color-mix(in srgb, var(--text) 9%, transparent); --glow: color-mix(in srgb, var(--accent) 40%, transparent);
-  --display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  --display: "Outfit", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
 body { background: transparent; }
 /* A soft wash of color behind the top of every page, tinted by the color you picked */
 body::before { content: ""; position: fixed; left: -20vw; right: -20vw; top: -25vh; height: 75vh; pointer-events: none; z-index: -1;
@@ -1127,3 +1127,98 @@ a.lmi { text-decoration: none; }
 /* v71: finish screen line */
 .aftline { display: flex; gap: 10px; align-items: flex-start; background: var(--card2); border: 1px solid var(--edge, var(--line)); border-radius: 14px; padding: 10px 12px; margin: -4px 0 12px; font-size: .88rem; line-height: 1.35; }
 .aftline svg { width: 18px; height: 18px; color: var(--accent); flex: none; margin-top: 1px; }
+
+/* v72: color by meaning. Each kind of thing keeps its own color, so pages read at a glance. */
+:root { --h-green: #9be15d; --h-orange: #ff9f43; --h-blue: #5cb8ff; --h-teal: #3ed6c6; --h-purple: #b197fc; --h-pink: #ff8cc6; --h-red: #ff6b6b; --h-gold: #ffc542; }
+:root[data-theme="light"] { --h-green: #2f9e44; --h-orange: #d9480f; --h-blue: #1c7ed6; --h-teal: #0c8599; --h-purple: #7048e8; --h-pink: #c2255c; --h-red: #e03131; --h-gold: #b07d00; }
+.seticon, .jtile .pic, .lmi svg, .qmini svg, .fq svg, .mvplus { color: var(--hue, var(--accent)); }
+.seticon, .jtile .pic { background: linear-gradient(145deg, color-mix(in srgb, var(--hue, var(--accent)) 30%, transparent), color-mix(in srgb, var(--hue, var(--accent)) 12%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue, var(--accent)) 30%, transparent); }
+.lmi svg, .qmini svg, .fq svg { padding: 7px; width: 36px !important; height: 36px !important; border-radius: 11px; background: linear-gradient(145deg, color-mix(in srgb, var(--hue, var(--accent)) 28%, transparent), color-mix(in srgb, var(--hue, var(--accent)) 10%, transparent)); box-sizing: border-box; }
+.qmini svg { width: 34px !important; height: 34px !important; padding: 7px; }
+.mvtap { border-color: color-mix(in srgb, var(--hue, var(--accent)) 50%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--hue, var(--accent)) 14%, var(--card2)), var(--card2) 70%); }
+.mvplus { background: color-mix(in srgb, var(--hue, var(--accent)) 22%, transparent); }
+.mvtap .bar > i { background: var(--hue, var(--accent)); }
+.jtile, .lmi, .fq { transition: transform .12s; }
+.jtile { background: linear-gradient(160deg, color-mix(in srgb, var(--hue, var(--accent)) 9%, var(--card)), var(--card) 75%); }
+/* The next workout glows a little, so the main thing to do today stands out. */
+.card.next { background: radial-gradient(130% 90% at 100% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 62%), var(--card); border-color: color-mix(in srgb, var(--accent) 32%, var(--edge, var(--line))); }
+/* Big numbers get a soft shine. */
+.stat b, .wtile b { background: linear-gradient(180deg, var(--text) 30%, color-mix(in srgb, var(--accent) 75%, var(--text))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* v73: Outfit for headings and big numbers. Stored with the app so it works offline. SIL Open Font License, see fonts/OFL-outfit.txt. */
+@font-face { font-family: "Outfit"; src: url("../fonts/outfit.woff2?v=73") format("woff2"); font-weight: 100 900; font-display: swap; }
+h1, h2 { font-weight: 700; letter-spacing: -.02em; }
+h1 { font-weight: 750; }
+.stat b, .wstats b, .wtile b, .mvstat b, .ring-legend .lg b, .fringc b, .timer b, .tring b { font-family: var(--display); font-weight: 700; letter-spacing: -.01em; }
+
+/* Rest timer ring */
+.timer { padding: 14px 16px; gap: 16px; border-radius: 22px; background: color-mix(in srgb, var(--card2) 92%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 18px 50px rgba(0,0,0,.5); align-items: center; }
+.tring { position: relative; width: 112px; height: 112px; flex: none; }
+.tring svg { width: 100%; height: 100%; }
+.ttrk { fill: none; stroke: color-mix(in srgb, var(--h-blue) 18%, transparent); stroke-width: 8; }
+.tarc { fill: none; stroke: var(--h-blue); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset .25s linear; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--h-blue) 60%, transparent)); }
+.tring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.9rem; color: var(--text); min-width: 0; }
+.tside { min-width: 0; }
+.tlbl { font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--h-blue); }
+.tbtns { display: flex; gap: 8px; margin-top: 10px; }
+.tbtns .btn { flex: 1; }
+html.ts3 .tring, html.ts2 .tring { width: 96px; height: 96px; }
+
+/* Badge shine and bounce */
+.badgehero { position: relative; display: grid; place-items: center; }
+.badgehero.shine .medal { animation: medalIn .9s cubic-bezier(.3,1.6,.5,1) both; position: relative; overflow: hidden; }
+.badgehero.shine .medal::after { content: ""; position: absolute; inset: -20%; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.75) 50%, transparent 65%); transform: translateX(-120%); animation: medalShine 2.6s ease-in-out .7s infinite; }
+.badgehero.shine::before { content: ""; position: absolute; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--h-gold) 35%, transparent), transparent 70%); animation: halo 2.6s ease-in-out infinite; }
+@keyframes medalIn { 0% { transform: scale(.2) rotate(-25deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes medalShine { 0% { transform: translateX(-120%); } 45%, 100% { transform: translateX(120%); } }
+@keyframes halo { 50% { transform: scale(1.12); opacity: .7; } }
+
+/* Up next banner */
+.nhero { position: relative; margin: -16px -16px 12px; min-height: 150px; border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; display: flex; align-items: flex-end;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 40%, #0d1a10), #101418 70%); }
+.nhero::before { content: ""; position: absolute; inset: 0; background: var(--img) center 40% / cover no-repeat; }
+.nhero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.05) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,.82) 100%); }
+.nhero-in { position: relative; z-index: 1; padding: 16px; color: #fff; }
+.nhero-in h2 { margin: 6px 0 2px; color: #fff; font-size: 1.7rem; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+.nhero-in .small { color: rgba(255,255,255,.85); }
+.card.next .mini { margin-top: 4px; }
+
+/* Weight chart */
+.wtchart { position: relative; margin-top: 8px; }
+.chart.wt { height: auto; display: block; overflow: visible; }
+.wgrid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 6; }
+.wgoal { stroke: var(--h-gold); stroke-width: 2; stroke-dasharray: 8 7; }
+.wline { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--accent) 45%, transparent)); }
+.wdot { fill: var(--card); stroke: var(--accent); stroke-width: 3; }
+.wdot.now { fill: var(--accent); stroke: color-mix(in srgb, var(--accent) 35%, transparent); stroke-width: 8; }
+.wl { fill: var(--text); font: 700 20px var(--display); }
+.wl.goal { fill: var(--h-gold); }
+.wl.dim { fill: var(--faint); font-weight: 600; font-size: 17px; }
+.whit { cursor: pointer; }
+.wttip { position: absolute; transform: translate(-50%, calc(-100% - 12px)); background: var(--text); color: var(--bg); font-size: .76rem; font-weight: 700; padding: 5px 9px; border-radius: 8px; white-space: nowrap; pointer-events: none; z-index: 2; }
+.wttip[hidden] { display: none; }
+
+/* Slim title bar after scrolling */
+.minibar { position: fixed; left: 0; right: 0; top: 0; z-index: 25; padding: calc(10px + var(--safe-t)) 16px 10px; text-align: center; font: 700 1rem var(--display); color: var(--text);
+  background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); border-bottom: 1px solid var(--line);
+  transform: translateY(-110%); transition: transform .25s ease; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.minibar.on { transform: none; }
+@media (min-width: 900px) { .minibar { display: none; } }
+
+/* Loading shimmer */
+.skel i { display: block; height: 12px; border-radius: 6px; margin: 10px 0; background: linear-gradient(90deg, var(--card2) 25%, color-mix(in srgb, var(--text) 10%, var(--card2)) 50%, var(--card2) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+.skel i:first-child { height: 16px; margin-top: 2px; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Empty states */
+.empty { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.empty p { margin: 0; }
+.eart { position: relative; width: 56px; height: 56px; flex: none; display: grid; place-items: center; color: var(--hue, var(--accent)); }
+.eart .eblob { position: absolute; inset: 0; width: 100%; height: 100%; }
+.eart .er1 { fill: color-mix(in srgb, var(--hue, var(--accent)) 12%, transparent); stroke: color-mix(in srgb, var(--hue, var(--accent)) 35%, transparent); stroke-width: 1.5; stroke-dasharray: 3 5; animation: spin 24s linear infinite; transform-origin: 32px 32px; }
+.eart .er2 { fill: color-mix(in srgb, var(--hue, var(--accent)) 22%, transparent); }
+.eart > svg:not(.eblob) { position: relative; width: 24px; height: 24px; }
+
+@media (prefers-reduced-motion: reduce) { .badgehero.shine .medal, .badgehero.shine .medal::after, .badgehero.shine::before, .skel i, .eart .er1 { animation: none; } .minibar, .tarc { transition: none; } }
+html.easy .badgehero.shine .medal::after, html.easy .eart .er1 { animation: none; }
