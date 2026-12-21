@@ -1131,6 +1131,30 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         await run(db.from('fit_topics').update({ pinned: !!b.pinned }).eq('id', parseInt(b.id, 10)))
         return json(res, 200, { ok: true })
       }
+      case 'feedback_send': {
+        // A note to the admins from Settings. Anyone signed in can send one, even before approval.
+        const u = await auth(); await throttle('fb', 10, 3600)
+        const kind = ['idea', 'problem', 'good'].includes(b.kind) ? b.kind : 'idea'
+        const body = clean(b.body, 2000); if (!body) throw new Fail('Write something first.')
+        const version = Number.isInteger(b.version) && b.version > 0 && b.version < 10000 ? b.version : null
+        await run(db.from('fit_feedback').insert({ user_id: u.id, kind, body, version }))
+        const title = kind === 'problem' ? `${u.display} reported a problem` : kind === 'good' ? `${u.display} sent something good` : `${u.display} has an idea`
+        await pushTo(await adminIds(), { title, body: body.slice(0, 140), url: '/fit/#/admin', tag: 'fb' }, 'admin')
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_feedback': {
+        const u = await auth(); admin(u)
+        const rows = await run(db.from('fit_feedback').select('id, user_id, kind, body, version, done, created_at').order('created_at', { ascending: false }).limit(60))
+        const ids = [...new Set(rows.map((r) => r.user_id))]
+        const who = ids.length ? Object.fromEntries((await run(db.from('fit_users').select('id, display, username').in('id', ids))).map((x) => [x.id, x])) : {}
+        return json(res, 200, { list: rows.map((r) => ({ id: r.id, kind: r.kind, body: r.body, version: r.version, done: r.done ? 1 : 0, created: unix(r.created_at), display: who[r.user_id]?.display || 'Someone', username: who[r.user_id]?.username || '' })) })
+      }
+      case 'admin_feedback_done': {
+        const u = await auth(); admin(u)
+        const id = Number(b.id); if (!Number.isInteger(id) || id < 1) throw new Fail('Missing note.')
+        await run(db.from('fit_feedback').update({ done: b.undo ? false : true }).eq('id', id))
+        return json(res, 200, { ok: true })
+      }
       case 'admin_resolve': {
         const u = await auth(); admin(u)
         await run(db.from('fit_forum_reports').update({ resolved: true }).eq('id', parseInt(b.id, 10)))
