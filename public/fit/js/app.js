@@ -2250,10 +2250,12 @@
     if (!prog) return Planner.programsFor(p).some(([k]) => k === "my_gear") ? `<button class="btn block gearcta" id="gogear">${I.flame} Put all my equipment to work</button>` : "";
     if (Planner.tune(p).program !== "my_gear") return "";
     const g = Planner.gearWeek(p, wk), used = owned.filter(k => g.used.includes(k)), off = owned.filter(k => g.off.includes(k)), left = owned.filter(k => !g.used.includes(k) && !off.includes(k));
-    const chip = (k, cls, label) => `<button class="gchip${cls}" data-gear="${k}" aria-pressed="${!off.includes(k)}" aria-label="${esc(Planner.gearName(k))}, ${label}">${cls === " on" ? I.check : ""}${esc(Planner.gearName(k))}</button>`;
-    return `<div class="gearbox"><b>This week you'll use ${used.length} of your ${owned.length} pieces</b>
-      <div class="gchips">${used.map(k => chip(k, " on", "in use this week")).join("")}${left.map(k => chip(k, "", "rotates in later")).join("")}${off.map(k => chip(k, " off", "left out")).join("")}</div>
-      <p class="tiny muted" style="margin:6px 0 0">Tap a piece to leave it out of your workouts. Tap it again to bring it back.${left.length ? ` The faded ones rotate in as your exercises change${left.includes("pullbands") ? ". Pull up bands join the pull up practice around week 9" : ""}.` : ""}</p>
+    const chip = (k, cls, tag) => `<button class="gchip${cls}" data-gear="${k}" role="checkbox" aria-checked="${!off.includes(k)}" aria-label="${esc(Planner.gearName(k))}, ${tag}"><span class="gbox" aria-hidden="true">${off.includes(k) ? "" : I.check}</span><span class="gname">${esc(Planner.gearName(k))}${cls === " later" ? `<small>later</small>` : ""}</span></button>`;
+    const inCount = owned.length - off.length;
+    return `<div class="gearbox"><b>My equipment</b>
+      <p class="small" style="margin:4px 0 0">Checked pieces are in your workouts. Uncheck anything you don't want to use.</p>
+      <div class="gchips">${owned.map(k => off.includes(k) ? chip(k, " off", "unchecked, left out") : used.includes(k) ? chip(k, " on", "checked, used this week") : chip(k, " later", "checked, rotates in later")).join("")}</div>
+      <p class="tiny muted" style="margin:8px 0 0">${inCount} of ${owned.length} checked. This week's workouts use ${used.length} of them.${left.length ? ` Ones marked later rotate in as your exercises change${left.includes("pullbands") ? ". Pull up bands join the pull up practice around week 9" : ""}.` : ""}</p>
       <div class="row" style="margin-top:10px"><button class="btn primary grow" id="gearshake">${I.shuffle} Shake it up</button>${t.gearShake ? `<button class="btn ghost grow" id="gearback">Undo</button>` : ""}</div>
       <p class="tiny muted" style="margin:6px 0 0">Shake it up swaps in a completely different set of exercises for all three workouts. They also rotate on their own every 4 weeks.</p></div>`;
   }
@@ -5073,7 +5075,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 76</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 77</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
