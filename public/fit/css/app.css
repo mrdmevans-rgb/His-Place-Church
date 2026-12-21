@@ -1222,3 +1222,56 @@ html.ts3 .tring, html.ts2 .tring { width: 96px; height: 96px; }
 
 @media (prefers-reduced-motion: reduce) { .badgehero.shine .medal, .badgehero.shine .medal::after, .badgehero.shine::before, .skel i, .eart .er1 { animation: none; } .minibar, .tarc { transition: none; } }
 html.easy .badgehero.shine .medal::after, html.easy .eart .er1 { animation: none; }
+
+/* v74: journey map, year story, photo slider */
+.wvseg { margin: 12px 0 0; }
+.gmap svg { width: 100%; height: auto; display: block; overflow: visible; }
+.gmap .jroad { fill: none; stroke: color-mix(in srgb, var(--text) 8%, transparent); stroke-width: 22; stroke-linecap: round; stroke-linejoin: round; }
+.gmap .jdash { fill: none; stroke: color-mix(in srgb, var(--text) 30%, transparent); stroke-width: 2; stroke-dasharray: 2 10; stroke-linecap: round; }
+.gmap .jdone { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 55%, transparent)); }
+.gmap .jm circle { fill: var(--card); stroke: color-mix(in srgb, var(--text) 35%, transparent); stroke-width: 3; }
+.gmap .jm.on circle { fill: var(--h-gold); stroke: color-mix(in srgb, var(--h-gold) 40%, transparent); stroke-width: 6; }
+.gmap .jck { fill: none; stroke: #1a1400; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.gmap .jm text, .gmap .jlab { fill: var(--muted); font: 700 18px var(--display); }
+.gmap .jm.on text { fill: var(--h-gold); }
+.gmap .jlab.gold { fill: var(--h-gold); }
+.gmap .jstart { fill: var(--muted); }
+.gmap .jgoal circle { fill: color-mix(in srgb, var(--h-gold) 22%, var(--card)); stroke: var(--h-gold); stroke-width: 3; }
+.gmap .jflag { fill: var(--h-gold); stroke: var(--h-gold); stroke-width: 2.5; stroke-linejoin: round; }
+.gmap .jme { fill: var(--accent); stroke: var(--card); stroke-width: 4; }
+.gmap .jpulse { fill: color-mix(in srgb, var(--accent) 35%, transparent); transform-box: fill-box; transform-origin: center; animation: jpulse 1.8s ease-out infinite; }
+.gmap .jm text, .gmap .jlab { paint-order: stroke; stroke: var(--card); stroke-width: 6px; stroke-linejoin: round; }
+.gmap .jtag rect { fill: var(--text); }
+.gmap .jtag text { fill: var(--bg); font: 800 17px var(--display); }
+
+.ycard { display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid color-mix(in srgb, var(--h-gold) 40%, var(--edge, var(--line))); color: var(--text); font: inherit; cursor: pointer;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--h-purple) 26%, var(--card)), color-mix(in srgb, var(--h-gold) 16%, var(--card))); }
+.ycard b { display: block; font-family: var(--display); font-size: 1.05rem; }
+.ycard .tiny { color: var(--muted); }
+.ycic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--h-gold) 25%, transparent); color: var(--h-gold); }
+.ycic svg { width: 22px; height: 22px; }
+.ycard .chev { width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); flex: none; }
+.ystory { position: fixed; inset: 0; z-index: 45; color: #fff; display: flex; flex-direction: column; padding: calc(14px + var(--safe-t)) 22px calc(24px + var(--safe-b)); cursor: pointer; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(120% 70% at 85% 10%, color-mix(in srgb, var(--hue) 70%, transparent), transparent 60%), radial-gradient(90% 60% at 0% 100%, color-mix(in srgb, var(--hue) 45%, transparent), transparent 65%), #07090b; transition: background .4s; }
+.ybars { display: flex; gap: 4px; }
+.ybars i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.25); }
+.ybars i.done, .ybars i.now { background: #fff; }
+.yx { position: absolute; top: calc(26px + var(--safe-t)); right: 16px; background: rgba(255,255,255,.14); color: #fff; }
+.yslide { margin: auto 0; max-width: 560px; animation: yin .5s cubic-bezier(.2,.8,.2,1) both; }
+.ykick { font: 800 .9rem var(--display); letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--hue) 60%, #fff); }
+.ybig { font: 800 clamp(2.8rem, 15vw, 5.2rem)/1 var(--display); letter-spacing: -.03em; margin: 10px 0 14px; text-shadow: 0 6px 30px color-mix(in srgb, var(--hue) 60%, transparent); overflow-wrap: anywhere; }
+.ysub { font-size: 1.15rem; line-height: 1.45; color: rgba(255,255,255,.88); margin: 0; }
+.ytap { margin-top: 34px; font-size: .85rem; color: rgba(255,255,255,.6); }
+.yacts { margin-top: 30px; cursor: default; }
+@keyframes yin { from { opacity: 0; transform: translateY(18px) scale(.98); } to { opacity: 1; transform: none; } }
+
+.baslide { position: relative; border-radius: 16px; overflow: hidden; margin-bottom: 10px; aspect-ratio: 3 / 4; background: var(--card2); touch-action: pan-y; }
+.baslide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.babefore { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--cut)) 0 0); }
+.bahandle { position: absolute; top: 0; bottom: 0; left: var(--cut); width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 12px rgba(0,0,0,.5); pointer-events: none; }
+.bahandle::after { content: "\2194"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; font-weight: 800; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.batag { position: absolute; top: 10px; font-size: .72rem; font-weight: 800; padding: 4px 8px; border-radius: 8px; background: rgba(0,0,0,.55); color: #fff; pointer-events: none; }
+.batag.l { left: 10px; } .batag.r { right: 10px; }
+.baslide input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: ew-resize; }
+@media (prefers-reduced-motion: reduce) { .jpulse, .yslide { animation: none; } }
+html.easy .jpulse { animation: none; }

@@ -843,6 +843,8 @@
       catch (e) { btn.disabled = false; btn.textContent = "Send it"; toast(e.message); }
     };
   };
+  // Long press shortcuts on the app icon.
+  routes.logweight = () => { history.replaceState(null, "", "#/log"); render(); setTimeout(logWeight, 250); };
   routes.legal = () => {
     app.innerHTML = `${header("Terms and privacy", "Legal", { back: S.accepted ? "#/settings" : "#/disclaimer" })}
       <div class="card legal">${disclaimerHTML()}
@@ -970,6 +972,7 @@
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a past day to log a workout you already did. Tap an upcoming workout day to move it.</p></div>
       </div></div>
+      ${yearCard()}
       ${firstWeekCard()}
       ${guideCard()}
       ${checkinCard()}
@@ -1289,11 +1292,73 @@
       <p class="small muted">${m.days} active day${m.days > 1 ? "s" : ""} in all. That's what showing up looks like.</p>
       <div class="row" style="gap:8px"><button class="btn primary grow" data-recap="${ym}">${I.up} Share it</button><button class="btn ghost grow" id="recapok">Got it</button></div></div>`;
   }
+  // ---------- Your year: a tap-through story of the year ----------
+  const yearOf = () => { const d = new Date(); return d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(); };
+  function yearData(Y) {
+    const inY = x => x && x.date && x.date.slice(0, 4) === String(Y);
+    const ss = S.sessions.filter(inY), acts = S.activities.filter(inY), str = ss.filter(x => x.type === "strength");
+    const minutes = ss.reduce((a, x) => a + (x.minutes || 0), 0) + acts.reduce((a, x) => a + (Number(x.minutes) || 0), 0);
+    const dates = [...new Set([...ss, ...acts].map(x => x.date))].sort();
+    const wk = d => { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return isoOf(t); };
+    const weeks = [...new Set(dates.map(wk))].sort(); let best = 0, run = 0, prev = null;
+    weeks.forEach(w => { run = prev && (new Date(w + "T12:00:00") - new Date(prev + "T12:00:00")) / 864e5 <= 7.5 ? run + 1 : 1; best = Math.max(best, run); prev = w; });
+    const wy = [...S.weights].filter(inY).sort((a, b) => a.date < b.date ? -1 : 1), earlier = [...S.weights].filter(x => x.date < Y + "-01-01").sort((a, b) => a.date < b.date ? -1 : 1).pop();
+    const fromStart = !earlier && !!S.plan && String(S.plan.startDate || "").slice(0, 4) === String(Y) && Number(P().startLb) > 0;
+    const from = earlier ? earlier.lb : fromStart ? Number(P().startLb) : wy.length ? wy[0].lb : 0;
+    const lost = from && wy.length ? Math.round((from - wy[wy.length - 1].lb) * 10) / 10 : 0;
+    const cnt = {}; str.forEach(x => (x.items || []).forEach(it => { if (EX[it.id]) cnt[it.id] = (cnt[it.id] || 0) + 1; }));
+    const fav = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+    const lifts = {}; str.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(x => (x.items || []).forEach(it => { const lb = topLb(it); if (!lb || !EX[it.id]) return; const e = lifts[it.id] || (lifts[it.id] = { first: lb, best: lb }); e.best = Math.max(e.best, lb); }));
+    const gain = Object.entries(lifts).map(([id, e]) => ({ id, ...e, up: e.best - e.first })).filter(e => e.up > 0).sort((a, b) => b.up - a.up)[0];
+    let bm = null; for (let m = 1; m <= 12; m++) { const ym = `${Y}-${String(m).padStart(2, "0")}`, st = monthStats(ym); if (st.minutes && (!bm || st.minutes > bm.minutes)) bm = { ym, ...st }; }
+    const wins = (S.wins || []).filter(inY).length;
+    return { Y, workouts: str.length, acts: acts.length, minutes, days: dates.length, best, lost, fromStart, fav, gain, bm, wins, badges: (S.badges || []).length };
+  }
+  function yearStory() {
+    const d = yearData(yearOf()), name = P().name, faith = S.settings.faith !== false, hrs = d.minutes >= 120;
+    const sl = (hue, kick, big, sub) => ({ hue, kick, big, sub });
+    const slides = [sl("green", "Renewed Strength", `Your ${d.Y}`, name ? `${esc(name)}, let's look back at your year. Tap to keep going.` : "Let's look back at your year. Tap to keep going.")];
+    if (d.days < 3) slides.push(sl("blue", "Your story", "Just getting started", "Every journey starts with a first few days. The best part of this story hasn't been written yet."));
+    else {
+      slides.push(sl("blue", "You showed up", `${d.days} days`, `You moved on ${d.days} different days this year. ${d.workouts} ${d.workouts === 1 ? "workout" : "workouts"}${d.acts ? ` and ${d.acts} ${d.acts === 1 ? "walk or activity" : "walks and activities"}` : ""}.`));
+      slides.push(sl("teal", "Time well spent", hrs ? `${Math.round(d.minutes / 60)} hours` : `${d.minutes} minutes`, hrs ? `That's ${d.minutes.toLocaleString()} minutes of taking care of the body God gave you.` : "Minutes add up. Every one of them counted."));
+      if (d.lost >= 1) slides.push(sl("purple", "Lighter", `${d.lost} lb`, d.lost >= 4 ? `Down ${d.fromStart ? "since you started" : "this year"}. That's like setting down ${weighsLike(d.lost)} you used to carry everywhere.` : `Down ${d.fromStart ? "since you started" : "this year"}. Slow and steady is how it lasts.`));
+      if (d.best >= 2) slides.push(sl("orange", "Consistency", `${d.best} weeks`, "Your longest run of weeks in a row with at least one workout or walk."));
+      if (d.fav) slides.push(sl("pink", "Your go-to move", esc(EX[d.fav[0]].name), `You did it ${d.fav[1]} ${d.fav[1] === 1 ? "time" : "times"} this year.`));
+      if (d.gain) slides.push(sl("gold", "Stronger", `+${d.gain.up} lb`, `${esc(EX[d.gain.id].name)} went from ${d.gain.first} lb to ${d.gain.best} lb.`));
+      if (d.bm) slides.push(sl("red", "Your best month", monthName(d.bm.ym), `${d.bm.minutes} active minutes${d.bm.workouts ? ` and ${d.bm.workouts} ${d.bm.workouts === 1 ? "workout" : "workouts"}` : ""}.`));
+      if (d.badges || d.wins) slides.push(sl("gold", "Worth celebrating", `${d.badges} ${d.badges === 1 ? "badge" : "badges"}`, d.wins ? `And ${d.wins} ${d.wins === 1 ? "win" : "wins"} beyond the scale.` : "Each one earned the honest way."));
+    }
+    slides.push(sl("green", faith ? "Isaiah 40:31 (KJV)" : "Here's to next year", faith ? "Renewed strength" : `On to ${d.Y + 1}`, faith ? "\u201cBut they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.\u201d" : "Keep showing up. Next year's story starts with your next workout."));
+    const box = document.createElement("div"); box.className = "ystory"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", `Your ${d.Y}`);
+    let i = 0;
+    const draw = () => { const x = slides[i], last = i === slides.length - 1;
+      box.style.setProperty("--hue", `var(--h-${x.hue})`);
+      box.innerHTML = `<div class="ybars">${slides.map((_, k) => `<i class="${k < i ? "done" : k === i ? "now" : ""}"></i>`).join("")}</div>
+        <button class="iconbtn yx" aria-label="Close">${I.close}</button>
+        <div class="yslide" aria-live="polite"><div class="ykick">${x.kick}</div><div class="ybig">${x.big}</div><p class="ysub">${x.sub}</p>
+        ${last ? `<div class="yacts"><button class="btn primary block" id="yshare">${I.up} Make a picture to share</button><button class="btn block" id="yagain" style="margin-top:8px">Watch again</button></div>` : `<div class="ytap">Tap to continue</div>`}</div>`;
+      $(".yx", box).onclick = e => { e.stopPropagation(); box.remove(); };
+      if (last) { $("#yshare", box).onclick = e => { e.stopPropagation(); box.remove();
+          shareCard({ big: d.days >= 3 ? `${d.days} days` : `My ${d.Y}`, title: d.days >= 3 ? `I showed up in ${d.Y}` : "The journey has begun", sub: [d.workouts ? `${d.workouts} workouts` : "", d.minutes ? `${d.minutes.toLocaleString()} active minutes` : "", d.lost >= 1 ? `${d.lost} lb down` : ""].filter(Boolean).join(". ") || "One workout at a time." }); };
+        $("#yagain", box).onclick = e => { e.stopPropagation(); i = 0; draw(); }; }
+      if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { } };
+    box.onclick = e => { if (e.target.closest("button")) return; const back = e.clientX < innerWidth * 0.3; if (back) { if (i > 0) { i--; draw(); } } else if (i < slides.length - 1) { i++; draw(); } };
+    document.addEventListener("keydown", function k(e) { if (!box.isConnected) return document.removeEventListener("keydown", k); if (e.key === "Escape") box.remove(); if (e.key === "ArrowRight" && i < slides.length - 1) { i++; draw(); } if (e.key === "ArrowLeft" && i > 0) { i--; draw(); } });
+    document.body.appendChild(box); draw();
+  }
+  const yearSeason = () => { const d = new Date(); return (d.getMonth() === 11 && d.getDate() >= 10) || (d.getMonth() === 0 && d.getDate() <= 31); };
+  function yearCard() {
+    if (!yearSeason() || !S.sessions.length && !S.activities.length) return "";
+    return `<button class="card tight ycard" data-year style="width:100%"><span class="ycic">${I.star}</span><span class="grow"><b>Your ${yearOf()} in review</b><span class="tiny">Tap to see your year, one slide at a time</span></span><span class="chev"></span></button>`;
+  }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-year]"); if (b) { e.preventDefault(); yearStory(); } });
+
   function monthsCard() {
     const t = todayISO(), out = []; let ym = ymOf(t);
     for (let i = 0; i < 6; i++) { const m = monthStats(ym); if (m.any) out.push(m); ym = prevYm(ym); }
     if (!out.length) return "";
-    return `<div class="card"><h3 style="margin:0">Month by month</h3><ul class="list" style="margin-top:8px">${out.map(m => `<li class="row between" style="gap:10px"><div class="grow"><b class="small">${monthName(m.ym)}${m.ym === ymOf(t) ? " so far" : ""}</b>
+    return `<div class="card"><div class="row between"><h3 style="margin:0">Month by month</h3><button class="btn small ghost" data-year>${I.star} Your ${yearOf()}</button></div><ul class="list" style="margin-top:8px">${out.map(m => `<li class="row between" style="gap:10px"><div class="grow"><b class="small">${monthName(m.ym)}${m.ym === ymOf(t) ? " so far" : ""}</b>
       <div class="tiny muted">${[m.workouts ? `${m.workouts} workout${m.workouts > 1 ? "s" : ""}` : "", ...recapLines(m)].filter(Boolean).slice(0, 4).join(", ")}</div></div>
       <button class="btn small ghost" data-recap="${m.ym}" aria-label="Share ${monthName(m.ym)}">${I.up}</button></li>`).join("")}</ul></div>`;
   }
@@ -2229,7 +2294,8 @@
       <div class="card"><div class="row between"><h3 style="margin:0">Weight</h3><button class="btn small" id="addw">Log weight</button></div>
         ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:${lost > 0 ? "var(--green)" : "var(--text)"}">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b>${lost >= 5 ? ` <button class="linkbtn small" id="sharelb">Share</button>` : ""}</div>` : ""}${p.goalLb ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
         ${lost >= 4 ? `<p class="small" style="margin:10px 0 0">${pctLost() >= 1 ? `That's ${pctLost()}% of your starting weight. ` : ""}It's like setting down ${weighsLike(lost)} you used to carry everywhere.</p>` : ""}
-        ${ws.length > 1 ? chart(ws) : emptyBox(I.log, "purple", "Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.")}</div>
+        ${journeyOk() ? `<div class="seg wvseg" role="tablist" aria-label="Weight view"><button data-wv="t" class="${wMode() === "t" ? "on" : ""}">Trend</button><button data-wv="j" class="${wMode() === "j" ? "on" : ""}">Journey to my goal</button></div>` : ""}
+        <div id="wview">${journeyOk() && wMode() === "j" ? goalMap() : ws.length > 1 ? chart(ws) : emptyBox(I.log, "purple", "Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.")}</div></div>
       ${moveWeekCard()}
       ${winsCard()}
       ${strengthCard()}
@@ -2245,6 +2311,8 @@
     if ($("#hshow")) $("#hshow").onclick = () => { $(".hmore").hidden = false; $("#hshow").remove(); };
     bindBadgeRow();
     $("#addw").onclick = logWeight;
+    $$("[data-wv]").forEach(b => b.onclick = () => { try { sessionStorage.setItem("wmode", b.dataset.wv); } catch (e) { } $$("[data-wv]").forEach(x => x.classList.toggle("on", x === b));
+      $("#wview").innerHTML = wMode() === "j" ? goalMap() : ws.length > 1 ? chart(ws) : emptyBox(I.log, "purple", "Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers."); bindCharts(); });
     $("#adda").onclick = () => logActivity(); bindWins(); drawPhotos();
     $("#pmsteps").onclick = () => logSteps(); bindCharts();
     $("#addm").onclick = measModal; $("#addh").onclick = healthModal;
@@ -2276,6 +2344,41 @@
     const share = m => m.onclick = () => shareCard(badgeCard(BADGES.find(b => b.id === m.dataset.sharebadge)));
     $$("[data-sharebadge]").forEach(share);
     if ($("#allbadges")) $("#allbadges").onclick = () => modal(`<h2>Badges</h2><p class="tiny muted" style="margin:-4px 0 8px">Tap a badge you've earned to make a picture to share.</p>${badgeShelf()}`, bg => $$("[data-sharebadge]", bg).forEach(share));
+  }
+
+  // Journey to my goal: a winding road from the starting weight to the goal, with milestones that light up.
+  const wMode = () => { try { return sessionStorage.getItem("wmode") || "t"; } catch (e) { return "t"; } };
+  function journeyNums() {
+    const p = P(), first = [...S.weights].sort((a, b) => a.date < b.date ? -1 : 1)[0];
+    const start = Number(p.startLb) || (first && first.lb) || 0, goal = Number(p.goalLb) || 0, cur = currentWeight() || start;
+    return { start, goal, cur };
+  }
+  function journeyOk() { const j = journeyNums(); return j.start && j.goal && j.start - j.goal >= 10; }
+  function goalMap() {
+    const { start, goal, cur } = journeyNums(), total = start - goal, down = Math.max(0, Math.round((start - cur) * 10) / 10);
+    const f = Math.max(0, Math.min(1, (start - cur) / total)), step = total >= 150 ? 50 : total >= 60 ? 25 : 10;
+    const W = 600, H = 300, N = 240, pts = [];
+    for (let i = 0; i <= N; i++) { const t = i / N; pts.push([46 + 508 * t, 150 + 78 * Math.sin(t * Math.PI * 3 - Math.PI / 2) * (0.55 + 0.45 * Math.sin(t * Math.PI))]); }
+    const acc = [0]; for (let i = 1; i <= N; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const at = fr => { const L = acc[N] * fr; let i = 1; while (i < N && acc[i] < L) i++; const k = (L - acc[i - 1]) / ((acc[i] - acc[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k, i]; };
+    const line = arr => arr.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+    const me = at(f), done = pts.slice(0, me[2]).concat([[me[0], me[1]]]);
+    const ms = []; for (let m = step; m < total - step * 0.4; m += step) ms.push(m);
+    const marks = ms.map(m => { const q = at(m / total), on = start - cur >= m, a = pts[q[2] - 1], b = pts[q[2]];
+      let tx = b[0] - a[0], ty = b[1] - a[1]; const len = Math.hypot(tx, ty) || 1; tx /= len; ty /= len;
+      let nx = -ty, ny = tx; if (ny * (q[1] - 150) < 0 || (Math.abs(q[1] - 150) < 8 && nx > 0)) { nx = -nx; ny = -ny; }
+      const near = Math.hypot(q[0] - me[0], q[1] - me[1]) < 70, lx = q[0] + nx * 30, ly = q[1] + ny * 30 + 6, anc = nx > 0.55 ? "start" : nx < -0.55 ? "end" : "middle";
+      return `<g class="jm${on ? " on" : ""}"><circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${on ? 13 : 11}"/>${on ? `<path d="M${(q[0] - 5).toFixed(1)},${q[1].toFixed(1)} l4,4 l7,-8" class="jck"/>` : ""}${near ? "" : `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anc}">${m} lb</text>`}</g>`; }).join("");
+    const s0 = pts[0], g0 = pts[N], tagX = Math.max(60, Math.min(W - 60, me[0])), tagY = me[1] < 150 ? me[1] + 46 : me[1] - 34;
+    const left = Math.max(0, Math.round((cur - goal) * 10) / 10), pct = Math.round(f * 100);
+    return `<div class="gmap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Journey from ${start} pounds to a goal of ${goal}. ${down} pounds down, ${pct} percent of the way.">
+      <path d="${line(pts)}" class="jroad"/><path d="${line(pts)}" class="jdash"/><path d="${line(done)}" class="jdone"/>
+      <circle cx="${s0[0]}" cy="${s0[1]}" r="9" class="jstart"/><text x="${s0[0]}" y="${s0[1] + 32}" text-anchor="middle" class="jlab">Start ${start}</text>
+      ${marks}
+      <g class="jgoal"><circle cx="${g0[0]}" cy="${g0[1]}" r="17"/><path d="M${g0[0] - 7},${g0[1] + 8} v-17 l13,5 l-13,5" class="jflag"/></g><text x="${g0[0]}" y="${g0[1] + 40}" text-anchor="end" class="jlab gold">Goal ${goal}</text>
+      <circle cx="${me[0].toFixed(1)}" cy="${me[1].toFixed(1)}" r="18" class="jpulse"/><circle cx="${me[0].toFixed(1)}" cy="${me[1].toFixed(1)}" r="10" class="jme"/>
+      <g class="jtag"><rect x="${(tagX - 54).toFixed(1)}" y="${(tagY - 18).toFixed(1)}" width="108" height="30" rx="15"/><text x="${tagX.toFixed(1)}" y="${(tagY + 3).toFixed(1)}" text-anchor="middle">You ${cur}</text></g>
+    </svg><p class="small" style="margin:4px 0 0">${down > 0 ? `<b>${down} lb down</b>, ${left > 0 ? `${left} to go. You're ${pct}% of the way there.` : "and you made it to your goal. What a journey."}` : `Every milestone on this road will light up as you go. Your first one is ${step} lb away.`}</p></div>`;
   }
 
   function chart(ws) {
@@ -4543,9 +4646,12 @@
     if (!list.length) box.innerHTML = `<div class="row between" style="gap:10px"><div class="grow"><b class="small">Progress photos</b><div class="tiny muted">Same spot, same clothes, once a month. Kept only on this device, never uploaded.</div></div><label class="btn small">${I.plus} Add<input type="file" id="pfile" accept="image/*" hidden></label></div>`;
     else box.innerHTML = `<div class="row between"><h3 style="margin:0">Progress photos</h3><label class="btn small">${I.plus} Add<input type="file" id="pfile" accept="image/*" hidden></label></div>
       <p class="tiny muted" style="margin:6px 0 10px">${I.check} Only on this device. Never uploaded, never synced, and not in backups.</p>
-      ${list.length ? `${list.length > 1 ? `<div class="compare"><figure><img src="${purl(list[0].blob)}" alt="First photo"><figcaption>${fmtDate(list[0].date)}</figcaption></figure><figure><img src="${purl(list[list.length - 1].blob)}" alt="Latest photo"><figcaption>${fmtDate(list[list.length - 1].date)}</figcaption></figure></div>` : ""}
+      ${list.length ? `${list.length > 1 ? `<div class="baslide" style="--cut:50%"><img src="${purl(list[list.length - 1].blob)}" alt="Latest photo, ${fmtDate(list[list.length - 1].date)}"><div class="babefore"><img src="${purl(list[0].blob)}" alt="First photo, ${fmtDate(list[0].date)}"></div>
+        <span class="batag l">${fmtDate(list[0].date)}</span><span class="batag r">${fmtDate(list[list.length - 1].date)}</span><i class="bahandle" aria-hidden="true"></i>
+        <input type="range" min="0" max="100" value="50" aria-label="Slide between your first and latest photo"></div><p class="tiny muted" style="margin:-4px 0 10px;text-align:center">Slide to compare your first photo with your latest.</p>` : ""}
         <div class="pgrid">${list.slice().reverse().map(p => `<button data-ph="${p.id}" aria-label="Photo from ${fmtDate(p.date)}"><img src="${purl(p.blob)}" alt=""></button>`).join("")}</div>`
         : `<p class="small muted" style="margin:0">Same spot, same clothes, once a month. Most people say these mean more to them than the scale.</p>`}`;
+    const ba = $(".baslide input", box); if (ba) ba.oninput = () => ba.parentElement.style.setProperty("--cut", ba.value + "%");
     $("#pfile", box).onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       try { const blob = await shrink(f); await photoTx("readwrite", st => st.put({ id: uid(), date: todayISO(), blob })); toast("Saved on this device."); drawPhotos(); }
@@ -4938,7 +5044,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 73</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 74</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
