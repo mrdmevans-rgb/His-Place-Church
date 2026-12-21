@@ -1127,3 +1127,20 @@ a.lmi { text-decoration: none; }
 /* v71: finish screen line */
 .aftline { display: flex; gap: 10px; align-items: flex-start; background: var(--card2); border: 1px solid var(--edge, var(--line)); border-radius: 14px; padding: 10px 12px; margin: -4px 0 12px; font-size: .88rem; line-height: 1.35; }
 .aftline svg { width: 18px; height: 18px; color: var(--accent); flex: none; margin-top: 1px; }
+
+/* v72: color by meaning. Each kind of thing keeps its own color, so pages read at a glance. */
+:root { --h-green: #9be15d; --h-orange: #ff9f43; --h-blue: #5cb8ff; --h-teal: #3ed6c6; --h-purple: #b197fc; --h-pink: #ff8cc6; --h-red: #ff6b6b; --h-gold: #ffc542; }
+:root[data-theme="light"] { --h-green: #2f9e44; --h-orange: #d9480f; --h-blue: #1c7ed6; --h-teal: #0c8599; --h-purple: #7048e8; --h-pink: #c2255c; --h-red: #e03131; --h-gold: #b07d00; }
+.seticon, .jtile .pic, .lmi svg, .qmini svg, .fq svg, .mvplus { color: var(--hue, var(--accent)); }
+.seticon, .jtile .pic { background: linear-gradient(145deg, color-mix(in srgb, var(--hue, var(--accent)) 30%, transparent), color-mix(in srgb, var(--hue, var(--accent)) 12%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue, var(--accent)) 30%, transparent); }
+.lmi svg, .qmini svg, .fq svg { padding: 7px; width: 36px !important; height: 36px !important; border-radius: 11px; background: linear-gradient(145deg, color-mix(in srgb, var(--hue, var(--accent)) 28%, transparent), color-mix(in srgb, var(--hue, var(--accent)) 10%, transparent)); box-sizing: border-box; }
+.qmini svg { width: 34px !important; height: 34px !important; padding: 7px; }
+.mvtap { border-color: color-mix(in srgb, var(--hue, var(--accent)) 50%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--hue, var(--accent)) 14%, var(--card2)), var(--card2) 70%); }
+.mvplus { background: color-mix(in srgb, var(--hue, var(--accent)) 22%, transparent); }
+.mvtap .bar > i { background: var(--hue, var(--accent)); }
+.jtile, .lmi, .fq { transition: transform .12s; }
+.jtile { background: linear-gradient(160deg, color-mix(in srgb, var(--hue, var(--accent)) 9%, var(--card)), var(--card) 75%); }
+/* The next workout glows a little, so the main thing to do today stands out. */
+.card.next { background: radial-gradient(130% 90% at 100% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 62%), var(--card); border-color: color-mix(in srgb, var(--accent) 32%, var(--edge, var(--line))); }
+/* Big numbers get a soft shine. */
+.stat b, .wtile b { background: linear-gradient(180deg, var(--text) 30%, color-mix(in srgb, var(--accent) 75%, var(--text))); -webkit-background-clip: text; background-clip: text; color: transparent; }

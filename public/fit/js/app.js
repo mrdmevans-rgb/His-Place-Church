@@ -2015,8 +2015,8 @@
       : showCal && cg ? `<b data-cnt>${Math.abs(Math.round(left)).toLocaleString()}</b><i class="bar"><i style="width:${fpct}%"></i></i><small>${left >= 0 ? "calories left" : "calories over"} of ${cg.toLocaleString()}</small>`
       : `<b>${eaten.length}</b><small>${eaten.length === 1 ? "item" : "items"} logged${showCal ? ", " + Math.round(cal).toLocaleString() + " cal" : ""}</small>`;
     return `<div class="card tight movetoday"><div class="vlabel">Today at a glance</div>
-      <div class="mvgrid"><button class="mvstat mvtap" id="mvsteps" aria-label="${b.steps ? "Change today's steps" : "Add today's steps"}"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Steps</span><b${b.steps ? " data-cnt" : ""}>${b.steps ? b.steps.toLocaleString() : "Add"}</b>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i>` : ""}<small>${rest && b.total ? calTxt(b.total) + " active cal" : goal ? "Goal " + goal.toLocaleString() : "From your phone or watch"}</small></button>
-      <a class="mvstat mvtap foodtile" href="#/foodlog" aria-label="Food today"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Food</span>${food}</a></div>
+      <div class="mvgrid"><button class="mvstat mvtap" id="mvsteps" style="--hue:var(--h-blue)" aria-label="${b.steps ? "Change today's steps" : "Add today's steps"}"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Steps</span><b${b.steps ? " data-cnt" : ""}>${b.steps ? b.steps.toLocaleString() : "Add"}</b>${goal ? `<i class="bar"><i style="width:${pct}%"></i></i>` : ""}<small>${rest && b.total ? calTxt(b.total) + " active cal" : goal ? "Goal " + goal.toLocaleString() : "From your phone or watch"}</small></button>
+      <a class="mvstat mvtap foodtile" href="#/foodlog" style="--hue:var(--h-orange)" aria-label="Food today"><i class="mvplus" aria-hidden="true">${I.plus}</i><span>Food</span>${food}</a></div>
       ${quickCard()}</div>`;
   }
   function bindMoveToday() {
@@ -2185,11 +2185,11 @@
     const groups = [["all", "All"], ["mine", "Fits me"], ["squat", "Legs"], ["hinge", "Hips"], ["push", "Push"], ["pull", "Pull"], ["core", "Core"], ["cardio", "Cardio"], ["mobility", "Stretch"], ["pullup", "Pull up"]];
     let f = sessionStorage.getItem("libf") || "mine", qy = "";
     const inst = !(matchMedia("(display-mode: standalone)").matches || navigator.standalone);
-    const tiles = [["#/devotions", I.heart, "Devotionals"], ["#/food", I.fork, "Food habits"], ["#/guide", I.plan, "First two weeks"],
-      ["#/stories", I.group, "Member stories"], ["#/story", I.flame, "Why this app exists"], ...(inst ? [["#/install", I.plus, "Install the app"]] : [])];
+    const tiles = [["#/devotions", I.heart, "Devotionals", "purple"], ["#/food", I.fork, "Food habits", "orange"], ["#/guide", I.plan, "First two weeks", "blue"],
+      ["#/stories", I.group, "Member stories", "pink"], ["#/story", I.flame, "Why this app exists", "gold"], ...(inst ? [["#/install", I.plus, "Install the app", "teal"]] : [])];
     app.innerHTML = `${header("Library", EXERCISES.length + " exercise videos")}
       <div class="vlabel" style="margin:4px 0 8px">More for the journey</div>
-      <div class="jgrid">${tiles.map(([h, ic, t], i) => `<a class="jtile${tiles.length % 2 && i === tiles.length - 1 ? " wide" : ""}" href="${h}"><span class="pic">${ic}</span><span class="ptxt"><b>${t}</b></span></a>`).join("")}</div>
+      <div class="jgrid">${tiles.map(([h, ic, t, hu], i) => `<a class="jtile${tiles.length % 2 && i === tiles.length - 1 ? " wide" : ""}" href="${h}" style="--hue:var(--h-${hu})"><span class="pic">${ic}</span><span class="ptxt"><b>${t}</b></span></a>`).join("")}</div>
       <h3 style="margin:22px 0 10px">Exercises</h3>
       <div class="fsearch lsearch">${I.search}<input type="search" id="lq" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off"></div>
       <div class="lfilt" id="lf" role="tablist" aria-label="Filter exercises">${groups.map(([k, l]) => `<button class="${k === f ? "on" : ""}" role="tab" aria-selected="${k === f}" data-f="${k}">${l}</button>`).join("")}</div>
@@ -2389,7 +2389,7 @@
   routes.settings = arg => {
     const c = S.community, sec = SET_SECS.find(x => x[0] === (SET_ALIAS[arg] || arg));
     app.innerHTML = `${header(sec ? sec[1] : "Settings", sec ? "Settings" : APP, { back: sec ? "#/settings" : "#/today", noGear: true })}
-      ${sec ? "" : `<div class="setmenu">${SET_SECS.map(([k, t, ic, sub]) => `<a class="setrow" href="#/settings/${k}"><span class="seticon">${I[ic]}</span><span class="grow"><b>${t}</b><span>${esc(typeof sub === "function" ? sub() : sub)}</span></span><span class="chev"></span></a>`).join("")}<a class="setrow" href="#/feedback"><span class="seticon">${I.heart}</span><span class="grow"><b>Send Dave a note</b><span>An idea, a problem, or something good</span></span><span class="chev"></span></a></div>`}
+      ${sec ? "" : `<div class="setmenu">${SET_SECS.map(([k, t, ic, sub]) => `<a class="setrow" href="#/settings/${k}" style="--hue:var(--h-${SET_HUE[k] || "green"})"><span class="seticon">${I[ic]}</span><span class="grow"><b>${t}</b><span>${esc(typeof sub === "function" ? sub() : sub)}</span></span><span class="chev"></span></a>`).join("")}<a class="setrow" href="#/feedback" style="--hue:var(--h-pink)"><span class="seticon">${I.heart}</span><span class="grow"><b>Send Dave a note</b><span>An idea, a problem, or something good</span></span><span class="chev"></span></a></div>`}
       <div class="ssecs${sec ? " one" : ""}" data-on="${sec ? sec[0] : ""}">
       <section class="sset" data-sec="plan"><div class="card"><h3>Your plan</h3><p class="small muted">Changed equipment, schedule, or goals? Update your info and the plan rebuilds around it. Your history stays.</p><a class="btn block" href="#/setup/1">Update my info</a>
         <button class="btn ghost block" id="restart" style="margin-top:8px">Restart plan at week 1</button></div>
@@ -2461,6 +2461,7 @@
 
   // Settings opens as a short menu. Each row opens just that section. Old links like #/settings/voice still work.
   const SET_ALIAS = { voice: "workout", why: "plan", remind: "remind" };
+  const SET_HUE = { plan: "green", workout: "orange", remind: "gold", display: "purple", account: "blue", data: "teal" };
   const SET_SECS = [
     ["plan", "My plan", "plan", () => `${S.plan ? S.plan.strengthDays + " workouts a week, about " + S.plan.minutes + " minutes" : "Your schedule and goals"}. Your why.`],
     ["workout", "Workouts and voice coach", "coach", () => `${S.settings.focus !== false ? "One exercise at a time" : "Whole workout on one page"}. Voice coach ${S.settings.voice ? "on" : "off"}.`],
@@ -3213,7 +3214,8 @@
   }
   // One place to log anything, from the top of every main page.
   function logMenu() {
-    const it = (k, icon, t, sub) => `<button class="lmi" data-lm="${k}">${icon}<b>${t}</b><span>${sub}</span></button>`;
+    const LH = { food: "orange", steps: "blue", act: "teal", weight: "purple", win: "gold", meas: "pink", health: "red", workout: "green" };
+    const it = (k, icon, t, sub) => `<button class="lmi" data-lm="${k}" style="--hue:var(--h-${LH[k]})">${icon}<b>${t}</b><span>${sub}</span></button>`;
     modal(`<h2>What do you want to log?</h2><div class="lmgrid">
       ${it("food", I.fork, "Food", "Scan, snap, or type")}
       ${it("steps", I.walk, "Steps", "From your phone or watch")}
@@ -3243,8 +3245,8 @@
   }
   function quickCard() {
     const q = (attrs, icon, title) => `<button class="qmini" ${attrs}>${icon}<b>${title}</b></button>`;
-    return `<div class="qrow">${habitDays() ? "" : `<a class="qmini" href="#/food">${I.check}<b>Food habit</b></a>`}
-      ${q('id="mvloga"', I.walk, "Log a walk")}${q('id="rough"', I.heart, "Rough day?")}${q('data-winq=""', I.star, "Log a win")}</div>`;
+    return `<div class="qrow">${habitDays() ? "" : `<a class="qmini" href="#/food" style="--hue:var(--h-orange)">${I.check}<b>Food habit</b></a>`}
+      ${q('id="mvloga" style="--hue:var(--h-blue)"', I.walk, "Log a walk")}${q('id="rough" style="--hue:var(--h-pink)"', I.heart, "Rough day?")}${q('data-winq="" style="--hue:var(--h-gold)"', I.star, "Log a win")}</div>`;
   }
   function winPrompt() {
     if (strengthCount() < 2) return "";
@@ -3436,10 +3438,10 @@
       ${foodSeg(date, "day")}${dayStrip(date, "#/foodlog/")}
       <button class="fsbar" id="fa-add">${I.search}<span>Search for a food</span></button>
       <div class="fquick">
-        <button class="fq" id="fa-scan">${I.scan}<span>Scan</span></button>
-        <button class="fq" id="fa-plate">${I.camera}<span>Plate photo</span></button>
-        <button class="fq" id="fa-menu">${I.book}<span>Menu help</span></button>
-        <button class="fq" id="fa-copy">${I.copy}<span>Copy a day</span></button>
+        <button class="fq" id="fa-scan" style="--hue:var(--h-blue)">${I.scan}<span>Scan</span></button>
+        <button class="fq" id="fa-plate" style="--hue:var(--h-purple)">${I.camera}<span>Plate photo</span></button>
+        <button class="fq" id="fa-menu" style="--hue:var(--h-orange)">${I.book}<span>Menu help</span></button>
+        <button class="fq" id="fa-copy" style="--hue:var(--h-teal)">${I.copy}<span>Copy a day</span></button>
       </div>
       <div class="card fherocard"><div class="row between fhtop"><button class="fdiet" id="fset" aria-label="Numbers and goals: ${esc(DIETS[dietKey()][0])}">${esc(DIETS[dietKey()][0])} ${I.gear}</button>${isToday ? "" : `<a class="linkbtn small" href="#/foodlog">Back to today</a>`}</div>${foodSummary(date, true)}${(() => { const b = dayBurn(date); return restingPerDay() && b.total >= 1 ? `<div class="fburn small"><span>${I.flame}</span><span>You burned about <b>${calTxt(b.total)}</b> active calories ${isToday ? "today" : "that day"} from ${andList([b.work ? "workouts" : "", b.act ? "activity" : "", b.steps ? "steps" : ""].filter(Boolean))}.</span></div>` : ""; })()}</div>
       ${MEALS.map(card).join("")}
@@ -4907,7 +4909,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 71</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 72</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
