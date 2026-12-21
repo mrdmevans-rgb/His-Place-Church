@@ -1101,3 +1101,25 @@ a.mvstat { text-decoration: none; }
 html.ts2 .qmini b, html.ts3 .qmini b { font-size: .68rem; }
 html.ts3 .logbtn span { display: none; }
 html.ts3 .logbtn { padding: 0 11px; }
+
+/* v70: program picker, count up, greeting, bars grow in */
+.progpick.closed .ptile:not(.on) { display: none; }
+.progpick.closed .ptile.on { grid-column: 1 / -1; }
+#restwalk svg { width: 18px; height: 18px; margin-right: 4px; vertical-align: -3px; }
+.lg b i { font-style: normal; }
+.topbtns { display: flex; align-items: center; gap: 12px; flex: none; }
+.topbtns:empty { display: none; }
+.top.gr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+.top.gr > .grow { display: contents; }
+.top.gr .date { grid-column: 1; grid-row: 1; }
+.top.gr h1 { grid-column: 1 / -1; grid-row: 2; }
+.top.gr .topbtns { grid-column: 2; grid-row: 1; gap: 8px; }
+h1.greet { font-size: 1.85rem; margin-top: 4px !important; }
+html.ts2 h1.greet, html.ts3 h1.greet { font-size: 1.6rem; }
+main.enter .bar > i, main.enter .wprog .bar i { animation: barIn .9s cubic-bezier(.2,.8,.2,1) both .15s; }
+@keyframes barIn { from { width: 0; } }
+main.enter .medals .mwrap { animation: pop .45s cubic-bezier(.3,1.5,.5,1) both; }
+main.enter .medals .mwrap:nth-child(2) { animation-delay: .05s; } main.enter .medals .mwrap:nth-child(3) { animation-delay: .1s; } main.enter .medals .mwrap:nth-child(n+4) { animation-delay: .15s; }
+html.easy main .bar > i, html.easy main .medals .mwrap { animation: none; }
+@media (prefers-reduced-motion: reduce) { main .bar > i, main .medals .mwrap { animation: none; } }
+a.lmi { text-decoration: none; }
