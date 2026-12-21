@@ -1317,7 +1317,7 @@
   function yearStory() {
     const d = yearData(yearOf()), name = P().name, faith = S.settings.faith !== false, hrs = d.minutes >= 120;
     const sl = (hue, kick, big, sub) => ({ hue, kick, big, sub });
-    const slides = [sl("green", "Renewed Strength", `Your ${d.Y}`, name ? `${esc(name)}, let's look back at your year. Tap to keep going.` : "Let's look back at your year. Tap to keep going.")];
+    const slides = [sl("green", "Renewed Strength", `Your ${d.Y}`, name ? `${esc(name)}, let's look back at your year. Tap anywhere or swipe to keep going.` : "Let's look back at your year. Tap anywhere or swipe to keep going.")];
     if (d.days < 3) slides.push(sl("blue", "Your story", "Just getting started", "Every journey starts with a first few days. The best part of this story hasn't been written yet."));
     else {
       slides.push(sl("blue", "You showed up", `${d.days} days`, `You moved on ${d.days} different days this year. ${d.workouts} ${d.workouts === 1 ? "workout" : "workouts"}${d.acts ? ` and ${d.acts} ${d.acts === 1 ? "walk or activity" : "walks and activities"}` : ""}.`));
@@ -1337,13 +1337,18 @@
       box.innerHTML = `<div class="ybars">${slides.map((_, k) => `<i class="${k < i ? "done" : k === i ? "now" : ""}"></i>`).join("")}</div>
         <button class="iconbtn yx" aria-label="Close">${I.close}</button>
         <div class="yslide" aria-live="polite"><div class="ykick">${x.kick}</div><div class="ybig">${x.big}</div><p class="ysub">${x.sub}</p>
-        ${last ? `<div class="yacts"><button class="btn primary block" id="yshare">${I.up} Make a picture to share</button><button class="btn block" id="yagain" style="margin-top:8px">Watch again</button></div>` : `<div class="ytap">Tap to continue</div>`}</div>`;
+        ${last ? `<div class="yacts"><button class="btn primary block" id="yshare">${I.up} Make a picture to share</button><button class="btn block" id="yagain" style="margin-top:8px">Watch again</button></div>` : `<button class="ytap" id="ynext">Next ${I.back}</button>`}</div>`;
       $(".yx", box).onclick = e => { e.stopPropagation(); box.remove(); };
       if (last) { $("#yshare", box).onclick = e => { e.stopPropagation(); box.remove();
           shareCard({ big: d.days >= 3 ? `${d.days} days` : `My ${d.Y}`, title: d.days >= 3 ? `I showed up in ${d.Y}` : "The journey has begun", sub: [d.workouts ? `${d.workouts} workouts` : "", d.minutes ? `${d.minutes.toLocaleString()} active minutes` : "", d.lost >= 1 ? `${d.lost} lb down` : ""].filter(Boolean).join(". ") || "One workout at a time." }); };
         $("#yagain", box).onclick = e => { e.stopPropagation(); i = 0; draw(); }; }
       if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { } };
-    box.onclick = e => { if (e.target.closest("button")) return; const back = e.clientX < innerWidth * 0.3; if (back) { if (i > 0) { i--; draw(); } } else if (i < slides.length - 1) { i++; draw(); } };
+    const step = dir => { if (dir < 0) { if (i > 0) { i--; draw(); } } else if (i < slides.length - 1) { i++; draw(); } };
+    box.onclick = e => { if (e.target.closest("#ynext")) return step(1); if (e.target.closest("button")) return; step(i > 0 && e.clientX < innerWidth * 0.22 ? -1 : 1); };
+    let sx = null, sy = 0;
+    box.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    box.addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { e.preventDefault(); step(dx < 0 ? 1 : -1); } });
     document.addEventListener("keydown", function k(e) { if (!box.isConnected) return document.removeEventListener("keydown", k); if (e.key === "Escape") box.remove(); if (e.key === "ArrowRight" && i < slides.length - 1) { i++; draw(); } if (e.key === "ArrowLeft" && i > 0) { i--; draw(); } });
     document.body.appendChild(box); draw();
   }
@@ -5044,7 +5049,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 74</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 75</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
