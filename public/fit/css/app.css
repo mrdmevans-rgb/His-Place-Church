@@ -1286,6 +1286,11 @@ html.easy .jpulse { animation: none; }
 .gchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .gchip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 99px; font-size: .8rem; font-weight: 650; background: var(--card); color: var(--muted); border: 1px dashed var(--line); }
 .gchip.on { color: var(--text); border: 1px solid color-mix(in srgb, var(--h-orange) 50%, transparent); background: color-mix(in srgb, var(--h-orange) 16%, var(--card)); }
-.gchip { cursor: pointer; font-family: inherit; }
-.gchip.off { text-decoration: line-through; opacity: .55; border-style: solid; }
-.gchip svg { width: 13px; height: 13px; color: var(--h-orange); }
+.gchip { cursor: pointer; font-family: inherit; gap: 8px; padding: 7px 12px 7px 8px; min-height: 40px; text-align: left; color: var(--text); border: 1px solid color-mix(in srgb, var(--h-orange) 50%, transparent); background: color-mix(in srgb, var(--h-orange) 12%, var(--card)); }
+.gchip.later { background: var(--card); border-color: color-mix(in srgb, var(--h-orange) 30%, var(--line)); }
+.gchip small { margin-left: 6px; font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.gchip.off { color: var(--muted); background: var(--card); border: 1px dashed var(--line); }
+.gchip.off .gname { text-decoration: line-through; }
+.gbox { width: 22px; height: 22px; flex: none; border-radius: 6px; display: grid; place-items: center; background: var(--h-orange); border: 2px solid var(--h-orange); }
+.gbox svg { width: 14px; height: 14px; color: #1a1000; stroke-width: 3; }
+.gchip.off .gbox { background: transparent; border-color: color-mix(in srgb, var(--text) 35%, transparent); }
