@@ -835,10 +835,19 @@
       <div class="card"><p class="small muted" style="margin-top:0">Something not working right? An idea that would make the app better for you? Or just something good to share? Dave reads every note.</p>
       ${c.token ? `<p class="lbl">What kind of note?</p><div class="seg" id="fbk" role="radiogroup" aria-label="Kind of note">${[["idea", "An idea"], ["problem", "A problem"], ["good", "Something good"]].map(([k, l], i) => `<button type="button" role="radio" aria-checked="${!i}" data-fbk="${k}" class="${i ? "" : "on"}">${l}</button>`).join("")}</div>
       <label class="field"><span id="fblbl">Your idea</span><textarea id="fbb" maxlength="2000" rows="6" placeholder="Write it the way you'd say it."></textarea></label>
-      <p class="tiny muted">Dave will see your name with it. Please don't include health details you'd rather keep private.</p>
+      <p class="tiny muted">Dave will see your name with it, and he can write you back here. Please don't include health details you'd rather keep private.</p>
       <button class="btn primary block" id="fbs">Send it</button>`
-      : `<p class="small">Sign in first so Dave knows who it's from.</p><a class="btn primary block" href="#/account">Sign in</a>`}</div>`;
+      : `<p class="small">Sign in first so Dave knows who it's from.</p><a class="btn primary block" href="#/account">Sign in</a>`}</div><div id="fbmine"></div>`;
     if (!c.token) return;
+    const mine = async () => {
+      let l; try { l = (await api("feedback_mine")).list || []; } catch (e) { return; }
+      inboxDrop("reply"); const el = $("#fbmine"); if (!el || !l.length) return;
+      const row = x => `<li><div class="tiny muted">You wrote, ${ago(x.created)}</div><div class="small" style="white-space:pre-wrap;margin-top:2px">${esc(x.body)}</div>${x.reply ? `<div class="fbreply${x.fresh ? " fresh" : ""}"><div class="tiny"><b>${esc(x.from)}</b> <span class="muted">${ago(x.replied)}</span></div><div class="small" style="white-space:pre-wrap">${esc(x.reply)}</div></div>` : ""}</li>`;
+      const top = l.filter(x => x.reply).slice(0, 3), rest = l.filter(x => !top.includes(x));
+      el.innerHTML = `<div class="card"><h3>Your notes</h3>${top.length ? `<ul class="list">${top.map(row).join("")}</ul>` : ""}${rest.length ? `<details class="tips"><summary>${top.length ? "Your other notes" : "Notes you've sent"} (${rest.length})</summary><div class="in"><ul class="list">${rest.map(row).join("")}</ul></div></details>` : ""}</div>`;
+      if (top.some(x => x.fresh)) el.after(el.previousElementSibling);
+    };
+    mine();
     let kind = "idea"; const words = { idea: ["Your idea", "Write it the way you'd say it."], problem: ["What happened?", "What were you doing, and what went wrong? Which page were you on?"], good: ["Share it", "A win, a thank you, anything at all."] };
     $$("[data-fbk]").forEach(b => b.onclick = () => { kind = b.dataset.fbk; $$("[data-fbk]").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); $("#fblbl").textContent = words[kind][0]; $("#fbb").placeholder = words[kind][1]; });
     $("#fbs").onclick = async () => {
@@ -953,7 +962,9 @@
         <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? `<button class="btn ghost grow" id="cancelw">Cancel workout</button>` : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div>
         ${!going && isDay ? `<p class="tiny muted" style="text-align:center;margin:10px 0 0">Can't make it today? <button class="linkbtn tiny" id="mvtoday">Move it to another day</button></p>` : ""}</div>`;
     app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
+      ${replyCard()}
       ${annCard()}
+      ${pollCard()}
       <div id="instslot">${installCard()}</div>
       ${daveWelcome()}
       ${chairHint()}
@@ -1008,7 +1019,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInbox(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     if (!S.settings.tour) setTimeout(() => { if ((location.hash === "#/today" || location.hash === "") && !$(".modal-bg")) tour(); }, 600);
     else setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
@@ -3390,19 +3401,43 @@
   function fbCard(list) {
     const open = list.filter(x => !x.done), done = list.filter(x => x.done), kinds = { idea: ["Idea", "blue"], problem: ["Problem", "gold"], good: ["Something good", "green"] };
     const item = x => `<li><div class="row between wrap" style="gap:6px"><span class="small"><b>${esc(x.display)}</b> <span class="muted">${ago(x.created)}</span></span><span class="pill ${kinds[x.kind][1]}">${kinds[x.kind][0]}</span></div>
-      <div class="small" style="margin:6px 0;white-space:pre-wrap">${esc(x.body)}</div><button class="btn small ghost" data-fbdone="${x.id}"${x.done ? ' data-undo="1"' : ""}>${x.done ? "Move back to new" : "Mark as read"}</button></li>`;
+      <div class="small" style="margin:6px 0;white-space:pre-wrap">${esc(x.body)}</div>${x.reply ? `<div class="fbreply"><div class="tiny"><b>Your reply</b> <span class="muted">${ago(x.replied)}${x.seen ? ", read" : ", not read yet"}</span></div><div class="small" style="white-space:pre-wrap">${esc(x.reply)}</div></div>` : ""}<button class="btn small${x.reply ? " ghost" : " primary"}" data-fbreply="${x.id}" style="margin:0 8px 6px 0">${x.reply ? "Fix my reply" : "Reply"}</button><button class="btn small ghost" data-fbdone="${x.id}"${x.done ? ' data-undo="1"' : ""}>${x.done ? "Move back to new" : "Mark as read"}</button></li>`;
     return `<div class="card"><h3>Notes from members (${open.length} new)</h3>${open.length ? `<ul class="list">${open.map(item).join("")}</ul>` : `<p class="small muted" style="margin:0">Nothing new. Members can send you a note from Settings.</p>`}
       ${done.length ? `<details class="tips" style="margin-top:10px"><summary>Already read (${done.length})</summary><div class="in"><ul class="list">${done.map(item).join("")}</ul></div></details>` : ""}</div>`;
+  }
+  const POLLS = [["How are your workouts feeling lately?", ["Too easy", "About right", "Too hard"]], ["What would help you most right now?", ["Shorter workouts", "Food help", "Someone to do this with", "More encouragement"]], ["What gets in the way most often?", ["Time", "Energy", "Aches and pains", "Motivation"]], ["How easy is the app to use?", ["Very easy", "Mostly easy", "I get lost sometimes"]]];
+  function pollAdmin(pl) {
+    if (!pl) return "";
+    const res = q => { const n = q.counts.reduce((a, b) => a + b, 0); return `<b class="small">${esc(q.question)}</b><div class="tiny muted">${n} ${n === 1 ? "answer" : "answers"}, asked ${ago(q.created)}</div>${q.options.map((o, i) => `<div class="pollres"><div class="row between small"><span>${esc(o)}</span><b>${q.counts[i]}</b></div><div class="pollbar"><i style="width:${n ? Math.round(q.counts[i] / n * 100) : 0}%"></i></div></div>`).join("")}<button class="linkbtn small" data-polldel="${q.id}" style="margin-top:6px">Delete</button>`; };
+    const now = pl.list.find(q => q.open), old = pl.list.filter(q => q !== now);
+    return `<div class="card"><h3>Question of the month</h3>${now ? res(now) : ""}${pl.next ? `<p class="tiny muted" style="margin:8px 0 0">You can ask the next one on ${fmtDate(isoOf(new Date(pl.next * 1000)))}.</p>` : `<p class="small muted" style="margin:0 0 10px">Members see it on Today and answer with one tap. You only see totals.</p><button class="btn primary block" id="pollnew">Ask a question</button>`}
+      ${old.length ? `<details class="tips" style="margin-top:10px"><summary>Earlier questions (${old.length})</summary><div class="in">${old.map(q => `<div style="margin-bottom:14px">${res(q)}</div>`).join("")}</div></details>` : ""}</div>`;
+  }
+  function pollModal(done) {
+    modal(`<h2>Ask one quick question</h2><p class="small muted">It shows on everyone's Today screen for four weeks, until they answer or skip it. No notification goes out.</p>
+      <div class="row wrap" style="gap:6px;margin-bottom:10px">${POLLS.map((x, i) => `<button class="btn small ghost" data-pq="${i}">${esc(x[0])}</button>`).join("")}</div>
+      <label class="field"><span>Your question</span><input type="text" id="pqq" maxlength="160"></label>
+      ${[0, 1, 2, 3].map(i => `<label class="field"><span>Answer ${i + 1}${i > 1 ? " (optional)" : ""}</span><input type="text" data-po maxlength="40"></label>`).join("")}
+      <button class="btn primary block" id="pqgo">Ask everyone</button>`, (bg, close) => {
+      $$("[data-pq]", bg).forEach(b => b.onclick = () => { const x = POLLS[+b.dataset.pq]; $("#pqq", bg).value = x[0]; $$("[data-po]", bg).forEach((f, i) => f.value = x[1][i] || ""); });
+      $("#pqgo", bg).onclick = async () => {
+        const question = $("#pqq", bg).value.trim(), options = $$("[data-po]", bg).map(f => f.value.trim()).filter(Boolean);
+        if (question.length < 5) return toast("Write a question first."); if (options.length < 2) return toast("Add at least two answers.");
+        const btn = $("#pqgo", bg); btn.disabled = true;
+        try { await api("admin_poll_new", { question, options }); close(); toast("It's up. Members will see it on Today."); done(); } catch (e) { btn.disabled = false; toast(e.message); }
+      };
+    });
   }
   routes.admin = async () => {
     if (!(await communityReady("Admin", "admin"))) return;
     if (!S.community.user.admin) return go("#/partners");
-    let d, st = { stories: [] }, mt = { list: [] }, fb = { list: [] }; try { [d, st, mt, fb] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] })), api("admin_matches").catch(() => ({ list: [] })), api("admin_feedback").catch(() => ({ list: [] }))]); } catch (e) { app.innerHTML = `${header("Admin", "", { back: "#/today", noAdmin: true })}<div class="card">${esc(e.message)}</div>`; return; }
+    let d, st = { stories: [] }, mt = { list: [] }, fb = { list: [] }, pl = null; try { [d, st, mt, fb, pl] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] })), api("admin_matches").catch(() => ({ list: [] })), api("admin_feedback").catch(() => ({ list: [] })), api("admin_polls").catch(() => null)]); } catch (e) { app.innerHTML = `${header("Admin", "", { back: "#/today", noAdmin: true })}<div class="card">${esc(e.message)}</div>`; return; }
     app.innerHTML = `${header("Admin", "Keep it safe and kind", { back: "#/today", noAdmin: true })}
       <div class="row" style="gap:10px;margin-bottom:14px"><a class="btn grow" href="#/challenges">${I.star} Church challenges</a><a class="btn grow" href="#/devotions">${I.heart} Devotionals</a></div>
       <a class="btn primary block" href="#/activity" style="margin:-4px 0 10px">${I.log} Activity dashboard</a>
       <button class="btn block" id="bcast" style="margin:0 0 14px">${I.bell} Message everyone</button>
       ${fbCard(fb.list)}
+      ${pollAdmin(pl)}
       <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.invited_by ? `<div class="small" style="color:var(--green)">Invited by ${esc(p.invited_by)}</div>` : ""}${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
         <div class="row"><button class="btn small primary" data-appr="${p.id}">Approve</button><button class="btn small danger" data-deny="${p.id}" data-name="${esc(p.display)}">Deny</button></div></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody waiting right now.</p>`}</div>
       <div class="card"><h3>Partner requests (${mt.list.length})</h3>${mt.list.length ? `<ul class="list">${mt.list.map(r => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b>${esc(r.display)}</b> <span class="small muted">@${esc(r.username)}, asked ${ago(r.at)}</span>
@@ -3422,6 +3457,21 @@
         <p class="tiny muted" style="margin:10px 0 0">Admins can approve sign ups, handle reports, start church challenges, and post devotionals.</p></div>`;
     const again = () => routes.admin();
     $$("[data-fbdone]").forEach(b => b.onclick = async () => { try { await api("admin_feedback_done", { id: Number(b.dataset.fbdone), undo: !!b.dataset.undo }); again(); } catch (e) { toast(e.message); } });
+    $$("[data-fbreply]").forEach(b => b.onclick = () => {
+      const x = fb.list.find(y => y.id === Number(b.dataset.fbreply)); if (!x) return;
+      modal(`<h2>${x.reply ? "Fix your reply" : `Reply to ${esc(x.display)}`}</h2><div class="quote small" style="white-space:pre-wrap">${esc(x.body)}</div>
+        <label class="field" style="margin-top:12px"><span>Your reply</span><textarea id="fbrt" maxlength="1000" rows="5" placeholder="Write it the way you'd say it.">${esc(x.reply)}</textarea></label>
+        <p class="tiny muted">${x.reply ? "They'll see the new wording in the app. It won't notify them again." : "They'll get a notification, or an email if that's all they have. It'll also be on their Today screen until they read it."}</p>
+        <button class="btn primary block" id="fbrs">${x.reply ? "Save it" : "Send reply"}</button>`, (bg, close) => {
+        $("#fbrs", bg).onclick = async () => {
+          const reply = $("#fbrt", bg).value.trim(); if (reply.length < 2) return toast("Write a reply first.");
+          const btn = $("#fbrs", bg); btn.disabled = true;
+          try { const r = await api("admin_feedback_reply", { id: x.id, reply }); close(); toast(x.reply ? "Saved." : r.via === "push" ? "Sent. They got a notification." : r.via === "email" ? "Sent by email, and it's in their app." : "Sent. They'll see it the next time they open the app."); again(); } catch (e) { btn.disabled = false; toast(e.message); }
+        };
+      });
+    });
+    if ($("#pollnew")) $("#pollnew").onclick = () => pollModal(again);
+    $$("[data-polldel]").forEach(b => b.onclick = async () => { if (!confirm("Delete this question and every answer to it? This can't be undone.")) return; try { await api("admin_poll_delete", { id: Number(b.dataset.polldel) }); toast("Deleted."); again(); } catch (e) { toast(e.message); } });
     if ($("#bcast")) $("#bcast").onclick = broadcast;
     $$("[data-pair]").forEach(b => b.onclick = () => {
       const r = mt.list.find(x => x.id === Number(b.dataset.pair)), others = mt.list.filter(x => x.id !== r.id);
@@ -4817,6 +4867,30 @@
   ];
   const ANN_LINKS = { today: ["#/today", "Today"], voice: ["#/settings/voice", "Voice coach settings"], holiday: ["#/holiday", "Holiday game plan"], food: ["#/food", "Food"], progress: ["#/log", "Progress"], partners: ["#/partners", "Partners"], library: ["#/library", "Library"] };
   function annNow() { try { const a = JSON.parse(localStorage.getItem("renewed.ann") || "null"); return a && a.id && S.settings.annSeen !== a.id ? a : null; } catch (e) { return null; } }
+  // A reply to a note they sent, and the question of the month. Both leave Today once they're answered or read.
+  function inbox() { try { const x = JSON.parse(localStorage.getItem("renewed.inbox") || "null"); return x && S.community.token && S.community.user && x.u === S.community.user.id ? x : {}; } catch (e) { return {}; } }
+  function inboxDrop(k) { const x = inbox(); x[k] = null; try { localStorage.setItem("renewed.inbox", JSON.stringify(x)); } catch (e) { } }
+  function replyCard() {
+    const r = inbox().reply; if (!r) return "";
+    return `<div class="card glow" id="replycard"><div class="vlabel">A reply for you</div><h3>${esc(r.from)} wrote you back</h3><p class="small muted">You wrote: "${esc(r.body.length > 90 ? r.body.slice(0, 87).trimEnd() + "..." : r.body)}"</p><p style="white-space:pre-wrap">${esc(r.reply)}</p>
+      <div class="row"><button class="btn primary grow" id="rpok">Got it</button><button class="btn ghost grow" id="rpback">Write back</button></div></div>`;
+  }
+  function pollCard() {
+    const q = inbox().poll; if (!q || S.settings.pollSkip === q.id) return "";
+    return `<div class="card" id="pollcard"><div class="vlabel">One quick question</div><h3>${esc(q.question)}</h3><div class="pollopts">${q.options.map((o, i) => `<button class="btn" data-poll="${i}">${esc(o)}</button>`).join("")}</div>
+      <div class="row between" style="margin-top:8px"><span class="tiny muted">Dave sees the totals, not who picked what.</span><button class="linkbtn small" id="pollskip">Skip</button></div></div>`;
+  }
+  function bindInbox() {
+    const read = () => { inboxDrop("reply"); api("feedback_mine").catch(() => {}); };
+    if ($("#rpok")) $("#rpok").onclick = () => { read(); $("#replycard").remove(); };
+    if ($("#rpback")) $("#rpback").onclick = () => { read(); go("#/feedback"); };
+    if ($("#pollskip")) $("#pollskip").onclick = () => { S.settings.pollSkip = inbox().poll.id; save(); $("#pollcard").remove(); };
+    $$("[data-poll]").forEach(b => b.onclick = async () => {
+      const q = inbox().poll, all = $$("[data-poll]"); if (!q) return; all.forEach(x => x.disabled = true); b.classList.add("primary");
+      try { await api("poll_answer", { id: q.id, choice: Number(b.dataset.poll) }); inboxDrop("poll"); buzz(20); toast("Got it. Thanks for weighing in."); setTimeout(() => { if ($("#pollcard")) $("#pollcard").remove(); }, 500); }
+      catch (e) { all.forEach(x => x.disabled = false); b.classList.remove("primary"); toast(e.message); }
+    });
+  }
   function annCard() {
     const a = annNow(); if (!a) return "";
     const l = ANN_LINKS[a.link] || ANN_LINKS.today;
@@ -5787,7 +5861,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 81</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 82</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -6091,6 +6165,7 @@
       S.community.user = nu; S.community.hasEmail = mail; save(false);
       let annNew = false;
       try { const old = JSON.parse(localStorage.getItem("renewed.ann") || "null"); if (r.announce) { annNew = !old || old.id !== r.announce.id; localStorage.setItem("renewed.ann", JSON.stringify(r.announce)); } else if (old) localStorage.removeItem("renewed.ann"); } catch (e) { }
+      try { const nx = JSON.stringify({ u: nu.id, reply: r.reply || null, poll: r.poll || null }); if (nx !== localStorage.getItem("renewed.inbox")) { annNew = annNew || !!(r.reply || r.poll); localStorage.setItem("renewed.inbox", nx); } } catch (e) { }
       const busy = location.hash.startsWith("#/workout") || $(".modal") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
       if ((changed || annNew) && !busy) render();
     } catch (e) {}

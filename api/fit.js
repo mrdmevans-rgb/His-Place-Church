@@ -257,6 +257,12 @@ export default async function handler(req, res) {
   const WORDS = ['river', 'strong', 'cedar', 'morning', 'harbor', 'faith', 'meadow', 'stone', 'light', 'valley', 'eagle', 'summit', 'garden', 'anchor', 'grace', 'bridge', 'canyon', 'harvest', 'lantern', 'willow', 'shepherd', 'sunrise', 'orchard', 'mountain']
   const tempPassword = () => `${WORDS[randomInt(WORDS.length)]}-${WORDS[randomInt(WORDS.length)]}-${1000 + randomInt(9000)}`
 
+  // The newest question, while it's less than four weeks old and nobody has closed it.
+  const POLL_DAYS = 28
+  async function openPoll() {
+    const q = (await run(db.from('fit_polls').select('id, question, options, closed, created_at').order('id', { ascending: false }).limit(1)))[0]
+    return q && !q.closed && Date.now() - Date.parse(q.created_at) < POLL_DAYS * 864e5 ? q : null
+  }
   async function adminIds() { return (await run(db.from('fit_users').select('id').eq('is_admin', true))).map((r) => r.id) }
 
   // Partners, the forum, and groups are for approved accounts only. Pending accounts can still sync their own plan.
@@ -535,7 +541,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
     const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
     const off = `${SITE}/api/fit?a=mail_off&u=${t.id}&k=${mailKey(t.id)}`
-    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
+    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
     return {
       from: `Renewed Strength <${addr}>`, to: [t.email], subject: title,
       headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
@@ -605,7 +611,20 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           const v = c ? JSON.parse(c.value) : null
           if (v && Date.now() - v.id < 14 * 864e5) announce = { id: v.id, title: v.title, body: v.body, link: v.link }
         } catch (e) { }
-        return json(res, 200, { user: publicUser(u), has_email: r && r.email ? 1 : 0, announce })
+        // A reply to a note they sent, and this month's question. Never lets a problem here block signing in.
+        let reply = null, poll = null
+        try {
+          const f = await run(db.from('fit_feedback').select('id, body, reply, replied_by').eq('user_id', u.id).eq('reply_seen', false).not('reply', 'is', null).order('replied_at', { ascending: false }).limit(1))
+          if (f.length) {
+            const by = f[0].replied_by ? await run(db.from('fit_users').select('display').eq('id', f[0].replied_by).maybeSingle()) : null
+            reply = { id: f[0].id, body: f[0].body, reply: f[0].reply, from: by?.display || 'Your church' }
+          }
+        } catch (e) { }
+        try {
+          const q = u.status === 'approved' && !u.suspended ? await openPoll() : null
+          if (q && !(await run(db.from('fit_poll_answers').select('choice').eq('poll_id', q.id).eq('user_id', u.id).maybeSingle()))) poll = { id: q.id, question: q.question, options: q.options }
+        } catch (e) { }
+        return json(res, 200, { user: publicUser(u), has_email: r && r.email ? 1 : 0, announce, reply, poll })
       }
       case 'update_me': {
         const u = await auth()
@@ -1144,15 +1163,77 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       }
       case 'admin_feedback': {
         const u = await auth(); admin(u)
-        const rows = await run(db.from('fit_feedback').select('id, user_id, kind, body, version, done, created_at').order('created_at', { ascending: false }).limit(60))
+        const rows = await run(db.from('fit_feedback').select('id, user_id, kind, body, version, done, created_at, reply, replied_at, reply_seen').order('created_at', { ascending: false }).limit(60))
         const ids = [...new Set(rows.map((r) => r.user_id))]
         const who = ids.length ? Object.fromEntries((await run(db.from('fit_users').select('id, display, username').in('id', ids))).map((x) => [x.id, x])) : {}
-        return json(res, 200, { list: rows.map((r) => ({ id: r.id, kind: r.kind, body: r.body, version: r.version, done: r.done ? 1 : 0, created: unix(r.created_at), display: who[r.user_id]?.display || 'Someone', username: who[r.user_id]?.username || '' })) })
+        return json(res, 200, { list: rows.map((r) => ({ id: r.id, kind: r.kind, body: r.body, version: r.version, done: r.done ? 1 : 0, reply: r.reply || '', replied: r.replied_at ? unix(r.replied_at) : 0, seen: r.reply_seen ? 1 : 0, created: unix(r.created_at), display: who[r.user_id]?.display || 'Someone', username: who[r.user_id]?.username || '' })) })
       }
       case 'admin_feedback_done': {
         const u = await auth(); admin(u)
         const id = Number(b.id); if (!Number.isInteger(id) || id < 1) throw new Fail('Missing note.')
         await run(db.from('fit_feedback').update({ done: b.undo ? false : true }).eq('id', id))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_feedback_reply': {
+        // Answers a member's note. The first reply notifies them (email if they don't have notifications). Fixing a typo later doesn't.
+        const u = await auth(); admin(u)
+        const id = Number(b.id), reply = clean(b.reply, 1000)
+        if (!Number.isInteger(id) || id < 1) throw new Fail('Missing note.')
+        if (reply.length < 2) throw new Fail('Write a reply first.')
+        const f = await run(db.from('fit_feedback').select('id, user_id, reply').eq('id', id).maybeSingle())
+        if (!f) throw new Fail('That note was not found.', 404)
+        await run(db.from('fit_feedback').update({ reply, replied_at: new Date().toISOString(), replied_by: u.id, reply_seen: false, done: true }).eq('id', id))
+        let via = 'app'
+        if (!f.reply && f.user_id !== u.id) try {
+          const title = `${u.display} wrote you back`, text = reply.length > 140 ? reply.slice(0, 137).trimEnd() + '...' : reply
+          if (await pushTo([f.user_id], { title, body: text, url: '/fit/#/feedback', tag: 'fbr' + id }, 'admin')) via = 'push'
+          else if (process.env.RESEND_API_KEY) {
+            const t = await run(db.from('fit_users').select('id, display, email, push_prefs').eq('id', f.user_id).maybeSingle())
+            if (t && t.email && prefsOf(t).mail) { const m = await sendEmails([coachEmail(t, title, reply, 'reply')]); if (m.sent) via = 'email' }
+          }
+        } catch (e) { console.error('feedback reply:', e?.message || e) }
+        return json(res, 200, { ok: true, via })
+      }
+      case 'feedback_mine': {
+        // A member's own notes and any replies. Opening the page counts as reading them.
+        const u = await auth()
+        const rows = await run(db.from('fit_feedback').select('id, kind, body, created_at, reply, replied_at, reply_seen, replied_by').eq('user_id', u.id).order('created_at', { ascending: false }).limit(20))
+        const by = [...new Set(rows.map((r) => r.replied_by).filter(Boolean))]
+        const who = by.length ? Object.fromEntries((await run(db.from('fit_users').select('id, display').in('id', by))).map((x) => [x.id, x.display])) : {}
+        if (rows.some((r) => r.reply && !r.reply_seen)) await run(db.from('fit_feedback').update({ reply_seen: true }).eq('user_id', u.id).eq('reply_seen', false).not('reply', 'is', null))
+        return json(res, 200, { list: rows.map((r) => ({ id: r.id, kind: r.kind, body: r.body, created: unix(r.created_at), reply: r.reply || '', replied: r.replied_at ? unix(r.replied_at) : 0, from: r.reply ? who[r.replied_by] || 'Your church' : '', fresh: r.reply && !r.reply_seen ? 1 : 0 })) })
+      }
+      case 'poll_answer': {
+        const u = await auth(); approved(u); await throttle('poll', 30, 3600)
+        const q = await openPoll(), choice = Number(b.choice)
+        if (!q || q.id !== Number(b.id)) throw new Fail('That question is closed. Thanks anyway.')
+        if (!Number.isInteger(choice) || choice < 0 || choice >= q.options.length) throw new Fail('Pick one of the answers.')
+        await run(db.from('fit_poll_answers').upsert({ poll_id: q.id, user_id: u.id, choice }, { onConflict: 'poll_id,user_id' }))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_polls': {
+        // Totals only. Who picked what never leaves the server.
+        const u = await auth(); admin(u)
+        const list = await run(db.from('fit_polls').select('id, question, options, closed, created_at').order('id', { ascending: false }).limit(12))
+        const ans = list.length ? await run(db.from('fit_poll_answers').select('poll_id, choice').in('poll_id', list.map((q) => q.id)).limit(20000)) : []
+        const open = await openPoll(), next = list[0] ? Date.parse(list[0].created_at) + POLL_DAYS * 864e5 : 0
+        return json(res, 200, { next: next > Date.now() ? Math.floor(next / 1000) : 0, list: list.map((q) => ({ id: q.id, question: q.question, options: q.options, open: open && open.id === q.id ? 1 : 0, created: unix(q.created_at), counts: q.options.map((_, i) => ans.filter((a) => a.poll_id === q.id && a.choice === i).length) })) })
+      }
+      case 'admin_poll_new': {
+        const u = await auth(); admin(u)
+        const question = clean(b.question, 160), options = (Array.isArray(b.options) ? b.options : []).slice(0, 4).map((x) => clean(x, 40)).filter(Boolean)
+        if (question.length < 5) throw new Fail('Write a question first.')
+        if (options.length < 2) throw new Fail('Add at least two answers.')
+        if (new Set(options.map((x) => x.toLowerCase())).size < options.length) throw new Fail('Two of those answers are the same.')
+        const last = (await run(db.from('fit_polls').select('created_at').order('id', { ascending: false }).limit(1)))[0]
+        if (last && Date.now() - Date.parse(last.created_at) < POLL_DAYS * 864e5) throw new Fail('Members get one question a month. Delete this one first if you need to change it.')
+        await run(db.from('fit_polls').insert({ question, options }))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_poll_delete': {
+        const u = await auth(); admin(u)
+        const id = Number(b.id); if (!Number.isInteger(id) || id < 1) throw new Fail('Missing question.')
+        await run(db.from('fit_polls').delete().eq('id', id))
         return json(res, 200, { ok: true })
       }
       case 'admin_resolve': {
