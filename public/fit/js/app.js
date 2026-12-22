@@ -15,7 +15,7 @@
   // save(false) stores without counting as a change, used when sync writes its own bookkeeping.
   // Each synced setting (profile, plan, and so on) keeps its own last changed time, so a save on one device
   // can't undo a different change made on another. Times are nudged toward the server clock.
-  const STAMPED = ["profile", "plan", "accepted", "settings", "habit", "habitsDone", "comeback", "foods", "mealsets"];
+  const STAMPED = ["profile", "plan", "accepted", "settings", "habit", "habitsDone", "comeback", "foods", "mealsets", "exNotes", "myWorkouts", "shop"];
   let lastSaved = {};
   const snap = () => { const o = {}; STAMPED.forEach(k => { o[k] = JSON.stringify(S[k] === undefined ? null : S[k]); }); return o; };
   lastSaved = snap();
@@ -130,9 +130,11 @@
   // Whatever comes after the most recent strength workout, so a missed day never throws off the rotation.
   function nextLabel() {
     const L = labelsList();
-    const last = S.sessions.filter(s => s.type === "strength").sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).pop();
+    const last = S.sessions.filter(s => s.type === "strength" && !s.custom).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).pop();
     return last && L.includes(last.label) ? L[(L.indexOf(last.label) + 1) % L.length] : L[0];
   }
+  // "Workout A" for plan workouts, or the name they gave one they built.
+  const wName = x => x.custom ? x.label : "Workout " + x.label;
   const PAT = { squat: ["Legs", "#9be15d"], lunge: ["Legs", "#9be15d"], calves: ["Legs", "#9be15d"], hinge: ["Hips and glutes", "#ffc542"], push: ["Push", "#ff6b6b"], shoulders: ["Shoulders", "#ff9f5a"],
     arms: ["Arms", "#ff8ad8"], pull: ["Pull", "#3ec7e0"], pullup: ["Pull up", "#3ec7e0"], core: ["Core", "#a98bff"], carry: ["Carry", "#a98bff"], cardio: ["Cardio", "#ff5c8a"], mobility: ["Stretch", "#5ee0c0"], skill: ["Skill", "#5ee0c0"] };
   const pat = ex => PAT[ex.pattern] || ["Move", "#a1a1a8"];
@@ -198,7 +200,7 @@
       const iso = isoOf(d), dow = d.getDay(), planned = plannedOn(iso);
       const ss = S.sessions.filter(s => s.date === iso && s.type === "strength"), acts = S.activities.filter(a => a.date === iso);
       let state, tag = "";
-      if (ss.length) { state = "done"; tag = ss.map(s => s.label).join(" "); }
+      if (ss.length) { state = "done"; tag = ss.map(s => s.custom ? "mine" : s.label).join(" "); }
       else if (acts.length) { state = "done"; tag = "Move"; }
       else if (iso < today) { state = planned ? "missed" : "rest"; }
       else if (planned && !(iso === today && doneToday)) { if (left > 0) { tag = L[li % L.length]; li++; left--; } else tag = "Move"; state = "up"; }
@@ -253,7 +255,7 @@
   function tuneSet(fn) {
     const p = P(); p.tune = Planner.tune(p); p.tune.swap = Object.assign({}, p.tune.swap); p.tune.avoid = [...p.tune.avoid];
     fn(p.tune);
-    if (S.active && !S.active.items.some(it => it.skip || it.sets.some(s => s.done))) S.active = null;
+    if (S.active && !S.active.custom && !S.active.items.some(it => it.skip || it.sets.some(s => s.done))) S.active = null;
     save();
   }
 
@@ -389,7 +391,7 @@
       <button class="btn primary block" id="ciGo" style="margin-top:8px">I'm in</button></div>`;
   }
   function bindCoach() {
-    $$("[data-short]").forEach(b => b.onclick = () => { startSession(S.active && S.active.date === todayISO() ? S.active.label : nextLabel(), 10); go("#/workout"); });
+    $$("[data-short]").forEach(b => b.onclick = () => { startSession(S.active && !S.active.custom && S.active.date === todayISO() ? S.active.label : nextLabel(), 10); go("#/workout"); });
     if ($("#whySave")) $("#whySave").onclick = () => { const v = $("#whyIn").value.trim(); if (!v) return toast("Write a few words first."); P().why = v; save(); toast("Saved. We'll remind you of it on the hard days."); render(); };
     if ($("#whyLater")) $("#whyLater").onclick = () => { S.settings.whyLater = true; save(); render(); };
     $$("[data-cd]").forEach(b => b.onclick = () => b.classList.toggle("on"));
@@ -933,7 +935,7 @@
     const doneToday = S.sessions.some(s => s.date === todayISO());
     const going = S.active && S.active.date === todayISO();
     const brk = pauseNow();
-    const stale = going && (S.active.prog || "") !== (Planner.tune(p).program || "");
+    const stale = going && !S.active.custom && (S.active.prog || "") !== (Planner.tune(p).program || "");
     const label = going ? S.active.label : nextLabel();
     const w = going ? S.active.w : planWorkout(p, holidayMins() ? Object.assign({}, S.plan, { minutes: holidayMins() }) : S.plan, label, week());
     const ids = w.items.map(i => i.id);
@@ -941,8 +943,8 @@
     const v = doneToday ? Faith.pick("finish") : isDay ? Faith.today() : Faith.pick("rest");
     const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
     const lost = lostLb();
-    const upNext = `<div class="card next"><div class="nhero"${ids.length ? ` style="--img:url('${thumbHQ(EX[ids[0]].videos[0].id)}')"` : ""}><div class="nhero-in"><span class="pill green">${going ? "In progress" : "Up next"}</span><h2>Workout ${esc(label)}</h2>
-        <div class="small">${ids.length} exercises${w.cardio ? " plus a cardio finisher" : ""}, about ${going && S.active.short ? S.active.short : holidayMins() || S.plan.minutes} min</div></div></div>
+    const upNext = `<div class="card next"><div class="nhero"${ids.length ? ` style="--img:url('${thumbHQ(EX[ids[0]].videos[0].id)}')"` : ""}><div class="nhero-in"><span class="pill green">${going ? "In progress" : "Up next"}</span><h2>${esc(going ? wName(S.active) : "Workout " + label)}</h2>
+        <div class="small">${ids.length} exercises${w.cardio ? " plus a cardio finisher" : ""}, about ${going && (S.active.short || S.active.mins) ? S.active.short || S.active.mins : holidayMins() || S.plan.minutes} min</div></div></div>
         <ul class="mini">${w.items.map(i => `<li style="--pc:${pat(EX[i.id])[1]}"><span class="grow">${esc(EX[i.id].name)}</span><span class="muted">${i.sets} x ${esc(repsTxt(i))}</span></li>`).join("")}</ul>
         <a class="btn primary block" href="#/workout">${going ? "Pick up where you left off" : "Start workout"}</a>
         <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? `<button class="btn ghost grow" id="cancelw">Cancel workout</button>` : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div>
@@ -997,7 +999,7 @@
     if ($("#cancelw")) $("#cancelw").onclick = () => {
       const did = S.active && S.active.items.some(it => it.sets.some(x => x.done));
       if (!confirm(did ? "Cancel this workout? The sets you checked off won't be saved." : "Cancel this workout? Nothing has been logged yet.")) return;
-      S.active = null; save(); toast("Canceled. It's like it never started."); render();
+      endRest(); S.active = null; save(); toast("Canceled. It's like it never started."); render();
     };
     if ($("#restale")) $("#restale").onclick = () => { S.active = null; save(); toast("You're on your new plan."); render(); };
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
@@ -1080,6 +1082,127 @@
       items: w.items.concat(w.pullup ? [w.pullup] : []).map(it => ({ id: it.id, sets: Array.from({ length: it.sets }, () => ({ reps: "", lb: "", done: false })) })) };
     save();
   }
+
+  // ---------- Rest time ----------
+  // Automatic by default. If they pick their own, it's used between sets and between exercises.
+  const REST_OPTS = [30, 45, 60, 75, 90, 120, 150, 180];
+  const restPick = () => REST_OPTS.includes(Number(S.settings.rest)) ? Number(S.settings.rest) : 0;
+  const restSecs = auto => restPick() || auto;
+  const restWord = n => n < 120 ? `${n} seconds` : `${n / 60} minutes`;
+  const restTxt = it => restPick() && !it.pull ? restWord(restPick()) : it.rest;
+  function restModal(after) {
+    const cur = restPick();
+    modal(`<h2>Rest between sets</h2><p class="small muted">Automatic gives you 60 to 75 seconds, and 2 and a half minutes on heavy lifts. Pick a time to use it for every exercise instead.</p>
+      <div class="restgrid" role="radiogroup" aria-label="Rest time"><button class="btn wide${cur ? "" : " primary"}" data-rest="0" role="radio" aria-checked="${!cur}">Automatic</button>${REST_OPTS.map(n => `<button class="btn${cur === n ? " primary" : ""}" data-rest="${n}" role="radio" aria-checked="${cur === n}">${restWord(n)}</button>`).join("")}</div>
+      <p class="tiny muted" style="margin:12px 0 0">Need longer on a hard day? Tap +30s on the timer as many times as you want. Heavy lifts go better with 2 minutes or more.</p>`, (bg, close) => {
+      $$("[data-rest]", bg).forEach(b => b.onclick = () => { const n = Number(b.dataset.rest); if (n) S.settings.rest = n; else delete S.settings.rest; save(); close(); toast(n ? `Rest is set to ${restWord(n)}.` : "Rest is back to automatic."); if (after) after(); });
+    });
+  }
+
+  // ---------- Notes on an exercise ----------
+  const exNote = id => ((S.exNotes || {})[id] || {}).t || "";
+  function noteModal(id, after) {
+    const had = exNote(id);
+    modal(`<h2>Note for ${esc(EX[id].name)}</h2><p class="small muted">Bench setting, grip, how it felt. It shows up every time you do this one, and only you can see it.</p>
+      <label class="field"><span>Your note</span><textarea id="exn" maxlength="240" rows="3" placeholder="Bench on notch 3. Keep my left elbow tucked.">${esc(had)}</textarea></label>
+      <button class="btn primary block" id="exnsave">Save note</button>${had ? `<button class="btn ghost block" id="exndel" style="margin-top:8px">Delete note</button>` : ""}`, (bg, close) => {
+      const put = t => { const n = Object.assign({}, S.exNotes || {}); if (t) n[id] = { t, at: Date.now() }; else delete n[id]; S.exNotes = n; save(); close(); toast(t ? "Note saved." : "Note deleted."); if (after) after(); };
+      $("#exnsave", bg).onclick = () => { const t = $("#exn", bg).value.trim(); if (!t && !had) return toast("Type a note first."); put(t); };
+      if ($("#exndel", bg)) $("#exndel", bg).onclick = () => put("");
+    });
+  }
+
+  // ---------- Workouts they build themselves ----------
+  const myWorkouts = () => S.myWorkouts || [];
+  function finisher(id, mins) {
+    const ex = EX[id]; if (!ex) return null;
+    return { id, minutes: mins, note: ex.dose.time && /rope|wave|slam/.test(id) ? ex.dose.time : ex.intervals ? `${mins} minutes, in ${ex.intervals}` : `${mins} minutes at a pace where you can still talk.` };
+  }
+  const customMins = m => Math.max(10, Math.round((5 + m.items.reduce((a, x) => a + x.sets * 2 + 1, 0) + (m.fin ? 10 : 0)) / 5) * 5);
+  function startCustom(id) {
+    const m = myWorkouts().find(x => x.id === id); if (!m) return false;
+    const fits = m.items.filter(x => EX[x.id] && Planner.available(P(), EX[x.id])), out = m.items.filter(x => !fits.includes(x));
+    if (!fits.length) { toast("None of these fit your current equipment and health answers. Edit the workout to pick new ones."); return false; }
+    if (out.length && !confirm(`${out.map(x => EX[x.id] ? EX[x.id].name : "One exercise").join(", ")} won't fit your current equipment or what you're working around. Start without ${out.length > 1 ? "them" : "it"}?`)) return false;
+    if (!activeSafe()) return false;
+    const back = comebackOn(), items = fits.map(x => { const d = EX[x.id].dose; return Object.assign({ id: x.id, sets: back ? Math.min(2, x.sets) : x.sets, rest: "60 to 90 seconds" }, d.time ? { time: d.time } : { reps: x.reps || d.reps }); });
+    const fin = m.fin && EX[m.fin] && Planner.available(P(), EX[m.fin]) ? finisher(m.fin, 10) : null;
+    const w = { label: m.name, warmupMinutes: 5, items, pullup: null, cardio: fin, comeback: back };
+    endRest();
+    S.active = { id: uid(), date: todayISO(), label: m.name, custom: m.id, mins: customMins({ items, fin }), week: week(), startedAt: Date.now(), warm: [], w, short: 0, prog: Planner.tune(P()).program || "",
+      items: items.map(it => ({ id: it.id, sets: Array.from({ length: it.sets }, () => ({ reps: "", lb: "", done: false })) })) };
+    save(); return true;
+  }
+  function openCustom(id) { if (!startCustom(id)) return false; if (location.hash.startsWith("#/workout")) render(); else go("#/workout"); return true; }
+  function myWorkoutsModal() {
+    const L = myWorkouts();
+    modal(`<h2>My workouts</h2><p class="small muted">Build your own from the exercise library. They count toward your week, and your regular plan picks up right where you left it.</p>
+      ${L.length ? `<ul class="list">${L.map(m => `<li><div class="row between" style="gap:10px"><div class="grow"><b>${esc(m.name)}</b><div class="tiny muted">${m.items.length} exercise${m.items.length === 1 ? "" : "s"}${m.fin ? " plus a finisher" : ""}, about ${customMins(m)} min</div></div><button class="btn small ghost" data-mwedit="${m.id}" aria-label="Edit ${esc(m.name)}">Edit</button><button class="btn small primary" data-mwgo="${m.id}" aria-label="Start ${esc(m.name)}">Start</button></div></li>`).join("")}</ul>` : ""}
+      <button class="btn ${L.length ? "" : "primary "}block" id="mwnew" style="margin-top:12px">${I.plus} Build a workout</button>`, (bg, close) => {
+      $$("[data-mwgo]", bg).forEach(b => b.onclick = () => { if (openCustom(b.dataset.mwgo)) close(); });
+      $$("[data-mwedit]", bg).forEach(b => b.onclick = () => { close(); buildModal(b.dataset.mwedit); });
+      $("#mwnew", bg).onclick = () => { if (L.length >= 20) return toast("That's 20 workouts. Delete one to make room."); close(); buildModal(); };
+    });
+  }
+  const BUILD_GROUPS = [["all", "All"], ["legs", "Legs"], ["hinge", "Hips"], ["push", "Push"], ["pull", "Pull"], ["arms", "Arms"], ["core", "Core"], ["mobility", "Stretch"]];
+  const buildGroup = e => ({ squat: "legs", lunge: "legs", calves: "legs", hinge: "hinge", push: "push", shoulders: "push", pull: "pull", pullup: "pull", arms: "arms", core: "core", carry: "core", mobility: "mobility", skill: "mobility" })[e.pattern] || "all";
+  const REP_OPTS = ["5", "6 to 8", "8 to 10", "10 to 12", "12 to 15"];
+  function buildModal(id) {
+    const old = myWorkouts().find(x => x.id === id), d = old ? JSON.parse(JSON.stringify(old)) : { id: uid(), name: "", items: [], fin: "" };
+    d.items = d.items.filter(x => EX[x.id]);
+    const start = JSON.stringify(d), MAX = 10, fins = EXERCISES.filter(e => e.pattern === "cardio" && Planner.available(P(), e));
+    let f = "all", q = "", picking = !d.items.length;
+    const bgc = modal(`<div id="bld"></div>`, (bg, close) => {
+      const box = $("#bld", bg), keep = () => { const n = $("#bname", box); if (n) d.name = n.value; };
+      // A stray tap outside the box shouldn't throw away what they've built.
+      bg.addEventListener("click", e => { if ((e.target === bg || e.target.closest(".modal > .row [data-close]"))) { keep(); if (JSON.stringify(d) !== start && !confirm("Leave without saving this workout?")) e.stopImmediatePropagation(); } }, true);
+      const list = () => { const m = EXERCISES.filter(e => e.pattern !== "cardio" && Planner.available(P(), e) && (f === "all" || buildGroup(e) === f) && e.name.toLowerCase().includes(q));
+        $("#blist", box).innerHTML = m.length ? m.map(e => { const on = d.items.some(x => x.id === e.id); return `<li><button class="bpick${on ? " on" : ""}" data-bp="${e.id}" role="checkbox" aria-checked="${on}"><span class="gbox" aria-hidden="true">${on ? I.check : ""}</span><span class="grow"><b class="small">${esc(e.name)}</b><span class="tiny muted">${esc(pat(e)[0])}, ${LVL[e.lvl].toLowerCase()}</span></span></button></li>`; }).join("") : `<li class="small muted">Nothing matches. Only moves that fit your equipment and health answers show here.</li>`;
+        $$("[data-bp]", box).forEach(b => b.onclick = () => { const k = b.dataset.bp, i = d.items.findIndex(x => x.id === k);
+          if (i >= 0) d.items.splice(i, 1); else { if (d.items.length >= MAX) return toast(`${MAX} exercises is plenty for one workout.`); d.items.push({ id: k, sets: 3 }); }
+          const on = i < 0; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); $(".gbox", b).innerHTML = on ? I.check : ""; $("#bdone", box).textContent = d.items.length ? `Done picking (${d.items.length})` : "Done picking"; });
+      };
+      const draw = () => {
+        if (picking) {
+          box.innerHTML = `<h2>Pick your exercises</h2><div class="fsearch lsearch">${I.search}<input type="search" id="bq" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off" value="${esc(q)}"></div>
+            <div class="lfilt" id="bf">${BUILD_GROUPS.map(([k, l]) => `<button class="${k === f ? "on" : ""}" data-f="${k}" aria-pressed="${k === f}">${l}</button>`).join("")}</div>
+            <ul class="list blist" id="blist"></ul><div class="bfoot"><button class="btn primary block" id="bdone">${d.items.length ? `Done picking (${d.items.length})` : "Done picking"}</button></div>`;
+          $("#bq", box).oninput = e => { q = e.target.value.toLowerCase().trim(); list(); };
+          $$("#bf [data-f]", box).forEach(b => b.onclick = () => { f = b.dataset.f; $$("#bf [data-f]", box).forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); list(); });
+          $("#bdone", box).onclick = () => { if (!d.items.length) return toast("Pick at least one exercise."); picking = false; draw(); $(".modal", bg).scrollTop = 0; };
+          return list();
+        }
+        box.innerHTML = `<h2>${old ? "Edit workout" : "Build a workout"}</h2>
+          <label class="field"><span>Name</span><input type="text" id="bname" maxlength="30" placeholder="Garage day" value="${esc(d.name)}"></label>
+          <ul class="list">${d.items.map((x, i) => { const e = EX[x.id], n = esc(e.name); return `<li class="bitem"><div class="row between" style="gap:6px"><b class="small grow">${i + 1}. ${n}</b><button class="iconbtn" data-up="${i}" ${i ? "" : "disabled"} aria-label="Move ${n} up"><span class="flip">${I.back}</span></button><button class="iconbtn" data-rm="${i}" aria-label="Remove ${n}">${I.close}</button></div>
+            <div class="row between wrap" style="gap:8px"><div class="stepper"><button class="iconbtn" data-sm="${i}" aria-label="Fewer sets">-</button><span>${x.sets} set${x.sets === 1 ? "" : "s"}</span><button class="iconbtn" data-sp="${i}" aria-label="More sets">+</button></div>
+            ${e.dose.time ? `<span class="tiny muted">${esc(e.dose.time)}</span>` : `<select data-rp="${i}" aria-label="Reps for ${n}"><option value="">${esc(repsTxt({ reps: e.dose.reps }))}</option>${REP_OPTS.filter(r => r !== e.dose.reps).map(r => `<option value="${r}" ${x.reps === r ? "selected" : ""}>${r} reps</option>`).join("")}</select>`}</div></li>`; }).join("")}</ul>
+          <button class="btn small ghost block" id="bmore" style="margin:10px 0">${I.plus} Add or remove exercises</button>
+          <label class="field"><span>Cardio finisher</span><select id="bfin"><option value="">None</option>${fins.map(e => `<option value="${e.id}" ${d.fin === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></label>
+          <button class="btn primary block" id="bsave">Save workout</button>${old ? `<button class="btn ghost block" id="bdel" style="margin-top:8px">Delete this workout</button>` : ""}`;
+        const re = fn => { keep(); fn(); draw(); };
+        $$("[data-up]", box).forEach(b => b.onclick = () => re(() => { const i = +b.dataset.up; [d.items[i - 1], d.items[i]] = [d.items[i], d.items[i - 1]]; }));
+        $$("[data-rm]", box).forEach(b => b.onclick = () => re(() => { d.items.splice(+b.dataset.rm, 1); if (!d.items.length) picking = true; }));
+        $$("[data-sm]", box).forEach(b => b.onclick = () => re(() => { const x = d.items[+b.dataset.sm]; x.sets = Math.max(1, x.sets - 1); }));
+        $$("[data-sp]", box).forEach(b => b.onclick = () => re(() => { const x = d.items[+b.dataset.sp]; x.sets = Math.min(6, x.sets + 1); }));
+        $$("[data-rp]", box).forEach(s => s.onchange = () => { const x = d.items[+s.dataset.rp]; if (s.value) x.reps = s.value; else delete x.reps; });
+        $("#bfin", box).onchange = e => { d.fin = e.target.value; };
+        $("#bmore", box).onclick = () => re(() => { picking = true; });
+        $("#bsave", box).onclick = () => { keep(); d.name = d.name.trim(); if (!d.name) { $("#bname", box).focus(); return toast("Give it a name first."); }
+          d.at = Date.now(); S.myWorkouts = old ? myWorkouts().map(x => x.id === d.id ? d : x) : [...myWorkouts(), d]; save(); bgc(); toast(`${d.name} is saved.`); myWorkoutsModal(); };
+        if ($("#bdel", box)) $("#bdel", box).onclick = () => { if (!confirm(`Delete ${old.name}? Workouts you've already logged stay in your history.`)) return; S.myWorkouts = myWorkouts().filter(x => x.id !== d.id); save(); bgc(); toast("Deleted."); };
+      };
+      draw();
+    });
+  }
+  // Swapping for good inside a workout they built changes that workout, not their regular plan.
+  function swapForGood(oldId, newId) {
+    const A = S.active, m = A && A.custom && myWorkouts().find(x => x.id === A.custom);
+    if (m) { S.myWorkouts = myWorkouts().map(x => x !== m ? x : Object.assign({}, m, { items: m.items.some(y => y.id === newId) ? m.items.filter(y => y.id !== oldId) : m.items.map(y => y.id === oldId ? { id: newId, sets: y.sets } : y) })); return; }
+    tuneSet(t => { const key = Object.keys(t.swap).find(k => t.swap[k] === oldId) || oldId; t.swap[key] = newId; t.avoid = t.avoid.filter(x => x !== newId); });
+  }
+  // Estimated one rep max, from weight and reps. Only sets of 12 or fewer, since the math gets loose past that.
+  const est1 = s => { const lb = Number(s.lb) || 0, r = Number(s.reps) || 0; return lb && r && r <= 12 ? (r === 1 ? lb : lb * (1 + r / 30)) : 0; };
 
   // Natural progression. Reps come first: stay at a weight until every set reaches the top of the rep range.
   // Only after that happens two workouts in a row, with the workout feeling manageable and no pain, suggest the
@@ -1288,8 +1411,11 @@
     return S.sessions.filter(ss => (ss.items || []).some(x => x.id === id && (x.sets || []).length)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0)
       .map(ss => { const x = ss.items.find(y => y.id === id); return { date: ss.date, sets: x.sets, lb: Math.max(0, ...x.sets.map(z => Number(z.lb) || 0)), reps: x.sets.map(z => Number(z.reps) || 0) }; });
   }
-  function historyModal(id) {
-    const ex = EX[id], h = exHistory(id), timed = !!(ex.dose && ex.dose.time), heavy = h.some(x => x.lb > 0);
+  function historyModal(id, est) {
+    const ex = EX[id], h0 = exHistory(id), timed = !!(ex.dose && ex.dose.time);
+    const maxed = timed || ex.pattern === "pullup" ? [] : h0.map(x => Object.assign({}, x, { est: Math.round(Math.max(0, ...x.sets.map(est1))) })).filter(x => x.est);
+    if (est && maxed.length) return maxModal(id, maxed);
+    const h = h0, heavy = h.some(x => x.lb > 0);
     const val = x => heavy ? x.lb : Math.max(...x.reps), unit = heavy ? "lb" : timed ? "seconds" : "reps";
     const best = h.length ? h.reduce((m, x) => val(x) > val(m) ? x : m, h[0]) : null, first = h[h.length - 1];
     const line = x => x.sets.map(z => (heavy && Number(z.lb) ? `${Number(z.lb)} lb x ` : "") + `${Number(z.reps) || 0}${timed ? " sec" : ""}`).join(", ");
@@ -1301,12 +1427,43 @@
       chart = `<svg class="hchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(unit)} over your last ${pts.length} workouts"><polyline points="${xy.map(q => q.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${xy.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>`).join("")}<text x="12" y="${H - 1}" class="hlab">${esc(fmtDate(pts[0].date))}</text><text x="${W - 12}" y="${H - 1}" text-anchor="end" class="hlab">${esc(fmtDate(pts[pts.length - 1].date))}</text></svg>`;
     }
     modal(`${chip(ex)}<h2 style="margin-top:8px">${esc(ex.name)}</h2><p class="small muted" style="margin-top:-4px">Your history</p>
+      ${maxed.length ? histSeg(false) : ""}
       ${h.length ? `<div class="stiles">${[[h.length, h.length === 1 ? "time done" : "times done"], [`${val(best)}`, `best, ${unit}`], [first && val(first) !== val(h[0]) ? `${val(h[0]) > val(first) ? "+" : ""}${Math.round((val(h[0]) - val(first)) * 10) / 10}` : "0", `since your first time`]].map(([b, l]) => `<div class="stile"><b>${esc(String(b))}</b><span>${esc(l)}</span></div>`).join("")}</div>
         ${chart}
         <ul class="list hlist">${h.slice(0, 10).map(x => `<li class="row between"><span class="small"><b>${esc(fmtDate(x.date))}</b></span><span class="small muted" style="text-align:right">${esc(line(x))}</span></li>`).join("")}</ul>
         ${h.length > 10 ? `<p class="tiny muted">Showing your last 10 of ${h.length}.</p>` : ""}`
       : `<p class="small">Nothing logged for this one yet. Once you check off a set, it shows up here.</p>`}
-      <button class="btn block" data-close style="margin-top:12px">Close</button>`);
+      <button class="btn block" data-close style="margin-top:12px">Close</button>`, bg => bindHistSeg(bg, id));
+  }
+  const histSeg = est => `<div class="seg" style="margin-bottom:12px"><button data-hs="0" class="${est ? "" : "on"}" aria-pressed="${!est}">Weight lifted</button><button data-hs="1" class="${est ? "on" : ""}" aria-pressed="${est}">Estimated max</button></div>`;
+  const bindHistSeg = (bg, id) => $$("[data-hs]", bg).forEach(b => b.onclick = () => { if (b.classList.contains("on")) return; $("[data-close]", bg).click(); historyModal(id, b.dataset.hs === "1"); });
+  // Strength over time for one lift. Adding a rep at the same weight moves this line, so progress shows between weight jumps.
+  function maxModal(id, m) {
+    const ex = EX[id], pts = m.slice(0, 20).reverse(), now = m[0].est, first = m[m.length - 1].est, best = Math.max(...m.map(x => x.est)), up = now - first;
+    const each = ex.eq.flat().includes("dumbbells") && !ex.eq.flat().includes("barbell");
+    let chart = `<p class="small muted">Log this lift one more time and your line starts here.</p>`;
+    if (pts.length >= 2) {
+      const W = 320, H = 170, L = 38, T = 14, B = 26, vs = pts.map(x => x.est), step = [5, 10, 20, 25, 50, 100, 200].find(s => (Math.max(...vs) - Math.min(...vs)) / s <= 3) || 200;
+      const lo = Math.max(0, Math.floor(Math.min(...vs) / step) * step), hi = Math.max(lo + step, Math.ceil(Math.max(...vs) / step) * step);
+      const t0 = new Date(pts[0].date).getTime(), t1 = new Date(pts[pts.length - 1].date).getTime();
+      const X = (x, i) => L + 6 + (t1 > t0 ? (new Date(x.date).getTime() - t0) / (t1 - t0) : i / (pts.length - 1)) * (W - L - 20), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+      const xy = pts.map((x, i) => [X(x, i), Y(x.est)]), ticks = []; for (let v = lo; v <= hi; v += step) ticks.push(v);
+      chart = `<svg class="hchart maxchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Estimated one rep max, from ${first} to ${now} pounds">
+        ${ticks.map(v => `<line x1="${L}" x2="${W - 8}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="mgrid"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" class="hlab">${v}</text>`).join("")}
+        <polyline points="${xy.map(a => a.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        ${xy.map((a, i) => `<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="4" fill="var(--accent)" stroke="var(--bg2)" stroke-width="2"/><circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="14" fill="transparent" data-mp="${i}"/>`).join("")}
+        <text x="${L}" y="${H - 4}" class="hlab">${esc(fmtDate(pts[0].date))}</text><text x="${W - 8}" y="${H - 4}" text-anchor="end" class="hlab">${esc(fmtDate(pts[pts.length - 1].date))}</text></svg>
+        <p class="tiny muted" id="mpt" aria-live="polite" style="text-align:center;margin:4px 0 0">Tap a dot to see that day.</p>`;
+    }
+    const top = x => x.sets.reduce((a, z) => est1(z) > est1(a) ? z : a, x.sets[0]);
+    modal(`${chip(ex)}<h2 style="margin-top:8px">${esc(ex.name)}</h2><p class="small muted" style="margin-top:-4px">Estimated one rep max${each ? ", per dumbbell" : ""}</p>${histSeg(true)}
+      <div class="stiles">${[[now + " lb", "now"], [best + " lb", "best"], [(up > 0 ? "+" : "") + up + " lb", "since you started"]].map(([b, l]) => `<div class="stile"><b>${b}</b><span>${l}</span></div>`).join("")}</div>
+      ${chart}
+      <p class="tiny muted" style="margin:12px 0 0">This is math from the weight and reps you logged, using sets of 12 or fewer. It's a way to watch your strength grow, not a weight to go try.</p>
+      <button class="btn block" data-close style="margin-top:12px">Close</button>`, bg => {
+      bindHistSeg(bg, id);
+      $$("[data-mp]", bg).forEach(c => c.onclick = () => { const x = pts[+c.dataset.mp], z = top(x); $("#mpt", bg).textContent = `${fmtDate(x.date)}: about ${x.est} lb, from ${Number(z.lb)} lb for ${z.reps}.`; });
+    });
   }
   // Strength history: the heaviest weight logged for each exercise in each workout, oldest first.
   const topLb = it => Math.max(0, ...(it.sets || []).map(z => Number(z.lb) || 0));
@@ -1465,7 +1622,7 @@
     const list = Object.values(liftLog()).sort((a, b) => (b.best - b.first) / b.first - (a.best - a.first) / a.first || b.times - a.times);
     if (!list.length) return "";
     const pbs = list.reduce((a, e) => a + e.pbs, 0), grew = list.filter(e => e.best > e.first);
-    const row = e => `<li class="row between"><div><b class="small">${esc(EX[e.id].name)}</b><div class="tiny muted">${e.best > e.first ? `${e.first} lb to ${e.best} lb since you started` : `${e.best} lb so far. Your next best is coming.`}</div></div>${e.best > e.first ? `<span class="pill green">+${Math.round((e.best - e.first) * 10) / 10} lb</span>` : ""}</li>`;
+    const row = e => `<li><button class="strow" data-lift="${e.id}" aria-label="${esc(EX[e.id].name)}, see your chart"><div class="grow"><b class="small">${esc(EX[e.id].name)}</b><div class="tiny muted">${e.best > e.first ? `${e.first} lb to ${e.best} lb since you started` : `${e.best} lb so far. Your next best is coming.`}</div></div>${e.best > e.first ? `<span class="pill green">+${Math.round((e.best - e.first) * 10) / 10} lb</span>` : ""}<span class="chev" aria-hidden="true"></span></button></li>`;
     return `<div class="card" id="strength"><h3 style="margin:0">Getting stronger</h3>
       <p class="small muted" style="margin:8px 0">${pbs ? `${pbs} personal best${pbs > 1 ? "s" : ""} so far, across ${grew.length} exercise${grew.length > 1 ? "s" : ""}. Strength shows up here long before it shows up in the mirror.` : "Keep logging your weights. Each time you lift more than ever before, it'll show up here and in your wins."}</p>
       <ul class="list">${list.slice(0, 8).map(row).join("")}</ul>
@@ -1500,6 +1657,7 @@
   let timerInt = null;
   // Rest runs on the real clock, not by counting ticks. Phones can pause timers while they talk and then fire them in a burst.
   // Everything said during rest stays calm: breathing, a little water, a verse. The pep talk waits for the next set.
+  const endRest = () => { clearInterval(timerInt); const el = $(".timer"); if (el) el.remove(); };
   function restTimer(secs, after, onEnd, label) {
     clearInterval(timerInt); let el = $(".timer");
     if (!el) { el = document.createElement("div"); el.className = "timer"; document.body.appendChild(el); }
@@ -1530,12 +1688,12 @@
     const v = Faith.pick("workout", Faith.dayIndex() + 3);
     const seated = (p.limits || []).includes("seated") || !!w.seated;
     const focus = S.settings.focus !== false, steps = all.length + (w.cardio ? 1 : 0) + 2;
-    app.innerHTML = `${header("Workout " + A.label, (A.short ? A.short + " minute version, " : "") + "Week " + A.week + ", phase " + Planner.phaseFor(A.week), { back: "#/today", noGear: true })}
+    app.innerHTML = `${header(wName(A), (A.short ? A.short + " minute version, " : "") + "Week " + A.week + ", phase " + Planner.phaseFor(A.week), { back: "#/today", noGear: true })}
       <div class="wprog" id="wprog"></div><div class="wdots" id="wdots" aria-hidden="true"></div><div class="livebar" id="livebar" hidden></div>
       <div class="wsteps${focus ? " focus" : ""}" id="wsteps">
       <section class="wstep" data-step="0"><div class="card wready">
-        <div class="row between" style="align-items:flex-start"><div><div class="eyebrow">Step 1 of ${steps}</div><h2 style="margin:2px 0 0">Get ready</h2></div><span class="pill">${all.length} exercises, about ${A.short || S.plan.minutes || 30} min</span></div>
-        ${A.items.some(r => r.sets.some(x => x.done)) ? "" : `<div class="shortrow">${A.short ? `<span class="small muted">Trimmed to about ${A.short} minutes.</span><button class="linkbtn small" id="fullw">Back to the full workout</button>` : `<button class="btn small ghost" id="shortw">${I.clock} Short on time?</button>`}</div>`}
+        <div class="row between" style="align-items:flex-start"><div><div class="eyebrow">Step 1 of ${steps}</div><h2 style="margin:2px 0 0">Get ready</h2></div><span class="pill">${all.length} exercises, about ${A.short || A.mins || S.plan.minutes || 30} min</span></div>
+        ${A.items.some(r => r.sets.some(x => x.done)) ? "" : `<div class="shortrow">${A.short ? `<span class="small muted">Trimmed to about ${A.short} minutes.</span><button class="linkbtn small" id="fullw">Back to the full workout</button>` : `${A.custom ? `<button class="linkbtn small" id="planw">Do my plan workout instead</button>` : `<button class="btn small ghost" id="shortw">${I.clock} Short on time?</button>`}`}<button class="btn small ghost" id="myw">${I.dumbbell} My workouts</button></div>`}
         ${S.settings.faith ? `<p class="wpray">${esc(PRAYERS.before)}</p>` : ""}
         <div class="banner stop small" style="margin:10px 0"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</div>
         ${p.limitNote ? `<div class="banner info small"><b>Your note:</b> ${esc(p.limitNote)}</div>` : ""}
@@ -1554,7 +1712,7 @@
       <div class="card"><h3>Cool down</h3><ul class="small" style="padding-left:20px;margin:0">${Planner.COOLDOWN.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
       ${verseCard(v, "Keep going")}
       <button class="btn primary block big" id="finish">${I.check} Finish workout</button>
-      <button class="btn block" id="quick2" style="margin-top:10px">Did this one already without the app? Log it as done</button>
+      ${A.custom ? "" : `<button class="btn block" id="quick2" style="margin-top:10px">Did this one already without the app? Log it as done</button>`}
       <button class="btn ghost block" id="discard" style="margin-top:10px">Discard this workout</button>
       </section></div>
       <button class="linkbtn small wmode" id="wmode">${focus ? "Show the whole workout on one page" : "Show one exercise at a time"}</button>
@@ -1571,7 +1729,8 @@
     return `<div class="ex${itemDone(rec) ? " complete" : ""}" data-idx="${idx}">
       <button class="ex-hero" data-vid="${vid.id}" data-ex="${ex.id}" style="--pc:${pat(ex)[1]}" aria-label="Play video: ${esc(vid.title)}"><img loading="lazy" src="${thumbHQ(vid.id)}" alt=""><span class="play">${I.play}</span>
         <span class="num">${isPull ? "Pull up practice" : idx + 1}</span><span class="by">${esc(vid.ch)}</span><span class="donebadge">${I.check}</span></button>
-      <div class="ex-head">${chip(ex)}${ssTag(idx) ? ` <span class="pill sspill">${ssTag(idx)}</span>` : ""}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest ${esc(it.rest)}</span></div>
+      <div class="ex-head">${chip(ex)}${ssTag(idx) ? ` <span class="pill sspill">${ssTag(idx)}</span>` : ""}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest </span><button class="linkbtn small resttxt" data-restset aria-label="Change rest time">${esc(restTxt(it))}</button></div>
+      ${exNote(ex.id) ? `<button class="exnote" data-note aria-label="Edit your note">${I.log}<span>${esc(exNote(ex.id))}</span></button>` : ""}
       ${warmBlock(it)}
       ${it.play ? `<div class="playfor">${I.heart}<span><b>For the grandkids:</b> ${esc(it.play)}</span></div>` : ""}${it.gear ? `<div class="gearfor">${I.dumbbell}<span>Using your ${esc(it.gear)}</span></div>` : ""}
       ${(() => { const t = weightTip(it); if (t) return `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>`;
@@ -1583,7 +1742,8 @@
       ${rec.sets.map((s, si) => `<div class="set"><span class="n">${si + 1}</span>
         <input type="number" inputmode="numeric" aria-label="Set ${si + 1} ${it.time ? "seconds" : "reps"}" data-f="reps" data-s="${si}" value="${esc(s.reps)}" placeholder="${esc(String(it.time || it.reps).split(" ")[0])}">
         <input type="number" inputmode="decimal" aria-label="Set ${si + 1} weight" data-f="lb" data-s="${si}" value="${esc(s.lb)}" placeholder="${goWeight(it) || "0"}">
-        <button class="done ${s.done ? "on" : ""}" data-done="${si}" aria-label="Mark set ${si + 1} done" aria-pressed="${s.done}">${I.check}</button></div>`).join("")}</div>
+        <button class="done ${s.done ? "on" : ""}" data-done="${si}" aria-label="Mark set ${si + 1} done" aria-pressed="${s.done}">${I.check}</button></div>`).join("")}
+      <div class="setctl"><button class="btn small ghost" data-setless ${rec.sets.length > 1 ? "" : "disabled"} aria-label="Remove a set">- Set</button><button class="btn small ghost" data-setmore ${rec.sets.length < 10 ? "" : "disabled"} aria-label="Add a set">+ Set</button><button class="btn small ghost" data-note>${exNote(ex.id) ? "Edit note" : "Add note"}</button></div></div>
       ${holdPlan(it) ? `<button class="btn small block primary" data-hold style="margin-top:6px">${I.clock} Start ${holdPlan(it).secs} second hold${holdPlan(it).sides > 1 ? ", each side" : ""}</button>` : ""}
       ${formOk(ex.id) ? `<button class="btn small block ghost" data-form="${ex.id}" style="margin-top:6px">${I.coach} Check my form with the camera${FORM_EVERYONE ? "" : ` <span class="pill">Beta</span>`}</button>` : ""}
       <button class="btn small block alldone" data-alldone style="margin-top:6px">${I.check} All sets done</button>
@@ -1686,7 +1846,7 @@
     const A = S.active; if (!A) return null;
     const all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []), i = nextOpen(0);
     const sets = A.items.reduce((n, r) => n + r.sets.filter(x => x.done).length, 0), total = A.items.reduce((n, r) => n + (r.skip ? 0 : r.sets.length), 0);
-    return { title: "Workout " + A.label, ex: i < all.length ? EX[all[i].id].name : A.w.cardio && !A.cardioDone ? EX[A.w.cardio.id].name : "Cooling down", step: Math.min(i, all.length) + 1, of: all.length, sets, total, mins: Math.round((Date.now() - (A.startedAt || Date.now())) / 6e4) };
+    return { title: A.custom ? "Their own workout" : "Workout " + A.label, ex: i < all.length ? EX[all[i].id].name : A.w.cardio && !A.cardioDone ? EX[A.w.cardio.id].name : "Cooling down", step: Math.min(i, all.length) + 1, of: all.length, sets, total, mins: Math.round((Date.now() - (A.startedAt || Date.now())) / 6e4) };
   }
   async function liveTick() {
     if (!S.active || !location.hash.startsWith("#/workout")) return liveStop();
@@ -1760,10 +1920,30 @@
         $$("[data-sm]", bg).forEach(b => b.onclick = () => { const m = Number(b.dataset.sm); startSession(A.label, m); close(); toast(`Trimmed to about ${m} minutes. Let's go.`); render(); });
       });
     };
+    if ($("#myw")) $("#myw").onclick = () => myWorkoutsModal();
+    if ($("#planw")) $("#planw").onclick = () => { startSession(nextLabel(), holidayMins()); toast("Back to your plan."); render(); };
     if ($("#fullw")) $("#fullw").onclick = () => { startSession(A.label); toast("Back to your full workout."); render(); };
     $$("[data-warm]").forEach(b => b.onchange = () => { const i = Number(b.dataset.warm); A.warm = b.checked ? [...new Set([...A.warm, i])] : A.warm.filter(x => x !== i); save(); updateProgress(); });
-    $$(".ex[data-idx]").forEach(card => {
+    const bindCard = card => {
       const idx = Number(card.dataset.idx); const rec = A.items[idx];
+      // Redraw just this exercise, so the page doesn't jump and a running rest timer keeps going.
+      const redraw = () => {
+        const all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []), it = all[idx], open = !!$("details.tips[open]", card);
+        const box = document.createElement("div"); box.innerHTML = exCard(it, idx, it.pull || (idx === A.w.items.length && A.w.pullup));
+        const nu = box.firstElementChild; card.replaceWith(nu); if (open && $("details.tips", nu)) $("details.tips", nu).open = true;
+        bindCard(nu); $$("[data-vid]", nu).forEach(b => b.onclick = () => playVideo(b.dataset.vid, b.dataset.ex)); updateProgress();
+      };
+      const setCount = n => { const it = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx]; it.sets = n; };
+      if ($("[data-setmore]", card)) $("[data-setmore]", card).onclick = () => { if (rec.sets.length >= 10) return; clearTimeout(advT); rec.sets.push({ reps: "", lb: "", done: false }); setCount(rec.sets.length); save(); redraw(); };
+      if ($("[data-setless]", card)) $("[data-setless]", card).onclick = () => {
+        if (rec.sets.length <= 1) return;
+        let i = rec.sets.length - 1; while (i >= 0 && rec.sets[i].done) i--;
+        if (i < 0) return toast("Every set is checked off. Uncheck one first to remove it.");
+        rec.sets.splice(i, 1); setCount(rec.sets.length); save(); redraw();
+        if (itemDone(rec)) { clearMid(); stopHold(); buzz([30, 60, 30]); exerciseRest(idx); autoAdvance(); }
+      };
+      $$("[data-note]", card).forEach(b => b.onclick = () => noteModal(rec.id, redraw));
+      if ($("[data-restset]", card)) $("[data-restset]", card).onclick = () => restModal(() => { const all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []); $$(".ex[data-idx]").forEach(c => { const t = $(".resttxt", c); if (t) t.textContent = restTxt(all[c.dataset.idx]); }); });
       const refresh = () => { card.classList.toggle("complete", itemDone(rec)); updateProgress(); };
       $$("input[data-f]", card).forEach(inp => inp.oninput = () => { rec.sets[inp.dataset.s][inp.dataset.f] = inp.value; save(); });
       $$("[data-done]", card).forEach(btn => btn.onclick = () => {
@@ -1771,7 +1951,7 @@
         if (s.done) { fillReps(idx, s); $(`input[data-f=reps][data-s="${btn.dataset.done}"]`, card).value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${btn.dataset.done}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; }
         btn.classList.toggle("on", s.done); btn.setAttribute("aria-pressed", s.done); save(); refresh();
         const itP = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx];
-        const restS = itP && itP.heavy ? 150 : Planner.phaseFor(A.week) === 1 ? 75 : 60, name = EX[rec.id].name, doneN = rec.sets.filter(x => x.done).length;
+        const restS = restSecs(itP && itP.heavy ? 150 : Planner.phaseFor(A.week) === 1 ? 75 : 60), name = EX[rec.id].name, doneN = rec.sets.filter(x => x.done).length;
         const ss = s.done && ssAfterSet(idx, restS);
         if (!ss && s.done && !itemDone(rec)) {
           const last = cheerOn() && doneN + 1 === rec.sets.length;
@@ -1797,7 +1977,7 @@
       const su = $("[data-stepup]", card);
       if (su) su.onclick = () => {
         const newId = su.dataset.stepup, old = rec.id;
-        tuneSet(t => { const key = Object.keys(t.swap).find(k => t.swap[k] === old) || old; t.swap[key] = newId; t.avoid = t.avoid.filter(x => x !== newId); });
+        swapForGood(old, newId);
         if (!S.active) startSession(nextLabel());
         swapInSession(idx, newId); save(); toast(`Moved up to ${EX[newId].name}. Take the first set easy while you learn it.`); rerenderAt(idx);
       };
@@ -1806,13 +1986,14 @@
       if (sn) sn.onclick = () => { S.settings.stepNo = Object.assign({}, S.settings.stepNo, { [rec.id]: strengthCount() }); save(); rerenderAt(idx); };
       if ($("[data-form]", card)) $("[data-form]", card).onclick = e => openForm(e.currentTarget.dataset.form, idx);
       if ($("[data-unskip]", card)) $("[data-unskip]", card).onclick = () => { rec.skip = false; delete rec.skipWhy; save(); rerenderAt(idx); };
-    });
+    };
+    $$(".ex[data-idx]").forEach(bindCard);
     $$("[data-vid]").forEach(b => b.onclick = () => playVideo(b.dataset.vid, b.dataset.ex));
     if ($("#cardioGo")) $("#cardioGo").onclick = () => startCardio(A.w.cardio);
     if ($("#cardioDone")) $("#cardioDone").onchange = e => { A.cardioDone = e.target.checked; save(); updateProgress(); if (A.cardioDone) { buzz(25); autoAdvance(); } };
-    $("#discard").onclick = () => { if (confirm("Discard this workout? Nothing will be saved.")) { liveStop(); S.active = null; save(); go("#/today"); } };
-    $("#quick2").onclick = () => quickLog(todayISO(), A.label);
-    $("#finish").onclick = () => { keepAwake(false); clearMid(); stopHold(); stopCardio(); liveStop(); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
+    $("#discard").onclick = () => { if (confirm("Discard this workout? Nothing will be saved.")) { endRest(); liveStop(); S.active = null; save(); go("#/today"); } };
+    if ($("#quick2")) $("#quick2").onclick = () => quickLog(todayISO(), A.label);
+    $("#finish").onclick = () => { endRest(); keepAwake(false); clearMid(); stopHold(); stopCardio(); liveStop(); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
     if ($("#vcoach")) $("#vcoach").onchange = e => { S.settings.voice = e.target.checked; save(); if (S.settings.voice) { keepAwake(true); sayItem(nextOpen(0), "Voice coach is on."); } else { try { speechSynthesis.cancel(); } catch (x) {} keepAwake(false); } };
     if (S.settings.voice) keepAwake(true);
     if ($("#vtest")) $("#vtest").onclick = testVoice;
@@ -1944,7 +2125,8 @@
       const choose = newId => {
         remember();
         const always = !inWorkout || scope === "always";
-        if (always) tuneSet(t => { const key = Object.keys(t.swap).find(k => t.swap[k] === id) || id; t.swap[key] = newId; t.avoid = t.avoid.filter(x => x !== newId); });
+        if (always && inWorkout) swapForGood(id, newId);
+        else if (always) tuneSet(t => { const key = Object.keys(t.swap).find(k => t.swap[k] === id) || id; t.swap[key] = newId; t.avoid = t.avoid.filter(x => x !== newId); });
         if (inWorkout) { if (!S.active) startSession(nextLabel()); swapInSession(ctx.idx, newId); }
         save(); close(); toast((always ? "Swapped for good: " : "Swapped for today: ") + EX[newId].name);
         if (inWorkout) rerenderAt(ctx.idx); else render();
@@ -1987,7 +2169,7 @@
     return { minutes: Number($("#fm", bg).value) || mins, effort: Number($("#fe", bg).value), feel: ($("input[name=feel]:checked", bg) || {}).value, pain: $("#fp", bg).checked, share: !!($("#fs", bg) && $("#fs", bg).checked) };
   }
   function shareCheckin(rec) {
-    api("post", { kind: "checkin", meta: { title: "Workout " + rec.label, minutes: rec.minutes, effort: rec.effort, lost: lostLb() } }).catch(() => toast("Saved, but the group check in didn't go through."));
+    api("post", { kind: "checkin", meta: { title: rec.custom ? "Their own workout" : wName(rec), minutes: rec.minutes, effort: rec.effort, lost: lostLb() } }).catch(() => toast("Saved, but the group check in didn't go through."));
   }
 
   function finishFlow() {
@@ -2003,6 +2185,7 @@
           items: A.items.filter(it => !it.skip).map(it => ({ id: it.id, sets: it.sets.filter(s => s.done || s.reps).map(s => ({ reps: Number(s.reps) || 0, lb: Number(s.lb) || 0 })) })) };
         const skipped = A.items.filter(it => it.skip).map(it => ({ id: it.id, why: it.skipWhy || "other" }));
         if (skipped.length) rec.skipped = skipped;
+        if (A.custom) rec.custom = A.custom;
         if (S.settings.voice) rec.voice = 1;
         S.sessions.push(rec); S.active = null; save(); close();
         if (f.share) shareCheckin(rec);
@@ -2067,17 +2250,17 @@
       ${bests.length ? "" : `<button class="btn block" id="wkpic" style="margin-bottom:8px">${I.share || I.star} Make a picture to share</button>`}
       <button class="btn primary block" data-close>Done</button>`);
     if (bests.length) bindBests(bests);
-    if ($("#wkpic")) $("#wkpic").onclick = () => shareCard({ big: `Workout ${rec.label}`, title: "done and logged", sub: `${rec.minutes} minutes, ${sets} sets${lifted ? `, ${lifted.toLocaleString()} pounds lifted` : ""}. ${weekLine(wk)} this week.` });
+    if ($("#wkpic")) $("#wkpic").onclick = () => shareCard({ big: wName(rec), title: "done and logged", sub: `${rec.minutes} minutes, ${sets} sets${lifted ? `, ${lifted.toLocaleString()} pounds lifted` : ""}. ${weekLine(wk)} this week.` });
     go("#/today");
   }
   // Compared with the last time they did this same workout. Only says something when it went up.
   function lastTimeVs(rec, reps, lifted) {
-    const prev = S.sessions.filter(x => x.type === "strength" && x.id !== rec.id && x.label === rec.label && !x.quick && x.date <= rec.date).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+    const prev = S.sessions.filter(x => x.type === "strength" && x.id !== rec.id && x.label === rec.label && !x.custom === !rec.custom && !x.quick && x.date <= rec.date).sort((a, b) => a.date < b.date ? 1 : -1)[0];
     if (!prev) return "";
     const pr = (prev.items || []).reduce((q, it) => q + (it.sets || []).reduce((r, x) => r + (x.reps || 0), 0), 0);
     const pl = (prev.items || []).reduce((q, it) => q + (it.sets || []).reduce((r, x) => r + (x.reps || 0) * (x.lb || 0), 0), 0);
-    if (lifted && pl && lifted > pl) return `That's ${(lifted - pl).toLocaleString()} more pounds than your last Workout ${rec.label}.`;
-    if (reps > pr && pr) return `That's ${reps - pr} more ${reps - pr === 1 ? "rep" : "reps"} than your last Workout ${rec.label}.`;
+    if (lifted && pl && lifted > pl) return `That's ${(lifted - pl).toLocaleString()} more pounds than your last ${wName(rec)}.`;
+    if (reps > pr && pr) return `That's ${reps - pr} more ${reps - pr === 1 ? "rep" : "reps"} than your last ${wName(rec)}.`;
     return "";
   }
   // Bodyweight moves: the most reps in one set, compared with every set before today.
@@ -2252,6 +2435,7 @@
       ${comebackOn() ? `<div class="banner info small"><b>Comeback week</b> until ${fmtDate(S.comeback.until)}. Everything below is 2 sets and a little easier. Your full plan comes back after.</div>` : ""}
       ${readyBanner()}
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><button class="btn small" id="qlog">${I.check} Log a workout</button></div>${tracker()}
+        <button class="btn small ghost block" id="myw" style="margin-top:12px">${I.dumbbell} My workouts${myWorkouts().length ? ` (${myWorkouts().length})` : ", build your own"}</button>
         <div class="row wrap" style="margin-top:12px"><span class="pill green">${S.plan.strengthDays} strength days</span>${S.plan.moveDays ? `<span class="pill blue">${S.plan.moveDays} move day${S.plan.moveDays > 1 ? "s" : ""}</span>` : ""}<span class="pill">${S.plan.minutes} min</span>${S.plan.bmi ? `<span class="pill">BMI ${S.plan.bmi}</span>` : ""}</div></div>
       <div class="card"><div class="row between"><h2 style="margin:0">Program</h2><button class="btn small ghost" id="progmore" aria-expanded="false">Change</button></div>
         <div class="progpick closed" id="progseg" role="radiogroup" aria-label="Program">${[["", { name: "Built for me" }], ...Planner.programsFor(p)].map(([k, v]) => { const on = k ? !!prog && t.program === k : !prog, ic = PROG_ICON[k] || I.star;
@@ -2300,6 +2484,8 @@
     $$("[data-open]").forEach(b => b.onclick = () => openExercise(b.dataset.open));
     $$("[data-adjust]").forEach(b => b.onclick = () => adjustModal(b.dataset.adjust));
     $("#qlog").onclick = () => quickLog();
+    $("#myw").onclick = () => myWorkoutsModal();
+    if ($("#gearday")) $("#gearday").onclick = () => gearDayModal();
     $$("[data-set] [data-v]").forEach(b => b.onclick = () => {
       const k = b.parentElement.dataset.set, v = k === "boost" ? Number(b.dataset.v) : b.dataset.v;
       if (k === "boost" && v > t.boost && screeningFlags(p).length && !confirm("Your health check flagged something. Has your doctor cleared you to work harder?")) return;
@@ -2360,8 +2546,27 @@
       <div class="gchips">${owned.map(k => off.includes(k) ? chip(k, " off", "unchecked, left out") : used.includes(k) ? chip(k, " on", "checked, used this week") : chip(k, " later", "checked, rotates in later")).join("")}</div>
       <p class="tiny muted" style="margin:8px 0 0">${inCount} of ${owned.length} checked. This week's workouts use ${used.length} of them.${left.length ? ` Ones marked later rotate in as your exercises change${left.includes("pullbands") ? ". Pull up bands join the pull up practice around week 9" : ""}.` : ""}</p>
       <button class="linkbtn small" id="mywts" style="margin-top:8px">${I.dumbbell} Set the weights I own</button>
+      <button class="linkbtn small" id="gearday" style="margin-top:4px;display:flex">${I.plan} Equipment for each workout: ${t.gearByDay ? "on" : "off"}</button>
       <div class="row" style="margin-top:10px"><button class="btn primary grow" id="gearshake">${I.shuffle} Shake it up</button>${t.gearShake ? `<button class="btn ghost grow" id="gearback">Undo</button>` : ""}</div>
       <p class="tiny muted" style="margin:6px 0 0">Shake it up swaps in a completely different set of exercises for all three workouts. They also rotate on their own every 4 weeks.</p></div>`;
+  }
+  // Optional: barbell on A, kettlebells on B. Tied to the workout instead of the weekday, so a missed day never scrambles it.
+  function gearDayModal() {
+    const p = P(), t = Planner.tune(p), off = t.gearOff || [], own = Planner.gearOwned(p).filter(k => !off.includes(k)), L = ["A", "B", "C"];
+    let on = !!t.gearByDay; const d = {}; L.forEach(l => { const s = (t.gearDays || {})[l]; d[l] = s ? own.filter(k => s.includes(k)) : [...own]; if (!d[l].length) d[l] = [...own]; });
+    modal(`<h2>Equipment for each workout</h2><p class="small muted">This is optional. Leave it off, and every workout can use everything you've checked. Turn it on to choose what each one uses. Your workouts go in order, so if you miss a day, nothing gets mixed up.</p>
+      <label class="check"><input type="checkbox" id="gdon" ${on ? "checked" : ""}><span><b>Choose equipment for each workout</b></span></label>
+      <div id="gdbox" ${on ? "" : "hidden"}>${L.map(l => `<p class="lbl">Workout ${l}</p><div class="gchips">${own.map(k => `<button class="gchip${d[l].includes(k) ? " on" : " off2"}" data-gd="${l}:${k}" role="checkbox" aria-checked="${d[l].includes(k)}"><span class="gbox" aria-hidden="true">${d[l].includes(k) ? I.check : ""}</span><span class="gname">${esc(Planner.gearName(k))}</span></button>`).join("")}</div>`).join("")}
+      <p class="tiny muted" style="margin:10px 0 0">Some moves need two pieces, like a barbell and a bench, so check both. If nothing fits a spot, you'll get a bodyweight move.</p></div>
+      <button class="btn primary block" id="gdsave" style="margin-top:14px">Save</button>`, (bg, close) => {
+      $("#gdon", bg).onchange = e => { on = e.target.checked; $("#gdbox", bg).hidden = !on; };
+      $$("[data-gd]", bg).forEach(b => b.onclick = () => { const [l, k] = b.dataset.gd.split(":"), add = !d[l].includes(k);
+        if (!add && d[l].length <= 1) return toast(`Workout ${l} needs at least one piece.`);
+        d[l] = add ? [...d[l], k] : d[l].filter(x => x !== k); b.classList.toggle("on", add); b.classList.toggle("off2", !add); b.setAttribute("aria-checked", add); $(".gbox", b).innerHTML = add ? I.check : ""; });
+      $("#gdsave", bg).onclick = () => { if (!activeSafe()) return;
+        tuneSet(x => { x.gearByDay = on; if (on) x.gearDays = d; }); if (S.active && !S.active.custom) { S.active = null; save(); }
+        close(); toast(on ? "Saved. Your workouts have been rebuilt." : "Every workout can use all your checked equipment."); render(); };
+    });
   }
   // Don't throw away a workout that's already been started without asking.
   function activeSafe() { const A = S.active; return !(A && A.items && A.items.some(r => (r.sets || []).some(x => x.done))) || confirm("You have a workout in progress. Changing exercises will clear it. Keep going?"); }
@@ -2381,6 +2586,7 @@
     const ex = EX[id];
     modal(`<span class="pill">${esc(ex.pattern)}</span><h2 style="margin-top:8px">${esc(ex.name)}</h2>
       <p class="small"><b>Start with:</b> ${esc(ex.start)}</p>${!Planner.available(P(), ex) ? `<div class="banner info small">Not in your plan right now because of your equipment, limitations, or floor setting.</div>` : ""}
+      ${exNote(id) ? `<p class="exnote">${I.log}<span>${esc(exNote(id))}</span></p>` : ""}
       ${videos(ex)}${tips(ex).replace("<details class=\"tips\">", "<details class=\"tips\" open>")}
       ${formOk(ex.id) ? `<button class="btn small block ghost" data-form style="margin:8px 0">${I.coach} Check my form with the camera${FORM_EVERYONE ? "" : ` <span class="pill">Beta</span>`}</button>` : ""}
       <div class="swaps">${exHistory(id).length ? `<button class="btn small" data-hist2>${I.log} Your history</button>` : ""}${ex.easier ? `<button class="btn small ghost" data-open2="${ex.easier}">Easier: ${esc(EX[ex.easier].name)}</button>` : ""}${ex.harder ? `<button class="btn small ghost" data-open2="${ex.harder}">Harder: ${esc(EX[ex.harder].name)}</button>` : ""}</div>`, (bg, close) => {
@@ -2396,7 +2602,7 @@
     const groups = [["all", "All"], ["mine", "Fits me"], ["squat", "Legs"], ["hinge", "Hips"], ["push", "Push"], ["pull", "Pull"], ["core", "Core"], ["cardio", "Cardio"], ["mobility", "Stretch"], ["pullup", "Pull up"]];
     let f = sessionStorage.getItem("libf") || "mine", qy = "";
     const inst = !(matchMedia("(display-mode: standalone)").matches || navigator.standalone);
-    const tiles = [["#/devotions", I.heart, "Devotionals", "purple"], ["#/food", I.fork, "Food habits", "orange"], ["#/guide", I.plan, "First two weeks", "blue"],
+    const tiles = [["#/devotions", I.heart, "Devotionals", "purple"], ["#/recipes", I.book, "Simple recipes", "green"], ["#/food", I.fork, "Food habits", "orange"], ["#/guide", I.plan, "First two weeks", "blue"],
       ["#/stories", I.group, "Member stories", "pink"], ["#/story", I.flame, "Why this app exists", "gold"], ...(inst ? [["#/install", I.plus, "Install the app", "teal"]] : [])];
     app.innerHTML = `${header("Library", EXERCISES.length + " exercise videos")}
       <div class="vlabel" style="margin:4px 0 8px">More for the journey</div>
@@ -2489,7 +2695,7 @@
       ${trackCard()}
       ${badgeRow()}
       <div class="card"><div class="row between"><h3 style="margin:0">History</h3><button class="btn small" id="adda">Log activity</button></div>
-        <div class="hlist">${hist.length ? hist.map((h, hi) => (hi === 5 ? `<div class="hmore" hidden>` : "") + `<details class="hrow"><summary><span class="hic ${h.k === "s" ? "s" : "a"}">${h.k === "s" ? I.dumbbell : I.walk}</span><span class="grow"><b>${h.k === "s" ? "Workout " + esc(h.label) : esc(h.kind)}</b><span class="tiny muted">${fmtDate(h.date)}, ${h.minutes || 0} min${restingPerDay() ? ", about " + calTxt(h.k === "s" ? sessCal(h) : actCal(h)) + " cal" : ""}${h.pain ? ", noted pain" : ""}</span></span></summary>
+        <div class="hlist">${hist.length ? hist.map((h, hi) => (hi === 5 ? `<div class="hmore" hidden>` : "") + `<details class="hrow"><summary><span class="hic ${h.k === "s" ? "s" : "a"}">${h.k === "s" ? I.dumbbell : I.walk}</span><span class="grow"><b>${h.k === "s" ? esc(wName(h)) : esc(h.kind)}</b><span class="tiny muted">${fmtDate(h.date)}, ${h.minutes || 0} min${restingPerDay() ? ", about " + calTxt(h.k === "s" ? sessCal(h) : actCal(h)) + " cal" : ""}${h.pain ? ", noted pain" : ""}</span></span></summary>
           <div class="hin small">${[h.effort ? (typeof h.effort === "number" ? "Effort " + h.effort + " out of 10" : "Felt " + h.effort) : "", h.feel ? "Felt " + esc(h.feel.toLowerCase()) : "", h.quick ? "Logged as done" : ""].filter(Boolean).join(". ")}
           ${h.k === "s" ? `<div style="margin-top:6px">${(h.items || []).map(it => `<div><b>${esc(EX[it.id] ? EX[it.id].name : it.id)}</b>: ${it.sets.map(s => s.reps + (s.lb ? " x " + s.lb + " lb" : "")).join(", ") || "no sets logged"}</div>`).join("")}</div>` : ""}
           ${h.notes ? `<div style="margin-top:6px"><i>${esc(h.notes)}</i></div>` : ""}${h.pain ? `<div style="color:var(--red);margin-top:6px">Noted pain</div>` : ""}
@@ -2498,6 +2704,7 @@
     bindBadgeRow();
     $("#addw").onclick = logWeight;
     $("#mmapbtn").onclick = muscleModal;
+    $$("[data-lift]").forEach(b => b.onclick = () => historyModal(b.dataset.lift, true));
     $$("[data-wv]").forEach(b => b.onclick = () => { try { sessionStorage.setItem("wmode", b.dataset.wv); } catch (e) { } $$("[data-wv]").forEach(x => x.classList.toggle("on", x === b));
       $("#wview").innerHTML = wMode() === "j" ? goalMap() : ws.length > 1 ? chart(ws) : emptyBox(I.log, "purple", "Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers."); bindCharts(); });
     $("#adda").onclick = () => logActivity(); bindWins(); drawPhotos();
@@ -2715,6 +2922,7 @@
       <section class="sset" data-sec="workout"><div class="card"><h3>During workouts</h3>
         <button class="btn block" id="mywts" style="margin:4px 0 10px">${I.dumbbell} My weights</button>
         <p class="tiny muted" style="margin:-4px 0 10px">Tell the app which dumbbells, kettlebells, and plates you own, so weight suggestions land on real weights.</p>
+        <button class="btn block" id="setrest" style="margin:4px 0 10px">${I.clock} Rest between sets: ${restPick() ? restWord(restPick()) : "automatic"}</button>
         <label class="check"><input type="checkbox" id="fo" ${S.settings.focus !== false ? "checked" : ""}><span>One exercise at a time<span class="small muted" style="display:block">Big buttons, swipe between exercises, and it moves on by itself when you finish one. Turn off to see the whole workout on one page.</span></span></label>
         <label class="check"><input type="checkbox" id="tg" ${S.settings.together !== false ? "checked" : ""}><span>Work out together<span class="small muted" style="display:block">When an accountability partner is working out at the same time, you'll see each other and can send a cheer. Needs sharing workouts turned on.</span></span></label>
         <label class="check"><input type="checkbox" id="ssu" ${S.settings.superset ? "checked" : ""}><span>Supersets to save time<span class="small muted" style="display:block">Pairs your exercises, 1 with 2 and 3 with 4. Do one set of each back to back, then rest. Cuts about a third off your workout without making it easier.</span></span></label>
@@ -2750,6 +2958,7 @@
     $("#tg").onchange = e => { S.settings.together = e.target.checked; save(); };
     $("#bz").onchange = e => { S.settings.buzz = e.target.checked; save(); if (e.target.checked) buzz(30); };
     if ($("#mywts")) $("#mywts").onclick = () => myWeightsModal();
+    if ($("#setrest")) $("#setrest").onclick = () => restModal(render);
     $("#ssu").onchange = e => { S.settings.superset = e.target.checked; save(); toast(e.target.checked ? "Supersets are on for your next workout." : "Supersets are off."); };
     if (arg === "why") setTimeout(() => { const w = $("#whyEdit"); if (w) { w.scrollIntoView({ block: "center" }); w.focus(); } }, 150);
     $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); $$("[data-acc]").forEach(b => { const a = ACCENTS.find(x => x[0] === b.dataset.acc); b.style.setProperty("--sw", S.settings.theme === "light" ? a[3] : a[2]); }); };
@@ -3609,6 +3818,76 @@
     if ($("#hdone")) $("#hdone").onclick = () => { const h = S.habit, t = todayISO(); h.days = (h.days || []).includes(t) ? h.days.filter(d => d !== t) : [...(h.days || []), t]; save(); if (h.days.includes(t)) toast("Nice. Small choices add up."); render(); };
     if ($("#hagain")) $("#hagain").onclick = () => { S.habit = { id: S.habit.id, start: todayISO(), days: [] }; save(); render(); };
   }
+  // ---------- Simple recipes and the shopping list ----------
+  // S.shop = { picks: { recipeId: servings }, have: [checked item keys], extra: [their own items] }
+  const shop = () => Object.assign({ picks: {}, have: [], extra: [] }, S.shop || {});
+  const RHUE = { breakfast: "gold", lunch: "teal", dinner: "orange", snack: "pink" };
+  const fracTxt = q => { const w = Math.floor(q + 1e-6), f = q - w, F = [[0, ""], [.125, "1/8"], [.25, "1/4"], [.333, "1/3"], [.375, "3/8"], [.5, "1/2"], [.625, "5/8"], [.667, "2/3"], [.75, "3/4"], [.875, "7/8"], [1, ""]].reduce((a, b) => Math.abs(b[0] - f) < Math.abs(a[0] - f) ? b : a); return F[0] === 1 ? String(w + 1) : [w || "", F[1]].filter(Boolean).join(" ") || "0"; };
+  function ingTxt([q, unit, name]) {
+    const many = q > 1, u = unit.replace(/^(can|jar|cup|head|pint|clove|stalk)s?\b/, (m, a) => a + (many ? "s" : ""));
+    const n = unit ? name : many ? (/s$/.test(name) ? name : name + "s") : name.replace(/oes$/, "o").replace(/ches$/, "ch").replace(/s$/, "");
+    return [fracTxt(q), u, n].filter(Boolean).join(" ");
+  }
+  function shopItems() {
+    const m = new Map(), s = shop();
+    Object.entries(s.picks).forEach(([id, sv]) => { const r = RECIPES.find(x => x.id === id); if (r) r.ing.forEach(([q, u, n, a]) => { if (!a) return;
+      const base = u.replace(/^(can|jar|cup|head|pint|clove|stalk)s?\b/, "$1"), k = n + "|" + base, e = m.get(k) || { k, q: 0, u, n, a }; e.q += q * sv / 4; m.set(k, e); }); });
+    // Nobody buys half a can or a third of a pepper, so whole things round up.
+    return [...m.values()].map(e => Object.assign(e, { t: ingTxt([!e.u || /^(can|jar|head|pint)/.test(e.u) ? Math.ceil(e.q - 1e-6) : e.q, e.u, e.n]) }));
+  }
+  routes.recipes = () => {
+    const F = [["all", "All"], ["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["snack", "Snacks"], ["quick", "Under 30 min"], ["nocook", "No cooking"], ["meatless", "Meatless"]];
+    let f = sessionStorage.getItem("recf") || "all"; const n = Object.keys(shop().picks).length + shop().extra.length;
+    app.innerHTML = `${header("Simple recipes", "Real food, short lists", { back: "#/food" })}
+      <button class="btn primary block" id="shopgo" style="margin-bottom:12px">${I.check} Shopping list${n ? ` (${n})` : ""}</button>
+      <div class="lfilt" id="rf">${F.map(([k, l]) => `<button data-f="${k}" class="${k === f ? "on" : ""}" aria-pressed="${k === f}">${l}</button>`).join("")}</div>
+      <div class="reclist" id="rl"></div>
+      <p class="tiny muted">Watching your sugar, salt, or fluids, or on a plan from your doctor? Follow that first. Always check labels if you have a food allergy.</p>`;
+    const draw = () => { const on = shop().picks;
+      $("#rl").innerHTML = RECIPES.filter(r => f === "all" || r.meal === f || r.tags.includes(f)).map(r => `<button class="reccard" data-rec="${r.id}" style="--hue:var(--h-${RHUE[r.meal]})"><span class="recic">${I.fork}</span><span class="grow"><b>${esc(r.name)}</b><span class="tiny muted">${esc(r.time)}</span></span>${on[r.id] ? `<span class="pill green">On list</span>` : `<span class="chev" aria-hidden="true"></span>`}</button>`).join("");
+      $$("[data-rec]").forEach(b => b.onclick = () => recipeModal(b.dataset.rec)); };
+    $$("#rf [data-f]").forEach(b => b.onclick = () => { f = b.dataset.f; sessionStorage.setItem("recf", f); $$("#rf [data-f]").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); draw(); });
+    $("#shopgo").onclick = shopModal; draw();
+  };
+  function recipeModal(id) {
+    const r = RECIPES.find(x => x.id === id); let sv = shop().picks[id] || 4;
+    modal(`<h2>${esc(r.name)}</h2><p class="small muted" style="margin-top:-4px">${esc(r.time)}</p><p class="small">${esc(r.why)}</p>
+      <p class="lbl">Servings</p><div class="seg" id="rsv">${[2, 4, 8].map(n => `<button data-n="${n}">${n}</button>`).join("")}</div>
+      <p class="lbl">What you need</p><ul class="small reing" id="ring"></ul>
+      ${r.has ? `<p class="tiny muted">${esc(r.has)}.</p>` : ""}
+      <p class="lbl">How to make it</p><ol class="small resteps">${r.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+      <div class="banner info small">${esc(r.tip)}</div>
+      <button class="btn primary block" id="radd" style="margin-top:12px"></button>`, (bg, close) => {
+      const draw = () => { const on = shop().picks[id]; $("#ring", bg).innerHTML = r.ing.map(([q, u, n]) => `<li>${esc(ingTxt([q * sv / 4, u, n]))}</li>`).join("") + "<li>Salt and pepper</li>";
+        $$("#rsv [data-n]", bg).forEach(b => { const y = Number(b.dataset.n) === sv; b.classList.toggle("on", y); b.setAttribute("aria-pressed", y); }); $("#radd", bg).textContent = on ? "Take it off my shopping list" : "Add to my shopping list"; };
+      $$("#rsv [data-n]", bg).forEach(b => b.onclick = () => { sv = Number(b.dataset.n); const s = shop(); if (s.picks[id]) { S.shop = Object.assign(s, { picks: Object.assign({}, s.picks, { [id]: sv }) }); save(); } draw(); });
+      $("#radd", bg).onclick = () => { const s = shop(), picks = Object.assign({}, s.picks), had = picks[id]; if (had) delete picks[id]; else picks[id] = sv; const x = Object.assign(s, { picks });
+        // Something they'd already checked off may be needed again for a new recipe.
+        if (!had) x.have = x.have.filter(k => !r.ing.some(i => k.startsWith(i[2] + "|"))); S.shop = x; save(); close(); toast(had ? "Taken off your list." : "Added to your shopping list."); render(); };
+      draw();
+    });
+  }
+  function shopModal() {
+    modal(`<h2>Shopping list</h2><div id="shopb"></div>`, bg => {
+      const box = $("#shopb", bg), put = o => { S.shop = Object.assign(shop(), o); save(); draw(); };
+      const draw = () => {
+        const s = shop(), items = shopItems(), names = Object.keys(s.picks).map(id => RECIPES.find(r => r.id === id)).filter(Boolean), any = items.length || s.extra.length;
+        const row = (k, t, own) => `<li class="row between" style="gap:8px"><label class="check grow" style="margin:0"><input type="checkbox" data-hv="${esc(k)}" ${s.have.includes(k) ? "checked" : ""}><span class="shopt">${esc(t)}</span></label>${own ? `<button class="iconbtn" data-xd="${esc(k)}" aria-label="Remove ${esc(t)}">${I.close}</button>` : ""}</li>`;
+        box.innerHTML = `${names.length ? `<p class="small muted">For ${esc(andList(names.map(r => r.name)))}.</p>` : any ? "" : `<p class="small muted">Nothing here yet. Open a recipe and add it, or type in your own items.</p>`}
+          ${AISLES.map(([a, l]) => { const x = items.filter(i => i.a === a); return x.length ? `<p class="lbl">${l}</p><ul class="list">${x.map(i => row(i.k, i.t)).join("")}</ul>` : ""; }).join("")}
+          ${s.extra.length ? `<p class="lbl">My items</p><ul class="list">${s.extra.map(e => row("x" + e.id, e.t, true)).join("")}</ul>` : ""}
+          <form class="row" id="xf" style="gap:8px;margin-top:12px"><input type="text" id="xt" maxlength="60" placeholder="Add something else" aria-label="Add something else" class="grow"><button class="btn">Add</button></form>
+          ${any ? `<div class="row" style="gap:8px;margin-top:12px"><button class="btn grow" id="shsend">${I.share} Send it</button><button class="btn ghost grow" id="shclr">Clear list</button></div>` : ""}`;
+        $$("[data-hv]", box).forEach(c => c.onchange = () => { const h = shop().have, k = c.dataset.hv; S.shop = Object.assign(shop(), { have: c.checked ? [...h, k] : h.filter(x => x !== k) }); save(); });
+        $$("[data-xd]", box).forEach(b => b.onclick = () => put({ extra: s.extra.filter(e => "x" + e.id !== b.dataset.xd), have: s.have.filter(k => k !== b.dataset.xd) }));
+        $("#xf", box).onsubmit = e => { e.preventDefault(); const t = $("#xt", box).value.trim(); if (!t) return; put({ extra: [...shop().extra, { id: uid(), t }].slice(-60) }); $("#xt", box).focus(); };
+        if ($("#shsend", box)) $("#shsend", box).onclick = () => { const h = shop().have, left = [...items.filter(i => !h.includes(i.k)).map(i => i.t), ...shop().extra.filter(e => !h.includes("x" + e.id)).map(e => e.t)]; if (!left.length) return toast("Everything's checked off."); shareText("Shopping list\n" + left.join("\n"), "Shopping list"); };
+        if ($("#shclr", box)) $("#shclr", box).onclick = () => { if (confirm("Clear the whole list?")) put({ picks: {}, have: [], extra: [] }); };
+      };
+      bg.addEventListener("click", e => { if ((e.target === bg || e.target.closest("[data-close]")) && location.hash.startsWith("#/recipes")) setTimeout(render, 0); });
+      draw();
+    });
+  }
   routes.guide = () => {
     app.innerHTML = `${header("Your first two weeks", "What to expect when you're starting out", { back: "#/library" })}
       ${GUIDE.map(([t, b], i) => `<div class="card"><div class="vlabel">Note ${i + 1}</div><h3>${esc(t)}</h3><p class="small" style="margin:0">${esc(b)}</p></div>`).join("")}`;
@@ -3618,6 +3897,7 @@
     app.innerHTML = `${header("Food and health", "One small change at a time", { back: "#/foodlog" })}
       <div class="card tight row between" style="gap:10px"><span class="small">Had a rough day with food?</span><button class="btn small ghost" id="rough2">I need a reset</button></div>
       <div class="card tight row between" style="gap:10px"><span class="small">${inHolidaySeason() ? "Parties, potlucks, and eating out" : "Eating out, travel, and the holidays"}</span><a class="btn small ghost" href="#/holiday">See the tips</a></div>
+      <a class="card tight row between" href="#/recipes" style="text-decoration:none;color:inherit;gap:10px"><span class="small">Simple recipes with a shopping list</span><span class="btn small ghost">Open</span></a>
       <div class="card foodlogcard"><div class="row between"><h3 style="margin:0">${I.fork} Food log</h3><span class="pill">Optional</span></div>
         ${mealsList().some(e => e.date === todayISO()) ? foodSummary(todayISO()) : `<p class="small muted" style="margin:6px 0 0">Track calories, protein, carbs, and more if it helps you. Type it in, scan a barcode, or snap a photo.</p>`}
         <div class="row" style="margin-top:12px;gap:8px"><a class="btn primary grow" href="#/foodlog">Open food log</a><button class="btn grow" id="fmenu">${I.book} Menu help</button></div></div>
@@ -5223,7 +5503,7 @@
     const A = S.active; if (!A) return;
     const nx = nextOpen(0), more = nx < A.items.length || (A.w.cardio && !A.cardioDone);
     if (!more) { toast("Nice. That's the last one."); sayItem(nx, doneLead()); return; }
-    const it = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx], secs = it && it.heavy ? 150 : 90;
+    const it = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx], secs = restSecs(it && it.heavy ? 150 : 90);
     const nextName = nx < A.items.length ? EX[A.items[nx].id].name : EX[A.w.cardio.id].name;
     clearMid();
     restTimer(secs, null, skipped => { if (S.active) sayItem(nextOpen(0), skipped ? "" : "Rest's up."); }, nextName);
@@ -5294,7 +5574,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 79</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 80</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -5304,7 +5584,7 @@
   // ---------- Account and sync ----------
   // One account does two jobs: it runs the accountability groups, and it keeps the same plan and history
   // on every device you sign in on (the website on a computer and the app on a phone).
-  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks", "moves", "meals", "foods", "mealsets", "steps"];
+  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks", "moves", "meals", "foods", "mealsets", "steps", "exNotes", "myWorkouts", "shop"];
   let syncReady = false, syncing = false, pushTimer = null, lastPull = 0;
   const pack = () => { const o = {}; SYNC_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = S[k]; }); return o; };
   function schedulePush() { if (!S.community.token || !syncReady) return; clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncPush(); }, 2500); }

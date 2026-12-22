@@ -145,22 +145,33 @@ const Planner = (() => {
     const cap = Math.min(4, Math.max(2, maxLevel(p, phase))), sets = week <= 2 ? 2 : 3, rest = week <= 2 ? "60 to 90 seconds" : "60 seconds";
     const m = Number(p.minutes) || 30, count = m <= 20 ? 4 : m <= 30 ? 5 : m <= 45 ? 6 : 7;
     const usedEx = [], usedGear = new Set(), days = {}, cardio = {};
-    const ok = e => available(p, e) && e.lvl <= cap && !usedEx.includes(e.id) && !(e.intervals && cautious(p));
+    // Optional: a different set of gear for each workout. With it off, every workout draws from everything they've checked.
+    const dayP = {}; ["A", "B", "C"].forEach(l => { const only = t.gearByDay && t.gearDays && t.gearDays[l];
+      const list = only ? p.equipment.filter(k => k === "chair" || k === "step" || only.includes(k)) : null;
+      dayP[l] = list && list.some(k => k !== "chair" && k !== "step") ? Object.assign({}, p, { equipment: list }) : p; });
+    const ok = (e, p) => available(p, e) && e.lvl <= cap && !usedEx.includes(e.id) && !(e.intervals && cautious(p));
     const rot = (arr, n) => arr.length ? arr.slice(n % arr.length).concat(arr.slice(0, n % arr.length)) : arr;
     ["A", "B", "C"].forEach((label, li) => {
-      const items = [];
+      const items = [], p = dayP[label];
       GEAR_DAYS[label].forEach((pat, si) => {
         if (items.length >= count) return;
-        const all = EXERCISES.filter(e => e.pattern === pat && ok(e)).sort((a, b) => a.id < b.id ? -1 : 1);
+        const all = EXERCISES.filter(e => e.pattern === pat && ok(e, p)).sort((a, b) => a.id < b.id ? -1 : 1);
         const geared = all.filter(e => usesGear(p, e));
         const pool = rot(geared.length ? geared : all, block + li * 3 + si);
         if (!pool.length) return;
         const fresh = e => gearOf(p, e).some(k => !usedGear.has(k)) ? 1 : 0;
         const best = Math.max(...pool.map(fresh)), ex = pool.find(e => fresh(e) === best);
         const g = gearOf(p, ex); g.forEach(k => usedGear.add(k)); usedEx.push(ex.id);
-        const c = EX[t.swap[ex.id]], use = c && available(p, c) && !usedEx.includes(c.id) ? c : ex;
+        const c = EX[t.swap[ex.id]], use = c && available(p0, c) && !usedEx.includes(c.id) ? c : ex;
         items.push({ id: use.id, sets, ...(use.dose.time ? { time: use.dose.time } : { reps: use.dose.reps }), rest, ...(g.length && use === ex ? { gear: g.map(gearName).join(" and ") } : {}) });
       });
+      // A short list of gear can leave gaps. Fill them with other moves for the same pieces.
+      if (t.gearByDay && items.length < Math.min(count, 5)) {
+        rot(EXERCISES.filter(e => !["cardio", "mobility", "skill", "pullup"].includes(e.pattern) && ok(e, p) && usesGear(p, e)).sort((a, b) => a.id < b.id ? -1 : 1), block + li).slice(0, Math.min(count, 5) - items.length).forEach(ex => {
+          const g = gearOf(p, ex); g.forEach(k => usedGear.add(k)); usedEx.push(ex.id);
+          items.push({ id: ex.id, sets, ...(ex.dose.time ? { time: ex.dose.time } : { reps: ex.dose.reps }), rest, gear: g.map(gearName).join(" and ") });
+        });
+      }
       // Pull up bar owners get hang and pull up practice on B.
       if (label === "B" && (p.equipment || []).includes("pullupbar")) {
         const ids = week <= 3 ? ["dead_hang"] : week <= 8 ? ["negative_pullup", "scap_pull", "dead_hang"] : ["band_pullup", "negative_pullup", "scap_pull", "dead_hang"];
@@ -169,9 +180,9 @@ const Planner = (() => {
       }
       days[label] = items;
     });
-    const machines = EXERCISES.filter(e => e.pattern === "cardio" && usesGear(p, e) && available(p, e) && e.lvl <= cap && !(e.intervals && cautious(p))).sort((a, b) => a.id < b.id ? -1 : 1);
+    const machinesFor = p => EXERCISES.filter(e => e.pattern === "cardio" && usesGear(p, e) && available(p, e) && e.lvl <= cap && !(e.intervals && cautious(p))).sort((a, b) => a.id < b.id ? -1 : 1);
     ["A", "B", "C"].forEach((label, li) => {
-      const ex = machines.length ? machines[(li + block * 3) % machines.length] : EX.walking;
+      const p = dayP[label], machines = machinesFor(p), ex = machines.length ? machines[(li + block * 3) % machines.length] : EX.walking;
       if (!ex) return; gearOf(p, ex).forEach(k => usedGear.add(k));
       const mins = m <= 20 ? 6 : 10;
       cardio[label] = { id: ex.id, minutes: mins, gear: gearOf(p, ex).map(gearName).join(" and ") || undefined,
