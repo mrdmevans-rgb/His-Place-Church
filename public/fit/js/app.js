@@ -3261,6 +3261,7 @@
       ${voiceCard()}</section>
       <section class="sset" data-sec="display"><div class="card"><h3>Display</h3>
         <label class="check"><input type="checkbox" id="th" ${S.settings.theme === "light" ? "checked" : ""}><span>Light mode</span></label>
+        ${S.settings.lang === "es" || (S.community.user || {}).admin ? `<label class="field" translate="no" style="margin:10px 0 0"><span>Language / Idioma</span><select id="lang"><option value="en">English</option><option value="es" ${S.settings.lang === "es" ? "selected" : ""}>Español (borrador, draft)</option></select></label>` : ""}
         <p class="lbl" style="margin-top:10px">Color</p>
         <div class="swatches" role="radiogroup" aria-label="App color">${ACCENTS.map(([k, name, d, l]) => `<button class="swatch${(S.settings.accent || "green") === k ? " on" : ""}" data-acc="${k}" role="radio" aria-checked="${(S.settings.accent || "green") === k}" style="--sw:${S.settings.theme === "light" ? l : d}"><i>${I.check}</i>${name}</button>`).join("")}</div>
         <p class="lbl" style="margin-top:10px">Text size</p>
@@ -3293,6 +3294,7 @@
     if ($("#setrest")) $("#setrest").onclick = () => restModal(render);
     $("#ssu").onchange = e => { S.settings.superset = e.target.checked; save(); toast(e.target.checked ? "Supersets are on for your next workout." : "Supersets are off."); };
     if (arg === "why") setTimeout(() => { const w = $("#whyEdit"); if (w) { w.scrollIntoView({ block: "center" }); w.focus(); } }, 150);
+    if ($("#lang")) $("#lang").onchange = e => { S.settings.lang = e.target.value; save(); location.reload(); };
     $("#th").onchange = e => { S.settings.theme = e.target.checked ? "light" : "dark"; applyTheme(); save(); $$("[data-acc]").forEach(b => { const a = ACCENTS.find(x => x[0] === b.dataset.acc); b.style.setProperty("--sw", S.settings.theme === "light" ? a[3] : a[2]); }); };
     $$("[data-acc]").forEach(b => b.onclick = () => {
       S.settings.accent = b.dataset.acc === "green" ? undefined : b.dataset.acc; applyTheme(); save();
@@ -6030,7 +6032,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 84</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 85</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -6339,6 +6341,9 @@
       if ((changed || annNew) && !busy) render();
     } catch (e) {}
   }
+  // Spanish is a draft. Admins can turn it on in Settings, and a reviewer can open it with ?lang=es.
+  try { const l = new URLSearchParams(location.search).get("lang"); if (l === "es" || l === "en") { S.settings.lang = l; save(false); history.replaceState(null, "", location.pathname + location.hash); } } catch (e) { /* the language stays as it was */ }
+  if (S.settings.lang === "es") { const s = document.createElement("script"); s.src = "js/es.js?v=" + (/v=(\d+)/.exec((document.querySelector('script[src*="app.js"]') || {}).src || "") || [0, "0"])[1]; document.head.appendChild(s); }
   refreshMe();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshMe(); });
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
