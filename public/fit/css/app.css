@@ -1470,3 +1470,5 @@ html.easy .ugring::before { transition: none; transform: none; }
 .wkday span { display: block; font-size: .72rem; font-weight: 750; text-transform: uppercase; color: var(--h-blue); }
 .wkday b { font: 800 1.5rem/1.1 var(--display); }
 .wkcard.off .wktop { opacity: .55; }
+/* v85: Spanish words run longer */
+html:lang(es) .ring-legend .lg span { letter-spacing: 0; font-size: clamp(.6rem, 3.1vw, .85rem); overflow-wrap: anywhere; }
