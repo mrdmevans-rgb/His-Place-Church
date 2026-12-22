@@ -1328,3 +1328,39 @@ html.easy .jpulse { animation: none; }
 .mmleg i.m1 { background: color-mix(in srgb, var(--h-orange) 38%, var(--card)); }
 .mmleg i.m2 { background: color-mix(in srgb, var(--h-orange) 70%, var(--card)); }
 .mmleg i.m3 { background: var(--h-orange); }
+
+/* v80: notes, set controls, rest, builder, strength chart, recipes */
+.setctl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 2px 0 10px; }
+.setctl .btn { padding-left: 6px; padding-right: 6px; }
+.setctl .btn:disabled { opacity: .4; }
+.exnote { display: flex; gap: 8px; align-items: flex-start; width: 100%; text-align: left; margin: 8px 0 0; padding: 9px 11px; border: 0; border-radius: 12px; font: inherit; font-size: .86rem; color: var(--text); background: color-mix(in srgb, var(--h-gold) 14%, var(--card2)); overflow-wrap: anywhere; }
+button.exnote { cursor: pointer; }
+.exnote svg { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--h-gold); }
+.resttxt { display: inline; padding: 6px 0; font-size: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.restgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.restgrid .wide { grid-column: 1 / -1; }
+.strow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.maxchart .mgrid { stroke: var(--line); stroke-width: 1; }
+.maxchart [data-mp] { cursor: pointer; }
+.bpick { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bpick .tiny { display: block; }
+.bpick .gbox { flex: none; }
+.bpick:not(.on) .gbox, .gchip.off2 .gbox { background: transparent; border-color: color-mix(in srgb, var(--text) 35%, transparent); }
+.gchip.off2 { color: var(--muted); background: var(--card); border: 1px dashed var(--line); }
+.blist { min-height: 40vh; }
+.bfoot { position: sticky; bottom: calc(-20px - var(--safe-b)); margin: 0 -16px; padding: 10px 16px calc(14px + var(--safe-b)); background: var(--bg2); }
+.bitem { display: grid; gap: 8px; }
+.bitem .iconbtn:disabled { opacity: .3; }
+.bitem .stepper span { min-width: 52px; font-size: .88rem; }
+.bitem select { width: auto; max-width: 100%; min-height: 40px; padding: 6px 30px 6px 10px; font-size: .88rem; }
+.reclist { display: grid; gap: 10px; margin-bottom: 14px; }
+.reccard { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 18px; color: var(--text); font: inherit; text-align: left; cursor: pointer; border: 1px solid color-mix(in srgb, var(--hue) 28%, var(--line)); background: linear-gradient(120deg, color-mix(in srgb, var(--hue) 15%, var(--card)), var(--card)); }
+.reccard .tiny { display: block; margin-top: 2px; }
+.recic { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; flex: none; color: var(--hue); background: color-mix(in srgb, var(--hue) 22%, transparent); }
+.recic svg { width: 22px; height: 22px; }
+.reing, .resteps { padding-left: 20px; margin: 0 0 8px; }
+.reing li { margin-bottom: 4px; }
+.resteps li { margin-bottom: 8px; }
+.check input:checked + .shopt { text-decoration: line-through; color: var(--muted); }
+@media (min-width: 760px) { .reclist { grid-template-columns: 1fr 1fr; } }
+.flip { display: grid; transform: rotate(90deg); }
