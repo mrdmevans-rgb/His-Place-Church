@@ -69,6 +69,15 @@ function localNow(tz, d = new Date()) {
   const g = (t) => parts.find((p) => p.type === t).value
   return { iso: `${g('year')}-${g('month')}-${g('day')}`, dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), hour: Number(g('hour')) % 24 }
 }
+// "Sat, Jan 9 at 9:00 AM" in the time zone the walk was posted from.
+function walkWhen(at, tz) {
+  const f = (z) => new Intl.DateTimeFormat('en-US', { timeZone: z, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(at)) + ' at ' + walkTime(at, z)
+  try { return f(tz) } catch { return f('America/New_York') }
+}
+function walkTime(at, tz) {
+  const f = (z) => new Intl.DateTimeFormat('en-US', { timeZone: z, hour: 'numeric', minute: '2-digit' }).format(new Date(at))
+  try { return f(tz) } catch { return f('America/New_York') }
+}
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 // The moment a local calendar day starts, as a UTC timestamp. Good to the hour, which covers US time zones.
 function dayStartUtc(iso, tz) {
@@ -1288,6 +1297,66 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         return json(res, 200, { ok: true })
       }
 
+      // ---------- Walks together, in person ----------
+      case 'walks': {
+        const u = await auth(); approved(u)
+        // A walk stays up for three hours after it starts so people can still find the place.
+        const list = await run(db.from('fit_walks').select('id, title, place, note, starts_at, cancelled').gte('starts_at', new Date(Date.now() - 3 * 36e5).toISOString()).order('starts_at').limit(12))
+        const going = list.length ? await run(db.from('fit_walk_going').select('walk_id, user_id').in('walk_id', list.map((w) => w.id))) : []
+        const ids = [...new Set(going.map((g) => g.user_id))]
+        const who = ids.length ? await run(db.from('fit_users').select('id, display').in('id', ids).eq('status', 'approved').eq('suspended', false)) : []
+        const name = new Map(who.map((p) => [p.id, p.display]))
+        return json(res, 200, { admin: u.is_admin ? 1 : 0, walks: list.map((w) => {
+          const g = going.filter((x) => x.walk_id === w.id && name.has(x.user_id))
+          return { id: w.id, title: w.title, place: w.place, note: w.note, at: unix(w.starts_at), cancelled: w.cancelled ? 1 : 0, me: g.some((x) => x.user_id === u.id) ? 1 : 0, going: g.length, names: g.slice(0, 60).map((x) => name.get(x.user_id)) }
+        }) })
+      }
+      case 'walk_go': {
+        const u = await auth(); approved(u); const id = parseInt(b.id, 10)
+        if (!b.on) { await run(db.from('fit_walk_going').delete().eq('walk_id', id).eq('user_id', u.id)); return json(res, 200, { ok: true }) }
+        const w = await run(db.from('fit_walks').select('id, starts_at, cancelled').eq('id', id).maybeSingle())
+        if (!w) throw new Fail('That walk was not found.', 404)
+        if (w.cancelled) throw new Fail('That walk was called off.')
+        if (Date.parse(w.starts_at) < Date.now() - 3 * 36e5) throw new Fail('That walk already happened.')
+        await run(db.from('fit_walk_going').upsert({ walk_id: id, user_id: u.id }, { onConflict: 'walk_id,user_id', ignoreDuplicates: true }))
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_walk_save': {
+        const u = await auth(); admin(u)
+        const title = clean(b.title, 60), place = clean(b.place, 120), note = clean(b.note, 400), at = Date.parse(String(b.at || ''))
+        if (!title) throw new Fail('Give the walk a name.')
+        if (!place) throw new Fail('Tell people where to meet.')
+        if (!Number.isFinite(at)) throw new Fail('Pick a day and time.')
+        if (at < Date.now()) throw new Fail('Pick a time that has not passed yet.')
+        if (at > Date.now() + 366 * 864e5) throw new Fail('Pick a day within the next year.')
+        const row = { title, place, note, starts_at: new Date(at).toISOString(), tz: clean(b.tz, 60) || u.tz || 'America/New_York' }
+        if (b.id) {
+          const id = parseInt(b.id, 10), was = await run(db.from('fit_walks').select('*').eq('id', id).maybeSingle())
+          if (!was) throw new Fail('That walk was not found.', 404)
+          if (was.cancelled) throw new Fail('That walk was called off. Post a new one instead.')
+          const moved = Date.parse(was.starts_at) !== at, changed = moved || was.place !== place
+          await run(db.from('fit_walks').update({ ...row, ...(moved ? { reminded: false } : {}) }).eq('id', id))
+          if (changed) {
+            const ids = (await run(db.from('fit_walk_going').select('user_id').eq('walk_id', id))).map((g) => g.user_id).filter((x) => x !== u.id)
+            await pushTo(ids, { title: 'The walk changed', body: `${title} is now ${walkWhen(at, row.tz)}, at ${place}.`, url: '/fit/#/walks', tag: 'walk' + id }, 'church').catch(() => {})
+          }
+          return json(res, 200, { ok: true, id })
+        }
+        const w = await run(db.from('fit_walks').insert({ ...row, created_by: u.id }).select('id').single())
+        await run(db.from('fit_walk_going').insert({ walk_id: w.id, user_id: u.id }))
+        const everyone = (await run(db.from('fit_users').select('id').eq('status', 'approved').eq('suspended', false).neq('id', u.id).limit(5000))).map((x) => x.id)
+        await pushTo(everyone, { title: "Let's walk together", body: `${title}, ${walkWhen(at, row.tz)}. Tap to see where and say you're coming.`, url: '/fit/#/walks', tag: 'walk' + w.id }, 'church').catch(() => {})
+        return json(res, 200, { ok: true, id: w.id })
+      }
+      case 'admin_walk_cancel': {
+        const u = await auth(); admin(u); const id = parseInt(b.id, 10)
+        const w = await run(db.from('fit_walks').update({ cancelled: true }).eq('id', id).eq('cancelled', false).select('id, title, starts_at, tz').maybeSingle())
+        if (!w) throw new Fail('That walk was not found, or it was already called off.', 404)
+        const ids = (await run(db.from('fit_walk_going').select('user_id').eq('walk_id', id))).map((g) => g.user_id).filter((x) => x !== u.id)
+        await pushTo(ids, { title: 'Walk called off', body: `${w.title}, ${walkWhen(w.starts_at, w.tz)}, isn't happening. We'll catch the next one.`, url: '/fit/#/walks', tag: 'walk' + id }, 'church').catch(() => {})
+        return json(res, 200, { ok: true })
+      }
+
       // ---------- Devotionals ----------
       case 'devotions': {
         const u = await auth()
@@ -1596,6 +1665,16 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const last = await run(db.from('fit_config').select('value').eq('key', 'last_tick').maybeSingle())
         if (last && last.value === slot) return json(res, 200, { ok: true, skipped: 'already ran this hour' })
         await db.from('fit_config').upsert({ key: 'last_tick', value: slot }, { onConflict: 'key' })
+        // One reminder for people who said they're coming, a few hours ahead. Marking it first means nobody hears it twice.
+        try {
+          const soon = await run(db.from('fit_walks').select('id, title, place, starts_at, tz').eq('cancelled', false).eq('reminded', false).gte('starts_at', new Date().toISOString()).lte('starts_at', new Date(Date.now() + 3 * 36e5).toISOString()).limit(10))
+          for (const w of soon) {
+            const mine = await run(db.from('fit_walks').update({ reminded: true }).eq('id', w.id).eq('reminded', false).select('id'))
+            if (!mine.length) continue
+            const going = (await run(db.from('fit_walk_going').select('user_id').eq('walk_id', w.id))).map((g) => g.user_id)
+            await pushTo(going, { title: `See you at ${walkTime(w.starts_at, w.tz)}`, body: `${w.title}. Meet at ${w.place}.`, url: '/fit/#/walks', tag: 'walk' + w.id }, 'church')
+          }
+        } catch (e) { console.error('walk reminder:', e?.message || e) }
         const subs = await run(db.from('fit_push').select('user_id'))
         const pushIds = new Set(subs.map((r) => r.user_id))
         // People without reminders on any device still hear from the coach now and then by email, unless they turn it off.

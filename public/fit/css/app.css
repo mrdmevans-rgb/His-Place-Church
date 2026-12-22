@@ -78,7 +78,7 @@ main { max-width: 680px; margin: 0 auto; padding: calc(16px + var(--safe-t)) 16p
 /* Forms */
 label.field { display: block; margin-bottom: 14px; }
 label.field > span { display: block; font-weight: 650; margin-bottom: 6px; }
-input[type=text], input[type=number], input[type=password], input[type=date], select, textarea {
+input[type=text], input[type=number], input[type=password], input[type=date], input[type=time], select, textarea {
   width: 100%; font: inherit; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-height: 48px; }
 textarea { min-height: 90px; resize: vertical; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
@@ -1459,3 +1459,14 @@ html.easy .ugring::before { transition: none; transform: none; }
 .week .wd.today i { box-shadow: none; }
 .week .wd i { line-height: 1; font-size: clamp(13px, 4vw, 18px); overflow: hidden; }
 .week .wd.today i { outline-offset: -1px; }
+
+/* v84: walks together */
+.wklink, .wktoday > a { color: var(--text); text-decoration: none; gap: 12px; align-items: center; }
+.wkic { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; color: var(--h-blue); background: color-mix(in srgb, var(--h-blue) 18%, transparent); }
+.wkic svg { width: 20px; height: 20px; }
+.wktop { display: flex; gap: 14px; align-items: center; }
+.wktop h3, .wktop p { margin: 0; overflow-wrap: anywhere; }
+.wkday { flex: none; min-width: 58px; padding: 8px 6px; border-radius: 14px; text-align: center; background: color-mix(in srgb, var(--h-blue) 16%, var(--card2)); }
+.wkday span { display: block; font-size: .72rem; font-weight: 750; text-transform: uppercase; color: var(--h-blue); }
+.wkday b { font: 800 1.5rem/1.1 var(--display); }
+.wkcard.off .wktop { opacity: .55; }
