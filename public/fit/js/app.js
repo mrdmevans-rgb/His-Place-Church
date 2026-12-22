@@ -299,6 +299,7 @@
   }
   // The scale hasn't hit a new low in 3 weeks, for someone who's been weighing in for at least a month and recently.
   function plateauNow() {
+    if (S.settings.keep) return false;
     const w = S.weights.filter(x => x && x.lb).sort((a, b) => a.date < b.date ? -1 : 1);
     if (w.length < 3 || daysAgo(w[0].date) < 28 || daysAgo(w[w.length - 1].date) > 10 || w.filter(x => daysAgo(x.date) <= 21).length < 2) return false;
     let low = w[0]; w.forEach(x => { if (x.lb < low.lb - 0.2) low = x; });
@@ -507,6 +508,107 @@
     }
     return n;
   }
+  // ---------- A tough moment with food: ten minutes, one thing at a time ----------
+  let urgeEnd = 0;
+  const URGE_VERSES = [
+    { ref: "1 Corinthians 10:13", text: "There hath no temptation taken you but such as is common to man: but God is faithful, who will not suffer you to be tempted above that ye are able; but will with the temptation also make a way to escape, that ye may be able to bear it." },
+    { ref: "Psalm 46:1", text: "God is our refuge and strength, a very present help in trouble." },
+    { ref: "2 Corinthians 12:9", text: "And he said unto me, My grace is sufficient for thee: for my strength is made perfect in weakness." },
+    { ref: "Isaiah 41:10", text: "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness." }
+  ];
+  const URGE_DO = ["Leave the kitchen. A different room helps.", "Drink a tall glass of water, slowly.", "Step outside for a few minutes.", "Brush your teeth.", "Put on a song you love.", "Keep your hands busy. Dishes, laundry, anything."];
+  function urgeHelp() {
+    const faith = S.settings.faith !== false, seed = Math.floor(Date.now() / 6e5), v = URGE_VERSES[seed % URGE_VERSES.length], why = String(P().why || "").trim(), won = S.settings.urgeWon || 0;
+    if (!urgeEnd || Date.now() - urgeEnd > 18e5) urgeEnd = Date.now() + 6e5;
+    modal(`<div id="ug"></div>`, (bg, close) => {
+      const box = $("#ug", bg), RC = 2 * Math.PI * 44; let tick = null, shown = "", phase = "";
+      const over = () => {
+        clearInterval(tick);
+        box.innerHTML = `<h2>Ten minutes. You did it.</h2><p>How is it now?</p><button class="btn primary block" id="ugwon">It passed</button><button class="btn block" id="ugmore" style="margin-top:8px">Still there. Give me ten more</button><button class="btn ghost block" id="ugate" style="margin-top:8px">I ate something</button>`;
+        $("#ugwon", box).onclick = () => { urgeEnd = 0; S.settings.urgeWon = won + 1; save(); close(); confetti(); buzz([40, 80, 120]); toast(won ? `That's ${won + 1} you've ridden out. Every one makes the next one easier to face.` : "You rode it out. Remember this feeling."); };
+        $("#ugmore", box).onclick = () => { urgeEnd = Date.now() + 6e5; draw(); };
+        $("#ugate", box).onclick = () => { urgeEnd = 0; close(); roughDay(); };
+      };
+      const draw = () => {
+        box.innerHTML = `<h2>Just ten minutes</h2><p class="small">You don't have to win the whole day. A craving usually builds, then lets go. Let's get through this one together.</p>
+          <div class="ugring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ttrk" cx="50" cy="50" r="44"/><circle class="tarc" cx="50" cy="50" r="44" stroke-dasharray="${RC.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><div><b id="ugt" role="timer"></b><span id="ugb"></span></div></div>
+          ${why ? `<p class="small whyline" style="text-align:center"><b>Your why:</b> ${esc(why)}</p>` : ""}
+          <div id="ugp"></div><a class="btn block" id="ugsms" href="sms:?&body=${encodeURIComponent("I'm having a tough moment with food. Can you talk for a few minutes?")}">Text somebody I trust</a>
+          ${faith ? `<div class="quote small" style="margin-top:12px"><i>${esc(v.text)}</i><div class="tiny muted" style="margin-top:4px">${esc(v.ref)}</div></div>
+          <p class="small" style="font-style:italic">Lord, You see me right now. This feels bigger than me, but it isn't bigger than You. Hold me steady for the next few minutes. Amen.</p>` : ""}
+          <p class="lbl">Try one of these</p>${URGE_DO.map((_, i) => URGE_DO[(seed + i) % URGE_DO.length]).slice(0, 3).map(x => `<label class="check"><input type="checkbox"><span>${x}</span></label>`).join("")}
+          <details class="tips"><summary>What if I'm really hungry?</summary><div class="in small"><p>Then eat. Have a real meal or a snack with some protein, sit down, and enjoy it. That isn't giving in.</p><p><b>If you have diabetes</b> and feel shaky, sweaty, or confused, don't wait this out. Check your sugar and treat it the way your doctor showed you.</p><p>If eating often feels out of your control, talk to your doctor or a counselor. It's common, and it's treatable.</p></div></details>
+          <button class="btn primary block" id="ugearly" style="margin-top:12px">It already passed</button><button class="btn ghost block" id="ugate2" style="margin-top:8px">I already ate, and I feel bad about it</button>`;
+        $("#ugearly", box).onclick = over; $("#ugate2", box).onclick = () => { urgeEnd = 0; close(); roughDay(); };
+        shown = phase = ""; const arc = $(".tarc", box), T = $("#ugt", box), B = $("#ugb", box);
+        const beat = () => {
+          if (!bg.isConnected) return clearInterval(tick);
+          const ms = urgeEnd - Date.now(); if (ms <= 0) { buzz([200, 100, 200]); return over(); }
+          const s = Math.ceil(ms / 1000), tx = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, ph = (6e5 - ms) % 1e4 < 4000 ? "Breathe in" : "Breathe out";
+          arc.style.strokeDashoffset = (RC * (1 - Math.min(1, ms / 6e5))).toFixed(1);
+          if (tx !== shown) T.textContent = shown = tx; if (ph !== phase) { B.textContent = phase = ph; $(".ugring", box).classList.toggle("in", ph === "Breathe in"); }
+        };
+        beat(); clearInterval(tick); tick = setInterval(beat, 250);
+        if (S.community.token && isApproved() && navigator.onLine) loadPartners().then(d => {
+          const el = $("#ugp", box), L = (d.partners || []).filter(x => x.status === "active").slice(0, 3); if (!el || !L.length) return;
+          el.innerHTML = L.map(x => `<button class="btn primary block" data-ugp="${x.id}" style="margin-bottom:8px">Ask ${esc(x.user.display)} ${faith ? "to pray for me" : "for a hand"}</button>`).join("");
+          $$("[data-ugp]", el).forEach(b => b.onclick = async () => { b.disabled = true; try { await api("partner_send", { id: Number(b.dataset.ugp), kind: "note", body: faith ? "I'm having a tough moment with food right now. Would you pray for me?" : "I'm having a tough moment with food right now. Could you check in with me?" }); b.textContent = "Sent. You're not alone in this."; } catch (e) { b.disabled = false; toast(e.message); } });
+        }).catch(() => {});
+      };
+      if (urgeEnd <= Date.now()) over(); else draw();
+    });
+  }
+
+  // ---------- Keeping it off ----------
+  // A range to stay in instead of a number to chase. Two weigh-ins in a row outside it bring a gentle heads-up, so water weight doesn't.
+  const keepNow = () => { const k = S.settings.keep; return k && k.lb && k.lo < k.hi ? k : null; };
+  function keepRange(lb) { const pad = Math.max(3, Math.round(lb * 0.03)), h = Number(P().heightIn) || 0, floor = h ? Math.ceil(18.5 * h * h / 703) : 0; return { lo: Math.max(Math.min(floor, lb - 1), lb - pad), hi: lb + pad }; }
+  function keepState() {
+    const k = keepNow(); if (!k) return null;
+    const w = S.weights.filter(x => x && x.lb && x.date >= k.since).sort((a, b) => a.date < b.date ? -1 : 1), a = w[w.length - 1], b = w[w.length - 2];
+    if (!a) return { k, s: "none" };
+    const side = x => x.lb > k.hi ? "high" : x.lb < k.lo ? "low" : "in", now = side(a), two = b && side(b) === now && daysAgo(b.date) <= 45;
+    return { k, a, s: now === "in" ? "in" : two ? now : now + "1", late: daysAgo(a.date) > 10 };
+  }
+  const atGoal = () => { const { start, goal } = journeyNums(), c = currentWeight(); return !keepNow() && goal && c && start - goal >= 5 && c <= goal && S.settings.keepNo !== goal; };
+  function keepCard() {
+    if (atGoal()) return `<div class="card win"><div class="bigcheck">${I.star}</div><h2>You made it to your goal</h2><p class="small">${journeyNums().goal} pounds. Think about everything it took to get here. Now comes the part nobody talks about enough: keeping it off. Let's make a plan for that too.</p>
+      <button class="btn primary block" id="keepgo">Help me keep it off</button><button class="btn ghost block" id="keepno" style="margin-top:8px">I'm still going</button></div>`;
+    const x = keepState(); if (!x || !["high", "low"].includes(x.s) || S.settings.keepSeen === x.a.date) return "";
+    return x.s === "high" ? `<div class="card"><div class="vlabel">Keeping it off</div><h3>A small heads-up</h3><p class="small">Your last two weigh-ins were above your range of ${x.k.lo} to ${x.k.hi}. You haven't blown anything. Catching it now, while it's a few pounds, is exactly how people keep it off.</p>
+      <p class="lbl">Pick one thing for this week</p><div class="lmgrid"><a class="lmi" href="#/foodlog">${I.fork}<b>Log my food</b><span>One week is plenty</span></a><button class="lmi" id="keepwalk">${I.walk}<b>Add a walk</b><span>Start with one today</span></button><a class="lmi" href="#/partners">${I.group}<b>Tell a partner</b><span>Don't carry it alone</span></a><button class="lmi" id="keepedit">${I.gear}<b>Change my range</b><span>If life has changed</span></button></div>
+      <button class="btn ghost block" id="keepok" style="margin-top:10px">Got it</button></div>`
+      : `<div class="card"><div class="vlabel">Keeping it off</div><h3>You're under your range</h3><p class="small">Your last two weigh-ins were below ${x.k.lo}. If you're not trying to lose more, eat a little more at each meal and keep lifting so you hold on to muscle. If it's dropping and you don't know why, call your doctor.</p><div class="row"><button class="btn grow" id="keepedit">Change my range</button><button class="btn ghost grow" id="keepok">Got it</button></div></div>`;
+  }
+  function bindKeep() {
+    if ($("#keepgo")) $("#keepgo").onclick = () => keepModal(journeyNums().goal);
+    if ($("#keepno")) $("#keepno").onclick = () => { S.settings.keepNo = journeyNums().goal; save(); render(); toast("You can set a new goal weight in Settings, under Update my info."); };
+    if ($("#keepok")) $("#keepok").onclick = () => { S.settings.keepSeen = keepState().a.date; save(); render(); };
+    if ($("#keepwalk")) $("#keepwalk").onclick = () => logActivity();
+    $$("#keepedit, #keepset").forEach(b => b.onclick = () => keepModal((keepNow() || {}).lb || currentWeight()));
+  }
+  function keepModal(lb) {
+    lb = Math.round(Number(lb) || 0); if (!lb) return logWeight();
+    const k = keepNow(), q = k || keepRange(lb), h = Number(P().heightIn) || 0, thin = h && lb * 703 / (h * h) < 18.5;
+    modal(`<h2>Keeping it off</h2><p class="small">Instead of chasing a number, you'll stay inside a range. Everybody's weight moves around a few pounds from water, salt, and sleep, so one odd weigh-in won't set anything off.</p>
+      <div class="twocol"><label class="field"><span>Low end (lb)</span><input type="number" id="klo" inputmode="numeric" min="70" max="1200" value="${q.lo}"></label><label class="field"><span>High end (lb)</span><input type="number" id="khi" inputmode="numeric" min="70" max="1200" value="${q.hi}"></label></div>
+      ${thin ? `<div class="banner warn small">That weight is on the low side for your height. Check with your doctor about what's healthy for you.</div>` : ""}
+      <p class="lbl">What helps people hold steady</p><ul class="small" style="padding-left:20px;margin:0"><li>Weighing in once a week, same day, same time</li><li>Keeping up your strength workouts so you hold on to muscle</li><li>Walking most days</li><li>Having somebody who'll ask how it's going</li></ul>
+      ${(S.settings.macGoal || {}).cal ? `<p class="small" style="margin:12px 0 0">Your calorie goal was probably set for losing. <button class="linkbtn small" id="kcal">See what holds you steady</button></p>` : ""}
+      <button class="btn primary block" id="ksave" style="margin-top:14px">${k ? "Save my range" : "Start holding steady"}</button>${k ? `<button class="btn ghost block" id="kstop" style="margin-top:8px">Go back to losing weight</button>` : ""}`, (bg, close) => {
+      const put = () => { const lo = Math.round(Number($("#klo", bg).value)), hi = Math.round(Number($("#khi", bg).value)); if (!(lo >= 70 && hi <= 1200 && hi - lo >= 2)) { toast("The high end needs to be at least 2 pounds over the low end."); return false; }
+        S.settings.keep = { lb: Math.round((lo + hi) / 2), lo, hi, since: k ? k.since : S.weights.map(x => x.date).sort().pop() || todayISO() }; delete S.settings.keepSeen; save(); return true; };
+      $("#ksave", bg).onclick = () => { if (!put()) return; close(); if (!k) confetti(); render(); toast(k ? "Range saved." : "You're in keeping it off mode. We'll watch the range so you don't have to."); };
+      if ($("#kcal", bg)) $("#kcal", bg).onclick = () => { if (!put()) return; close(); render(); foodSettings(true); };
+      if ($("#kstop", bg)) $("#kstop", bg).onclick = () => { delete S.settings.keep; S.settings.keepNo = journeyNums().goal; save(); close(); render(); toast("Okay. Back to working toward your goal."); };
+    });
+  }
+  function keepRow() {
+    const x = keepState(); if (!x) return lostLb() >= 5 ? `<button class="linkbtn small" id="keepset" style="margin-top:8px">Happy where you are? Switch to keeping it off</button>` : "";
+    const msg = { none: "Log your weight to see where you are.", in: "You're right in your range. That's a win.", high1: "A little over this time. It could just be water. See what next week says.", low1: "A little under this time. See what next week says.", high: "Above your range two times in a row. Pick one small change this week.", low: "Below your range two times in a row. Eat a little more, and call your doctor if you don't know why." }[x.s];
+    return `<div class="keeprow"><div class="row between"><b class="small">Keeping it off: ${x.k.lo} to ${x.k.hi} lb</b><button class="linkbtn small" id="keepset">Change</button></div><p class="small muted" style="margin:2px 0 0">${msg}${x.late ? " It's been a while since you weighed in." : ""}</p></div>`;
+  }
+
   // ---------- Rough day with food: grace, one next step, and prayer if you want it. Nothing is logged. ----------
   const ROUGH = [
     ["One meal doesn't undo your progress", "You didn't ruin anything. One meal, or even one whole day, is a tiny slice of the weeks you've put in. What counts most is what you do next, and you get to choose that right now."],
@@ -605,8 +707,10 @@
   ];
   // Shows the next unread note, no more than one a day, starting on day 1 and catching up through day 21.
   // A new member's first week: three small wins. People who get a quick win early are the ones who come back.
+  // Restarting a plan or switching programs sets week 1 again. Anyone with history from before that isn't new here.
+  const veteran = () => { const d = S.plan && S.plan.startDate; return !!d && [...S.sessions, ...S.activities, ...S.weights].some(x => x && x.date < d); };
   function firstWeekCard() {
-    if (!S.plan || !S.plan.startDate || S.settings.fwDone) return "";
+    if (!S.plan || !S.plan.startDate || S.settings.fwDone || veteran()) return "";
     const day = daysAgo(S.plan.startDate) + 1; if (day < 1 || day > 7) return "";
     const list = [
       { t: "Get one workout in", d: "Your first workout. Even the 10 minute version counts.", done: S.sessions.length > 0, href: "#/workout", b: "Start a workout" },
@@ -614,8 +718,8 @@
       { t: "Take a walk or log your steps", d: "Ten minutes around the block counts.", done: S.activities.length > 0 || stepsList().length > 0, act: true, b: "Log a walk or steps" }];
     const left = list.filter(x => !x.done).length;
     if (!left) return `<div class="card fweek win"><div class="bigcheck">${I.check}</div><h3>Your first week wins are done</h3><p class="small">A workout, a meal, and a walk. That's how this works, one small thing at a time. Keep stacking days like this one.</p><button class="btn small" id="fwok">Thanks</button></div>`;
-    return `<div class="card fweek"><div class="row between"><div class="vlabel">Your first week, day ${day} of 7</div><span class="tiny muted">${3 - left} of 3 done</span></div>
-      <h3>Three small wins this week</h3>
+    return `<div class="card fweek"><div class="vlabel">First week, day ${day} of 7</div>
+      <h3>Three small wins</h3><p class="tiny muted fwn">${3 - left} of 3 done</p>
       <ul class="setlist">${list.map(x => `<li class="${x.done ? "done" : ""}"><span class="sdot">${x.done ? I.check : ""}</span><div class="grow"><b>${esc(x.t)}</b>${x.done ? "" : `<p class="small muted">${esc(x.d)}</p>${x.act ? `<button class="btn small primary" id="fwact">${esc(x.b)}</button>` : `<a class="btn small primary" href="${x.href}">${esc(x.b)}</a>`}`}</div></li>`).join("")}</ul></div>`;
   }
   function bindFirstWeek() {
@@ -624,7 +728,7 @@
     if ($(".fweek.win") && !S.settings.fwParty) { S.settings.fwParty = 1; save(); confetti(); }
   }
   function guideCard() {
-    if (!S.plan || !S.plan.startDate) return "";
+    if (!S.plan || !S.plan.startDate || (veteran() && !S.settings.guideSeen)) return "";
     const day = daysAgo(S.plan.startDate) + 1, seen = S.settings.guideSeen || 0;
     if (day < 1 || day > 21 || seen >= GUIDE.length || seen > Math.floor((day - 1) / 2) || S.settings.guideDay === todayISO()) return "";
     const [t, b] = GUIDE[seen];
@@ -986,8 +1090,9 @@
       ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
           <div class="row"><button class="btn grow" id="restwalk">${I.walk} Take a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div></div>` : ""}
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
-      <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a past day to log a workout you already did. Tap an upcoming workout day to move it.</p></div>
+      <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a day to log or move a workout.</p></div>
       </div></div>
+      ${keepCard()}
       ${yearCard()}
       ${firstWeekCard()}
       ${guideCard()}
@@ -1002,7 +1107,7 @@
         !standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : "",
         !S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""])}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
-    bindMore(); bindFirstWeek();
+    bindMore(); bindFirstWeek(); bindKeep();
     if ($("#logmove")) $("#logmove").onclick = () => logActivity();
     if ($("#restwalk")) $("#restwalk").onclick = () => S.settings.faith === false ? logActivity() : modal(`<h2>What kind of walk?</h2><div class="lmgrid">
       <button class="lmi" data-wk="log">${I.walk}<b>I already walked</b><span>Log it here</span></button>
@@ -1019,7 +1124,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInbox(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = roughDay; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInbox(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = urgeHelp; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
     if (!S.settings.tour) setTimeout(() => { if ((location.hash === "#/today" || location.hash === "") && !$(".modal-bg")) tour(); }, 600);
     else setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
@@ -1758,7 +1863,7 @@
   const yearSeason = () => { const d = new Date(); return (d.getMonth() === 11 && d.getDate() >= 10) || (d.getMonth() === 0 && d.getDate() <= 31); };
   function yearCard() {
     if (!yearSeason() || !S.sessions.length && !S.activities.length) return "";
-    return `<button class="card tight ycard" data-year style="width:100%"><span class="ycic">${I.star}</span><span class="grow"><b>Your ${yearOf()} in review</b><span class="tiny">Tap to see your year, one slide at a time</span></span><span class="chev"></span></button>`;
+    return `<button class="card tight ycard" data-year style="width:100%"><span class="ycic">${I.star}</span><span class="grow"><b>Your ${yearOf()} in review</b><span class="tiny">Tap to look back</span></span><span class="chev"></span></button>`;
   }
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-year]"); if (b) { e.preventDefault(); yearStory(); } });
 
@@ -2905,10 +3010,11 @@
       <div class="card statgrid"><div class="stat"><b data-cnt>${total}</b><span>Workouts</span></div><div class="stat"><b data-cnt>${mins}</b><span>Minutes</span></div><div class="stat"><b data-cnt>${streakWeeks()}</b><span>Week streak</span></div></div>
       <div class="trio"><button class="jtile" id="mmapbtn" style="--hue:var(--h-orange)"><span class="pic">${I.flame}</span><b>Muscle map</b></button><button class="jtile" id="calbtn" style="--hue:var(--h-green)"><span class="pic">${I.plan}</span><b>Calendar</b></button><button class="jtile" id="ckbtn" style="--hue:var(--h-purple)"><span class="pic">${I.dumbbell}</span><b>Strength check</b>${checkDue() ? `<span class="duedot">Ready</span>` : ""}</button></div>
       <div class="card"><div class="row between"><h3 style="margin:0">Weight</h3><button class="btn small" id="addw">Log weight</button></div>
-        ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:${lost > 0 ? "var(--green)" : "var(--text)"}">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b>${lost >= 5 ? ` <button class="linkbtn small" id="sharelb">Share</button>` : ""}</div>` : ""}${p.goalLb ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
+        ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:${lost > 0 ? "var(--green)" : "var(--text)"}">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b>${lost >= 5 ? ` <button class="linkbtn small" id="sharelb">Share</button>` : ""}</div>` : ""}${p.goalLb && !keepNow() ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
         ${lost >= 4 ? `<p class="small" style="margin:10px 0 0">${pctLost() >= 1 ? `That's ${pctLost()}% of your starting weight. ` : ""}It's like setting down ${weighsLike(lost)} you used to carry everywhere.</p>` : ""}
-        ${journeyOk() ? `<div class="seg wvseg" role="tablist" aria-label="Weight view"><button data-wv="t" class="${wMode() === "t" ? "on" : ""}">Trend</button><button data-wv="j" class="${wMode() === "j" ? "on" : ""}">Journey to my goal</button></div>` : ""}
-        <div id="wview">${journeyOk() && wMode() === "j" ? goalMap() : ws.length > 1 ? chart(ws) : emptyBox(I.log, "purple", "Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.")}</div></div>
+        ${keepRow()}
+        ${journeyOk() && !keepNow() ? `<div class="seg wvseg" role="tablist" aria-label="Weight view"><button data-wv="t" class="${wMode() === "t" ? "on" : ""}">Trend</button><button data-wv="j" class="${wMode() === "j" ? "on" : ""}">Journey to my goal</button></div>` : ""}
+        <div id="wview">${journeyOk() && !keepNow() && wMode() === "j" ? goalMap() : ws.length > 1 ? chart(ws) : emptyBox(I.log, "purple", "Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.")}</div></div>
       ${moveWeekCard()}
       ${winsCard()}
       ${strengthCard()}
@@ -2924,7 +3030,7 @@
     if ($("#hshow")) $("#hshow").onclick = () => { $(".hmore").hidden = false; $("#hshow").remove(); };
     bindBadgeRow();
     $("#addw").onclick = logWeight;
-    $("#mmapbtn").onclick = muscleModal; $("#calbtn").onclick = calendarModal; $("#ckbtn").onclick = checkModal;
+    bindKeep(); $("#mmapbtn").onclick = muscleModal; $("#calbtn").onclick = calendarModal; $("#ckbtn").onclick = checkModal;
     $$("[data-lift]").forEach(b => b.onclick = () => historyModal(b.dataset.lift, true));
     $$("[data-wv]").forEach(b => b.onclick = () => { try { sessionStorage.setItem("wmode", b.dataset.wv); } catch (e) { } $$("[data-wv]").forEach(x => x.classList.toggle("on", x === b));
       $("#wview").innerHTML = wMode() === "j" ? goalMap() : ws.length > 1 ? chart(ws) : emptyBox(I.log, "purple", "Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers."); bindCharts(); });
@@ -2997,9 +3103,10 @@
   }
 
   function chart(ws) {
-    const pts = ws.slice(-26), W = 600, H = 230, L = 14, Rr = 14, T = 34, B = 40, goal = Number(P().goalLb) || 0;
+    const pts = ws.slice(-26), W = 600, H = 230, L = 14, Rr = 14, T = 34, B = 40, keep = keepNow(), goal = keep ? 0 : Number(P().goalLb) || 0;
     const vals = pts.map(p => p.lb); let min = Math.min(...vals), max = Math.max(...vals);
     const showGoal = goal && goal < max && min - goal <= Math.max(12, (max - min) * 1.2); if (showGoal) min = Math.min(min, goal);
+    if (keep) { min = Math.min(min, keep.lo); max = Math.max(max, keep.hi); }
     min -= 2; max += 2;
     const x = i => L + (i * (W - L - Rr)) / Math.max(1, pts.length - 1), y = v => T + (1 - (v - min) / (max - min || 1)) * (H - T - B);
     const P2 = pts.map((p, i) => [x(i), y(p.lb)]);
@@ -3012,6 +3119,7 @@
     return `<div class="wtchart"><svg class="chart wt" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend from ${pts[0].lb} to ${pts[pts.length - 1].lb} pounds">
       <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.42"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>
       ${[0.25, 0.5, 0.75].map(f => `<line x1="${L}" x2="${W - Rr}" y1="${(T + f * (H - T - B)).toFixed(1)}" y2="${(T + f * (H - T - B)).toFixed(1)}" class="wgrid"/>`).join("")}
+      ${keep ? `<rect x="${L}" y="${y(keep.hi).toFixed(1)}" width="${W - L - Rr}" height="${(y(keep.lo) - y(keep.hi)).toFixed(1)}" rx="8" class="wband"/><text x="${L + 8}" y="${(y(keep.lo) - 8).toFixed(1)}" class="wl goal">Your range</text>` : ""}
       ${showGoal ? `<line x1="${L}" x2="${W - Rr}" y1="${y(goal).toFixed(1)}" y2="${y(goal).toFixed(1)}" class="wgoal"/><text x="${W - Rr}" y="${(y(goal) - 8).toFixed(1)}" class="wl goal" text-anchor="end">Goal ${goal} lb</text>` : ""}
       <path d="${area}" fill="url(#wg)"/>
       <path d="${d}" class="wline"/>
@@ -4039,7 +4147,7 @@
   function quickCard() {
     const q = (attrs, icon, title) => `<button class="qmini" ${attrs}>${icon}<b>${title}</b></button>`;
     return `<div class="qrow">${habitDays() ? "" : `<a class="qmini" href="#/food" style="--hue:var(--h-orange)">${I.check}<b>Food habit</b></a>`}
-      ${q('id="mvloga" style="--hue:var(--h-blue)"', I.walk, "Log a walk")}${q('id="rough" style="--hue:var(--h-pink)"', I.heart, "Rough day?")}${q('data-winq="" style="--hue:var(--h-gold)"', I.star, "Log a win")}</div>`;
+      ${q('id="mvloga" style="--hue:var(--h-blue)"', I.walk, "Log a walk")}${q('id="rough" style="--hue:var(--h-pink)"', I.heart, "Tough moment")}${q('data-winq="" style="--hue:var(--h-gold)"', I.star, "Log a win")}</div>`;
   }
   function winPrompt() {
     if (strengthCount() < 2) return "";
@@ -4157,7 +4265,7 @@
   routes.food = () => {
     const cur = S.habit && S.habit.id, done = new Set(S.habitsDone || []);
     app.innerHTML = `${header("Food and health", "One small change at a time", { back: "#/foodlog" })}
-      <div class="card tight row between" style="gap:10px"><span class="small">Had a rough day with food?</span><button class="btn small ghost" id="rough2">I need a reset</button></div>
+      <div class="card tight"><b class="small">Food on your mind?</b><div class="row wrap" style="gap:8px;margin-top:8px"><button class="btn small primary grow" id="urge2">I'm about to give in</button><button class="btn small ghost grow" id="rough2">I already did</button></div></div>
       <div class="card tight row between" style="gap:10px"><span class="small">${inHolidaySeason() ? "Parties, potlucks, and eating out" : "Eating out, travel, and the holidays"}</span><a class="btn small ghost" href="#/holiday">See the tips</a></div>
       <a class="card tight row between" href="#/recipes" style="text-decoration:none;color:inherit;gap:10px"><span class="small">Simple recipes with a shopping list</span><span class="btn small ghost">Open</span></a>
       <div class="card foodlogcard"><div class="row between"><h3 style="margin:0">${I.fork} Food log</h3><span class="pill">Optional</span></div>
@@ -4174,7 +4282,7 @@
         <details class="tips"><summary>Had weight loss surgery?</summary><div class="in small"><p>Follow your surgical team's eating plan first. The habits here can fit alongside it, but your team's guidance comes first, especially in the first year.</p></div></details>
         <details class="tips"><summary>Struggling with food and emotions?</summary><div class="in small"><p>A lot of us eat to cope with stress, grief, or loneliness. That's not a character flaw. Talk to someone you trust, ask for prayer in the forum, and if it feels bigger than you, a counselor can help. There's no shame in it.</p></div></details>
         <p class="tiny muted" style="margin:10px 0 0">This is general information, not medical advice. Your doctor knows your situation best.</p></div>`;
-    $("#rough2").onclick = roughDay;
+    $("#rough2").onclick = roughDay; $("#urge2").onclick = urgeHelp;
     $("#fmenu").onclick = () => photoHelp("menu");
     $$("[data-hpick]").forEach(b => b.onclick = () => { if (S.habit && S.habit.id) S.habitsDone = [...new Set([...(S.habitsDone || []), S.habit.id])]; S.habit = { id: b.dataset.hpick, start: todayISO(), days: [] }; save(); toast("Got it. One week, one habit."); go("#/today"); });
   };
@@ -4460,7 +4568,7 @@
     const p = P() || {}, lb = currentWeight(), rest = restingPerDay(); if (!lb || !rest) return null;
     const days = Number((S.plan || {}).strengthDays || 0) + Number((S.plan || {}).moveDays || 0);
     const keep = Math.round(rest * Math.min(1.5, 1.2 + 0.05 * days) / 10) * 10;
-    const lose = (p.goals || []).includes("lose") || !(p.goals || []).length;
+    const lose = !S.settings.keep && ((p.goals || []).includes("lose") || !(p.goals || []).length);
     const floor = p.sex === "male" ? 1500 : p.sex === "female" ? 1200 : 1400;
     const cut = Math.min(500, Math.round(keep * 0.2));
     const cal = lose ? Math.max(floor, Math.round((keep - cut) / 10) * 10) : keep;
@@ -5861,7 +5969,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 82</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 83</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
