@@ -810,7 +810,7 @@
     const fn = routes[name] || routes.today;
     const showTabs = !["welcome", "disclaimer", "setup", "workout", "story", "install"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
-    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions"].includes(name) && a.dataset.r === "partners") || (["food", "holiday", "foodweek"].includes(name) && a.dataset.r === "foodlog")));
+    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions", "walks"].includes(name) && a.dataset.r === "partners") || (["food", "holiday", "foodweek"].includes(name) && a.dataset.r === "foodlog")));
     window.scrollTo(0, 0);
     // A short rise-in when you move to a different page, but not when the same page redraws itself.
     const fresh = h !== lastRoute;
@@ -1100,6 +1100,7 @@
       ${recapCard()}
       <div id="dtoday"></div>
       <div id="ptoday"></div>
+      <div id="wtoday"></div>
       <div id="ctoday"></div>
       ${moveTodayCard()}
       ${dailyCard(dailyDevo()) || verseCard(v)}
@@ -1124,7 +1125,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInbox(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = urgeHelp; bindDevoShare(); partnersToday(); challengesToday(); devoToday();
+    bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInbox(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = urgeHelp; bindDevoShare(); partnersToday(); challengesToday(); walksToday(); devoToday();
     if (!S.settings.tour) setTimeout(() => { if ((location.hash === "#/today" || location.hash === "") && !$(".modal-bg")) tour(); }, 600);
     else setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
@@ -5161,7 +5162,7 @@
     if (!(await communityReady("Challenges", "challenges"))) return;
     let r; try { r = await api("challenges"); } catch (e) { app.innerHTML = `${header("Challenges")}${commTabs("challenges")}<div class="card">${esc(e.message)}</div>`; return; }
     const live = r.challenges.filter(c => c.end >= r.today), past = r.challenges.filter(c => c.end < r.today);
-    app.innerHTML = `${header("Challenges", "Stronger together")}${commTabs("challenges")}
+    app.innerHTML = `${header("Challenges", "Stronger together")}${commTabs("challenges")}${walkLink}
       ${r.admin ? `<button class="btn primary block" id="chnew" style="margin-bottom:14px">${I.plus} Start a church challenge</button>` : ""}
       ${live.length ? live.map(c => challengeCard(c, r.today)).join("") : `<div class="card"><h3>No challenge running right now</h3><p class="small muted" style="margin:0">${r.admin ? "When the church is ready, start one here. Everyone who joins adds to one shared total." : "When the church starts one, it'll show up here and you'll get a heads up if reminders are on."}</p></div>`}
       ${past.length ? `<p class="lbl">Recently finished</p>${past.map(c => challengeCard(c, r.today)).join("")}` : ""}
@@ -5174,6 +5175,66 @@
     placeJourneys(app);
   };
   let chCache = null, chAt = 0;
+
+  // ---------- Walks together, in person ----------
+  let wkCache = null, wkAt = 0;
+  const walkLink = `<a class="card tight row between wklink" href="#/walks"><span class="wkic">${I.walk}</span><span class="grow"><b>Walk together</b><span class="tiny muted" style="display:block">Meet up in person</span></span><i class="chev"></i></a>`;
+  const walkDate = at => new Date(at * 1000).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const walkTime = at => new Date(at * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  function walkCard(w, admin) {
+    const on = !!w.me, begun = w.at * 1000 <= Date.now(), others = w.going - w.me, d = new Date(w.at * 1000);
+    const count = !w.going ? "Be the first to say you're coming." : on && !others ? "You're in. Know somebody who'd come along?" : on ? `You and ${others} ${others === 1 ? "other" : "others"} are coming.` : `${w.going} ${w.going === 1 ? "person is" : "people are"} coming.`;
+    return `<div class="card wkcard${w.cancelled ? " off" : ""}"><div class="wktop"><div class="wkday"><span>${d.toLocaleDateString("en-US", { month: "short" })}</span><b>${d.getDate()}</b></div><div class="grow"><h3>${esc(w.title)}</h3><p class="small muted">${walkDate(w.at)} at ${walkTime(w.at)}</p></div></div>
+      ${w.cancelled ? `<div class="banner warn small" style="margin:12px 0 0">This walk was called off.</div>` : `<p class="small" style="margin:12px 0 0"><b>${esc(w.place)}</b> <a class="nowrap" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(w.place)}">Open map</a></p>
+      ${w.note ? `<p class="small" style="margin:6px 0 0">${esc(w.note).replace(/\n/g, "<br>")}</p>` : ""}
+      <button class="btn ${on ? "" : "primary"} block" data-wkgo="${w.id}" data-on="${on ? 1 : 0}" style="margin-top:12px">${on ? `${I.check} I'm coming` : "I'm coming"}</button>
+      ${on ? `<p class="tiny muted" style="margin:6px 0 0;text-align:center">Tap again if you can't make it.</p>` : ""}
+      ${begun && on ? `<button class="btn ghost block" data-wklog style="margin-top:8px">Log this walk</button>` : ""}
+      ${w.going ? `<details class="tips" style="margin-top:12px"><summary>${count}</summary><div class="in small">${w.names.map(esc).join(", ")}${w.going > w.names.length ? `, and ${w.going - w.names.length} more` : ""}</div></details>` : `<p class="small muted" style="margin:10px 0 0">${count}</p>`}`}
+      ${admin && !w.cancelled && !begun ? `<div class="row wrap" style="gap:8px;margin-top:12px"><button class="btn small ghost grow" data-wked="${w.id}">Edit</button><button class="btn small ghost grow" data-wkoff="${w.id}">Call it off</button></div>` : ""}</div>`;
+  }
+  routes.walks = async () => {
+    if (!(await communityReady("Walk together", "challenges"))) return;
+    const top = header("Walk together", "Meet up in person", { back: "#/challenges" });
+    let r; try { r = await api("walks"); wkCache = r; wkAt = Date.now(); } catch (e) { app.innerHTML = `${top}<div class="card">${esc(e.message)}</div>`; return; }
+    app.innerHTML = `${top}${r.admin ? `<button class="btn primary block" id="wknew" style="margin-bottom:14px">${I.plus} Plan a walk</button>` : ""}
+      ${r.walks.length ? r.walks.map(w => walkCard(w, r.admin)).join("") : `<div class="card"><h3>No walks planned yet</h3><p class="small muted" style="margin:0">${r.admin ? "Pick a time and a place, and everyone hears about it." : "When one's on the calendar, it'll show up here. You'll get a heads up too if reminders are on."}</p></div>`}
+      <p class="tiny muted">Go at your own pace, and bring water. Approved members can see where the walk is and who's coming.</p>`;
+    if ($("#wknew")) $("#wknew").onclick = () => walkForm();
+    $$("[data-wkgo]").forEach(b => b.onclick = async () => { const on = b.dataset.on !== "1"; b.disabled = true; try { await api("walk_go", { id: Number(b.dataset.wkgo), on }); wkCache = null; if (on) { confetti(); buzz(30); } toast(on ? "See you there." : "Thanks for letting us know. Catch the next one."); routes.walks(); } catch (e) { b.disabled = false; toast(e.message); } });
+    $$("[data-wklog]").forEach(b => b.onclick = () => logActivity());
+    $$("[data-wked]").forEach(b => b.onclick = () => walkForm(r.walks.find(w => String(w.id) === b.dataset.wked)));
+    $$("[data-wkoff]").forEach(b => b.onclick = async () => { if (!confirm("Call off this walk? Everyone who's coming gets told.")) return; try { await api("admin_walk_cancel", { id: Number(b.dataset.wkoff) }); wkCache = null; toast("Called off. We let them know."); routes.walks(); } catch (e) { toast(e.message); } });
+  };
+  function walkForm(w = {}) {
+    const two = n => String(n).padStart(2, "0"), d = w.at ? new Date(w.at * 1000) : (() => { const x = new Date(); x.setDate(x.getDate() + ((6 - x.getDay() + 7) % 7 || 7)); x.setHours(9, 0, 0, 0); return x; })();
+    modal(`<h2>${w.id ? "Edit the walk" : "Plan a walk"}</h2>
+      <label class="field"><span>Name</span><input type="text" id="wkt" maxlength="60" value="${esc(w.title || "")}" placeholder="Saturday morning walk"></label>
+      <div class="twocol"><label class="field"><span>Day</span><input type="date" id="wkd" value="${isoOf(d)}" min="${todayISO()}"></label><label class="field"><span>Time</span><input type="time" id="wkh" value="${two(d.getHours())}:${two(d.getMinutes())}"></label></div>
+      <label class="field"><span>Where to meet</span><input type="text" id="wkp" maxlength="120" value="${esc(w.place || "")}" placeholder="Place name and address"></label>
+      <label class="field"><span>Anything people should know (optional)</span><textarea id="wkn" maxlength="400" rows="3" placeholder="How far, parking, strollers welcome">${esc(w.note || "")}</textarea></label>
+      <button class="btn primary block" id="wksave">${w.id ? "Save changes" : "Post it and tell everyone"}</button><p class="tiny muted" style="margin:8px 0 0">${w.id ? "If you change the time or place, everyone who's coming gets told." : "People who say they're coming get a reminder a few hours ahead."}</p>`, (bg, close) => {
+      $("#wksave", bg).onclick = async () => {
+        const at = new Date(`${$("#wkd", bg).value}T${$("#wkh", bg).value}`); if (isNaN(at)) return toast("Pick a day and time.");
+        const b = $("#wksave", bg); b.disabled = true; let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* the server has a default */ }
+        try { await api("admin_walk_save", { id: w.id, title: $("#wkt", bg).value, place: $("#wkp", bg).value, note: $("#wkn", bg).value, at: at.toISOString(), tz }); wkCache = null; close(); toast(w.id ? "Saved." : "It's posted. Everyone with reminders on just heard about it."); routes.walks(); } catch (e) { b.disabled = false; toast(e.message); }
+      };
+    });
+  }
+  // The next walk shows on Today for two weeks ahead, until they say no thanks.
+  async function walksToday() {
+    if (!$("#wtoday") || !S.community.token || !isApproved() || !navigator.onLine) return;
+    try {
+      if (!wkCache || Date.now() - wkAt > 300000) { wkCache = await api("walks"); wkAt = Date.now(); }
+      const now = Date.now() / 1000, w = wkCache.walks.find(x => x.at > now - 3600 && x.at < now + 14 * 86400 && (x.cancelled ? x.me : true) && String(S.settings.walkSeen) !== x.id + (x.cancelled ? "x" : "")), box = $("#wtoday");
+      if (!w || !box) return;
+      const day = isoOf(new Date(w.at * 1000)), when = day === todayISO() ? "Today" : day === plusDays(todayISO(), 1) ? "Tomorrow" : walkDate(w.at);
+      box.innerHTML = `<div class="card tight wktoday"><a class="row between" href="#/walks"><span class="wkic">${I.walk}</span><span class="grow"><b>${esc(w.title)}</b><span class="tiny muted" style="display:block">${w.cancelled ? "This walk was called off." : `${when} at ${walkTime(w.at)}${w.me ? ". You're coming." : ""}`}</span></span><i class="chev"></i></a>
+        ${w.me && !w.cancelled ? "" : `<div class="row wrap" style="gap:8px;margin-top:10px">${w.cancelled ? "" : `<button class="btn small primary grow" id="wtgo">I'm coming</button>`}<button class="btn small ghost grow" id="wtno">${w.cancelled ? "Got it" : "Not this time"}</button></div>`}</div>`;
+      if ($("#wtgo")) $("#wtgo").onclick = async e => { e.target.disabled = true; try { await api("walk_go", { id: w.id, on: true }); w.me = 1; w.going++; confetti(); toast("See you there."); walksToday(); } catch (x) { e.target.disabled = false; toast(x.message); } };
+      if ($("#wtno")) $("#wtno").onclick = () => { S.settings.walkSeen = w.id + (w.cancelled ? "x" : ""); save(); box.innerHTML = ""; walksToday(); };
+    } catch (e) { /* quiet on Today */ }
+  }
   async function challengesToday() {
     const box = $("#ctoday"); if (!box || !S.community.token || !isApproved() || !navigator.onLine) return;
     try {
@@ -5969,7 +6030,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 83</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 84</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
