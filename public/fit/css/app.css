@@ -1364,3 +1364,64 @@ button.exnote { cursor: pointer; }
 .check input:checked + .shopt { text-decoration: line-through; color: var(--muted); }
 @media (min-width: 760px) { .reclist { grid-template-columns: 1fr 1fr; } }
 .flip { display: grid; transform: rotate(90deg); }
+
+/* v81: how it felt, finisher sets, balance, strength check, calendar, finish screen, movement */
+.feelbtns { display: flex; gap: 6px; margin-top: 6px; }
+.feelbtns button { flex: 1; min-height: 44px; padding: 6px 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.feelbtns button.on { background: var(--accent); border-color: var(--accent); color: var(--onacc); }
+.feelrow { margin: 4px 0 10px; }
+.timer b.fq1 { font-size: .9rem; color: var(--text); min-width: 0; }
+.timer.feelonly { align-items: flex-start; }
+.timer.feelonly b { font-size: .95rem; color: var(--text); min-width: 0; }
+.burn { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 9px 11px; border-radius: 12px; font-size: .86rem; background: color-mix(in srgb, var(--h-orange) 14%, var(--card2)); }
+.burn svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--h-orange); }
+.burn .linkbtn { display: block; padding: 8px 0 2px; text-align: left; }
+.set.dropset .n { font-size: .72rem; color: var(--h-orange); }
+.balbox { margin-top: 14px; padding: 12px; border-radius: 16px; background: var(--card2); }
+.balrow { margin-top: 10px; }
+.balrow .row { gap: 8px; }
+.balbar { display: flex; gap: 2px; height: 10px; margin-top: 4px; }
+.balbar i { display: block; min-width: 3px; border-radius: 4px; background: var(--h-blue); }
+.balbar i + i { background: var(--h-teal); }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.trio .jtile { flex-direction: column; justify-content: flex-start; align-items: center; text-align: center; gap: 6px; font: inherit; cursor: pointer; position: relative; }
+.trio .jtile b { font-size: .82rem; overflow-wrap: anywhere; }
+.trio .pic { color: var(--hue); background: color-mix(in srgb, var(--hue) 20%, transparent); }
+.duedot { position: absolute; top: -8px; right: -3px; padding: 2px 6px; border-radius: 99px; font-size: .62rem; font-weight: 800; background: var(--accent); color: var(--onacc); }
+html.ts2 .trio, html.ts3 .trio, html.easy .trio { grid-template-columns: 1fr; }
+html.ts2 .trio .jtile, html.ts3 .trio .jtile, html.easy .trio .jtile { flex-direction: row; text-align: left; gap: 12px; }
+html.ts2 .duedot, html.ts3 .duedot, html.easy .duedot { position: static; margin-left: auto; font-size: .8rem; }
+.ckclock { font: 800 3rem/1.1 var(--display); text-align: center; margin: 14px 0; font-variant-numeric: tabular-nums; color: var(--accent); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
+.cal > i { font-style: normal; font-size: .72rem; font-weight: 700; color: var(--muted); text-align: center; }
+.cday { aspect-ratio: 1; min-height: 40px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 12px; border: 2px solid transparent; background: var(--card2); color: var(--muted); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.cday svg { width: 14px; height: 14px; }
+.cday:disabled { opacity: .35; cursor: default; }
+.cday.str, .calleg i.str { background: color-mix(in srgb, var(--h-green) 34%, var(--card)); }
+.cday.act, .calleg i.act { background: color-mix(in srgb, var(--h-blue) 34%, var(--card)); }
+.cday.both, .calleg i.both { background: linear-gradient(135deg, color-mix(in srgb, var(--h-green) 40%, var(--card)) 50%, color-mix(in srgb, var(--h-blue) 40%, var(--card)) 50%); }
+.cday.str, .cday.act, .cday.both { color: var(--text); }
+.cday.now { border-color: var(--muted); }
+.cday.sel { border-color: var(--text); }
+.calleg { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 10px; }
+.calleg span { display: inline-flex; align-items: center; gap: 5px; }
+.calleg i { width: 14px; height: 14px; border-radius: 4px; }
+.caldet { margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--card2); }
+.finmap { position: relative; max-width: 270px; margin: -34px auto 10px; }
+.finmap svg { max-height: 190px; }
+.finmap figcaption { display: none; }
+.finchk { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: var(--onacc); box-shadow: 0 0 26px color-mix(in srgb, var(--green) 55%, transparent); }
+.finchk svg { width: 24px; height: 24px; }
+main { overflow-x: clip; }
+@keyframes litUp { 0% { opacity: .12; filter: none; } 60% { opacity: 1; filter: brightness(1.7); } 100% { opacity: 1; } }
+@keyframes pgFwd { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+@keyframes pgBwd { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+@keyframes sheetUp { from { transform: translateY(36px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes openIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.easy) .lit .mm:not(.m0) { animation: litUp .7s ease-out both; }
+  html:not(.easy) main.enter[data-dir="fwd"] > * { animation-name: pgFwd; }
+  html:not(.easy) main.enter[data-dir="bwd"] > * { animation-name: pgBwd; }
+  html:not(.easy) .modal { animation: sheetUp .26s cubic-bezier(.2,.8,.2,1); }
+  html:not(.easy) details[open] > .in, html:not(.easy) details[open] > .fold-in, html:not(.easy) details[open] > .hin { animation: openIn .22s ease-out; }
+}
