@@ -1255,7 +1255,6 @@ html.easy .badgehero.shine .medal::after, html.easy .eart .er1 { animation: none
 .ycard .tiny { color: var(--muted); }
 .ycic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--h-gold) 25%, transparent); color: var(--h-gold); }
 .ycic svg { width: 22px; height: 22px; }
-.ycard .chev { width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); flex: none; }
 .ystory { position: fixed; inset: 0; z-index: 45; color: #fff; display: flex; flex-direction: column; padding: calc(14px + var(--safe-t)) 22px calc(24px + var(--safe-b)); cursor: pointer; user-select: none; -webkit-user-select: none;
   background: radial-gradient(120% 70% at 85% 10%, color-mix(in srgb, var(--hue) 70%, transparent), transparent 60%), radial-gradient(90% 60% at 0% 100%, color-mix(in srgb, var(--hue) 45%, transparent), transparent 65%), #07090b; transition: background .4s; }
 .ybars { display: flex; gap: 4px; }
@@ -1434,3 +1433,29 @@ main { overflow-x: clip; }
 .pollres { margin-top: 8px; }
 .pollbar { height: 8px; margin-top: 3px; border-radius: 4px; background: var(--card2); overflow: hidden; }
 .pollbar i { display: block; height: 100%; border-radius: 4px; background: var(--h-blue); }
+
+/* v83: Today cleanup, tough moment, keeping it off */
+.fweek .fwn { margin: 2px 0 10px; }
+@media (max-width: 899px) { nav.tabs { gap: 2px; } nav.tabs a, html.ts1 nav.tabs a, html.ts2 nav.tabs a, html.ts3 nav.tabs a { font-size: clamp(9.5px, 2.65vw, 11.5px); padding-left: 1px; padding-right: 1px; } }
+.ugring { position: relative; width: 190px; height: 190px; margin: 8px auto 14px; }
+.ugring svg { width: 100%; height: 100%; }
+.ugring .ttrk { fill: none; stroke: var(--card2); stroke-width: 6; }
+.ugring .tarc { fill: none; stroke: var(--h-pink); stroke-width: 6; stroke-linecap: round; }
+.ugring::before { content: ""; position: absolute; inset: 24px; border-radius: 50%; background: color-mix(in srgb, var(--h-pink) 18%, transparent); transform: scale(.72); transition: transform 6s ease-in-out; }
+.ugring.in::before { transform: scale(1); transition-duration: 4s; }
+.ugring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.ugring b { font: 800 2.1rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.ugring span { font-size: .85rem; color: var(--muted); font-weight: 650; }
+.keeprow { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--card2); }
+.wband { fill: var(--accent); opacity: .16; }
+.lmgrid a.lmi { color: var(--text); text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .ugring::before { transition: none; transform: none; } }
+html.easy .ugring::before { transition: none; transform: none; }
+.ugring .tarc { filter: none; }
+.week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.week .wd { min-width: 0; }
+.week .wd .dn, .week .wd .dt { font-size: clamp(9px, 2.5vw, 12px); letter-spacing: 0; white-space: nowrap; }
+.week .wd i { width: min(100%, 44px); height: auto; aspect-ratio: 1; box-sizing: border-box; }
+.week .wd.today i { box-shadow: none; }
+.week .wd i { line-height: 1; font-size: clamp(13px, 4vw, 18px); overflow: hidden; }
+.week .wd.today i { outline-offset: -1px; }
