@@ -1425,3 +1425,12 @@ main { overflow-x: clip; }
   html:not(.easy) .modal { animation: sheetUp .26s cubic-bezier(.2,.8,.2,1); }
   html:not(.easy) details[open] > .in, html:not(.easy) details[open] > .fold-in, html:not(.easy) details[open] > .hin { animation: openIn .22s ease-out; }
 }
+
+/* v82: replies to notes and the question of the month */
+.fbreply { margin: 8px 0; padding: 10px 12px; border-radius: 4px 14px 14px 14px; background: color-mix(in srgb, var(--h-blue) 14%, var(--card2)); overflow-wrap: anywhere; }
+.fbreply.fresh { outline: 2px solid var(--h-blue); }
+.pollopts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 8px; }
+.pollopts .btn { white-space: normal; }
+.pollres { margin-top: 8px; }
+.pollbar { height: 8px; margin-top: 3px; border-radius: 4px; background: var(--card2); overflow: hidden; }
+.pollbar i { display: block; height: 100%; border-radius: 4px; background: var(--h-blue); }
