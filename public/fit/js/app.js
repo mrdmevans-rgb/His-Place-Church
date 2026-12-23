@@ -1031,7 +1031,7 @@
       <h3>Terms of use</h3>
       <ul><li>You must be 18 or older to use ${APP}.</li><li>Use the community with kindness. No harassment, shaming, hate, sexual content, spam, selling, or medical claims. Group owners can remove posts and members, and anyone can report a post.</li><li>Don't share anything you wouldn't want your group to see. Never post private medical details about someone else.</li><li>We can remove content or accounts that break these rules.</li><li>These terms may be updated. Continuing to use the app means you accept the current version.</li></ul>
       <h3>Privacy</h3>
-      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. An email is optional. If you add one, it's used for sign-in links and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. If the app breaks on your phone, it sends us the error, the page, and the kind of phone, without your name or anything you typed. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
+      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. An email is optional. If you add one, it's used for sign-in links, to tell you when you're approved, and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. If the app breaks on your phone, it sends us the error, the page, and the kind of phone, without your name or anything you typed. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
       <p class="tiny">Last updated ${new Date(2026, 11, 23).toLocaleDateString()}</p></div>`;
   };
 
@@ -1141,6 +1141,7 @@
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}`;
     const flagged = screeningFlags(p).length ? `<div class="banner warn"><b>Doctor first.</b> Your health check flagged something worth asking about. Please get clearance before you push hard. <a href="#/legal">Safety info</a></div>` : "";
     if (simple()) app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
+      ${approvedCard()}
       ${replyCard()}
       ${annCard()}
       ${pollCard()}
@@ -1155,6 +1156,7 @@
       <p class="tiny muted" style="text-align:center">This is the simple view. <button class="linkbtn tiny" id="sfull">Show me everything</button></p>
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
     else app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
+      ${approvedCard()}
       ${replyCard()}
       ${annCard()}
       ${pollCard()}
@@ -1209,7 +1211,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInbox(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = urgeHelp; bindDevoShare(); partnersToday(); challengesToday(); walksToday(); devoToday();
+    bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindApproved(); bindInbox(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = urgeHelp; bindDevoShare(); partnersToday(); challengesToday(); walksToday(); devoToday();
     if (!S.settings.tour && !simple()) setTimeout(() => { if ((location.hash === "#/today" || location.hash === "") && !$(".modal-bg")) tour(); }, 600);
     else setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
@@ -4089,7 +4091,7 @@
         };
       });
     });
-    $$("[data-appr]").forEach(b => b.onclick = async () => { try { await api("admin_approve", { user_id: b.dataset.appr }); toast("Approved."); again(); } catch (e) { toast(e.message); } });
+    $$("[data-appr]").forEach(b => b.onclick = async () => { try { b.disabled = true; const r = await api("admin_approve", { user_id: b.dataset.appr }); toast(r.already ? "Somebody already approved them." : r.push && r.mail ? "Approved. They got a notification and an email." : r.push ? "Approved. They got a notification." : r.mail ? "Approved. We emailed them." : "Approved. We couldn't notify or email them, so let them know yourself if you can."); again(); } catch (e) { toast(e.message); } });
     $$("[data-deny]").forEach(b => b.onclick = async () => { if (!confirm(`Deny ${b.dataset.name}? Their account will be removed.`)) return; try { await api("admin_deny", { user_id: b.dataset.deny }); toast("Removed."); again(); } catch (e) { toast(e.message); } });
     $$("[data-hide2]").forEach(b => b.onclick = async () => { const [k, x, h] = b.dataset.hide2.split(":"); try { await api("admin_hide", { kind: k, id: x, hidden: h === "1" }); again(); } catch (e) { toast(e.message); } });
     $$("[data-res]").forEach(b => b.onclick = async () => { try { await api("admin_resolve", { id: b.dataset.res }); again(); } catch (e) { toast(e.message); } });
@@ -5472,6 +5474,28 @@
   // A reply to a note they sent, and the question of the month. Both leave Today once they're answered or read.
   function inbox() { try { const x = JSON.parse(localStorage.getItem("renewed.inbox") || "null"); return x && S.community.token && S.community.user && x.u === S.community.user.id ? x : {}; } catch (e) { return {}; } }
   function inboxDrop(k) { const x = inbox(); x[k] = null; try { localStorage.setItem("renewed.inbox", JSON.stringify(x)); } catch (e) { } }
+  // While somebody waits to be approved, Today says so. Once they're in, it welcomes them and shows what just opened up.
+  function approvedCard() {
+    const u = S.community.user; if (!S.community.token || !u || u.suspended) return "";
+    if (!isApproved()) {
+      if (!S.settings.waiting) { S.settings.waiting = 1; save(); }
+      return `<div class="card tight small" id="waitcard"><b>We got your sign up.</b> Somebody from the church will approve it soon. You don't have to wait to work out, so go ahead and get started.</div>`;
+    }
+    if (!S.settings.waiting) return "";
+    return `<div class="card glow" id="incard"><div class="vlabel">You've been approved</div><h3>You're in, ${esc(P().name || u.display)}</h3><p class="small">Partners, the forum, groups, and church challenges are open to you now.</p><div id="inch"></div>
+      <div class="row"><button class="btn grow" id="inpart">Find a partner</button><button class="btn ghost grow" id="inok">Got it</button></div></div>`;
+  }
+  function bindApproved() {
+    if (!$("#incard")) return;
+    const done = () => { S.settings.waiting = 0; save(); };
+    $("#inok").onclick = () => { done(); render(); };
+    $("#inpart").onclick = () => { done(); go("#/partners"); };
+    loadChallenges().then(r => {
+      const box = $("#inch"), c = r.challenges.filter(x => x.end >= r.today && !x.joined).sort((a, b) => a.start < b.start ? -1 : 1)[0]; if (!box || !c) return;
+      box.innerHTML = `<p class="small"><b>${esc(c.title)}</b> ${c.start > r.today ? `starts ${fmtDate(c.start)}` : "is going on right now"}, and we'd love to have you.</p><button class="btn primary block" id="injoin" style="margin-bottom:10px">Join the challenge</button>`;
+      $("#injoin").onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await api("challenge_join", { id: c.id }); c.joined = 1; c.people++; confetti(); box.innerHTML = `<div class="small cdin" style="margin:0 0 12px">${I.check}<span>You joined ${esc(c.title)}.</span></div>`; challengesToday(); } catch (x) { b.disabled = false; toast(x.message); } };
+    }).catch(() => { /* the card still works without it */ });
+  }
   function replyCard() {
     const r = inbox().reply; if (!r) return "";
     return `<div class="card glow" id="replycard"><div class="vlabel">A reply for you</div><h3>${esc(r.from)} wrote you back</h3><p class="small muted">You wrote: "${esc(r.body.length > 90 ? r.body.slice(0, 87).trimEnd() + "..." : r.body)}"</p><p style="white-space:pre-wrap">${esc(r.reply)}</p>
@@ -5728,6 +5752,12 @@
       if ($("#wtno")) $("#wtno").onclick = () => { S.settings.walkSeen = w.id + (w.cancelled ? "x" : ""); save(); box.innerHTML = ""; walksToday(); };
     } catch (e) { /* quiet on Today */ }
   }
+  let chBusy = null;
+  async function loadChallenges() {
+    if (chCache && Date.now() - chAt < 300000) return chCache;
+    if (!chBusy) chBusy = api("challenges").then(r => { chAt = Date.now(); return (chCache = r); }).finally(() => { chBusy = null; });
+    return chBusy;
+  }
   const daysTo = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
   // A challenge that hasn't started yet: how many days are left, and a way to join early.
   function countdownCard(c, today) {
@@ -5739,8 +5769,7 @@
   async function challengesToday() {
     const box = $("#ctoday"); if (!box || !S.community.token || !isApproved() || !navigator.onLine) return;
     try {
-      if (!chCache || Date.now() - chAt > 300000) { chCache = await api("challenges"); chAt = Date.now(); }
-      const r = chCache, live = r.challenges.filter(c => c.end >= r.today && c.start <= r.today);
+      const r = await loadChallenges(), live = r.challenges.filter(c => c.end >= r.today && c.start <= r.today);
       if (!$("#ctoday")) return;
       const soon = r.challenges.filter(c => c.start > r.today && daysTo(r.today, c.start) <= 21 && (c.joined || S.settings.chSkip !== c.id)).sort((a, b) => a.start < b.start ? -1 : 1)[0];
       const next = soon ? countdownCard(soon, r.today) : "", mine = live.find(c => c.joined), c = mine || live[0];
@@ -6534,7 +6563,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 89</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 90</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -6621,7 +6650,7 @@
     box.innerHTML = `<div class="seg" style="margin-bottom:14px"><button data-m="up" class="${mode === "up" ? "on" : ""}">Create account</button><button data-m="in" class="${mode === "in" ? "on" : ""}">Sign in</button></div>
       ${mode === "up" ? `<label class="field"><span>Display name (what partners and the forum see)</span><input type="text" id="cd" maxlength="40" value="${esc(P().name || "")}"></label>` : ""}
       <label class="field"><span>Username</span><input type="text" id="cu" maxlength="24" autocapitalize="none" autocomplete="username" placeholder="letters, numbers, underscores"></label>
-      ${mode === "up" ? `<label class="field"><span>Email (optional, only used if you forget your password)</span><input type="email" id="cem" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>` : ""}
+      ${mode === "up" ? `<label class="field"><span>Email (optional, so we can tell you when you're approved and help if you forget your password)</span><input type="email" id="cem" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>` : ""}
       ${mode === "up" ? `<label class="field"><span>A little about you (helps us approve your account)</span><input type="text" id="cnote" maxlength="300" placeholder="Your name, your church, or how you heard about us"></label>` : ""}
       <label class="field"><span>Password</span><input type="password" id="cp" autocomplete="${mode === "up" ? "new-password" : "current-password"}" placeholder="at least 8 characters"></label>
       ${mode === "up" ? `<label class="check"><input type="checkbox" id="cadult"><span>I'm 18 or older and agree to the <a href="#/legal">terms, community rules, and privacy policy</a>.</span></label><p class="tiny muted">Add an email and you can get a sign-in link if you forget your password. No email? A church admin can send you one.</p>` : ""}
@@ -6637,7 +6666,7 @@
         btn.disabled = true;
         const r = await api(mode === "up" ? "register" : "login", body);
         S.community = { token: r.token, user: r.user, group: null }; save(false);
-        if (mode === "up") { try { localStorage.removeItem("renewed.invite"); } catch (e) {} }
+        if (mode === "up") { S.settings.waiting = 1; try { localStorage.removeItem("renewed.invite"); } catch (e) {} }
         await syncPull(true);
         onDone(mode);
       } catch (e) { toast(e.message); } finally { btn.disabled = false; }

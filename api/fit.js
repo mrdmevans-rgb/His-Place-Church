@@ -550,7 +550,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
     const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
     const off = `${SITE}/api/fit?a=mail_off&u=${t.id}&k=${mailKey(t.id)}`
-    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
+    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
     return {
       from: `Renewed Strength <${addr}>`, to: [t.email], subject: title,
       headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
@@ -1157,14 +1157,28 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       }
       case 'admin_approve': {
         const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
-        await run(db.from('fit_users').update({ status: 'approved' }).eq('id', id).eq('status', 'pending'))
-        await pushTo([id], { title: "You're in", body: 'Your Renewed Strength account was approved. Partners, the forum, and groups are open to you now.', url: '/fit/#/partners', tag: 'approved' })
+        const now = await run(db.from('fit_users').update({ status: 'approved' }).eq('id', id).eq('status', 'pending').select('id, display, email, push_prefs, tz'))
+        // Two admins can tap Approve at the same time. Only the first one sends the welcome.
+        if (!now.length) return json(res, 200, { ok: true, already: 1 })
+        const t = now[0]
+        // Once somebody's approved, a hiccup sending the news should never look like the approval failed.
+        const pushedTo = await pushTo([id], { title: "You're in", body: 'Your Renewed Strength account was approved. Partners, the forum, and groups are open to you now.', url: '/fit/#/today', tag: 'approved' }).catch(() => 0)
+        let mailedTo = 0
+        if (t.email && prefsOf(t).mail) {
+          try {
+            const today = localNow(t.tz).iso
+            const ch = (await run(db.from('fit_challenges').select('title, start_date').gte('end_date', today).order('start_date', { ascending: true }).limit(1)))[0]
+            const when = ch && new Date(ch.start_date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
+            const more = !ch ? '' : ch.start_date > today ? ` We've also got a church challenge coming up called ${ch.title}. It starts ${when}, and you can join from your Today screen.` : ` We're in the middle of a church challenge called ${ch.title}, and there's still time to join from your Today screen.`
+            mailedTo = (await sendEmails([coachEmail(t, "You're in", `Hi ${t.display}. Your Renewed Strength account has been approved, so partners, the forum, groups, and church challenges are open to you now.${more} We're glad you're here.`, 'approved')])).sent || 0
+          } catch (e) { console.error('approval email:', e?.message || e) }
+        }
         const inv = await run(db.from('fit_config').select('value').eq('key', 'invite:' + id).maybeSingle())
         if (inv) {
           const who = await run(db.from('fit_users').select('display, username').eq('id', id).maybeSingle())
-          if (who) await pushTo([parseInt(inv.value, 10)], { title: `${who.display} is in`, body: `Your invite worked. Want to be accountability partners? Their username is @${who.username}.`, url: '/fit/#/partners', tag: 'invite' })
+          if (who) await pushTo([parseInt(inv.value, 10)], { title: `${who.display} is in`, body: `Your invite worked. Want to be accountability partners? Their username is @${who.username}.`, url: '/fit/#/partners', tag: 'invite' }).catch(() => {})
         }
-        return json(res, 200, { ok: true })
+        return json(res, 200, { ok: true, push: pushedTo ? 1 : 0, mail: mailedTo ? 1 : 0 })
       }
       case 'admin_deny': {
         const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
