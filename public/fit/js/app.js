@@ -755,9 +755,10 @@
     modal(`<h2>Take a break</h2><p class="small muted">Life happens. While you're on a break, reminders stop and your streak is protected. When you come back, the app helps you ease back in.</p>
       <div class="seg" id="bwhy" style="flex-wrap:wrap">${BREAK_WHY.map(([k, l], i) => `<button class="btn small ${i ? "ghost" : "primary"}" data-bw="${k}">${l}</button>`).join("")}</div>
       <label class="field" style="margin-top:12px"><span>For how long?</span><select id="blen"><option value="3">3 days</option><option value="7" selected>1 week</option><option value="14">2 weeks</option><option value="21">3 weeks</option><option value="28">4 weeks</option></select></label>
+      <button class="linkbtn small" id="bkaway" style="margin-bottom:8px">Traveling but still want to work out? Build one around what's there.</button>
       <p class="tiny muted">You can come back early or add more time.</p>
       <button class="btn primary block" id="bgo">Start my break</button>`, (bg, close) => {
-      let why = "sick";
+      let why = "sick"; $("#bkaway", bg).onclick = () => { close(); awayModal(); };
       $$("[data-bw]", bg).forEach(b => b.onclick = () => { why = b.dataset.bw; $$("[data-bw]", bg).forEach(x => x.className = "btn small " + (x === b ? "primary" : "ghost")); });
       $("#bgo", bg).onclick = () => {
         const t = todayISO(), n = Number($("#blen", bg).value) || 7;
@@ -1087,7 +1088,7 @@
       ${!doneToday && !brk ? tiredCard() : ""}
       ${!doneToday && (going || (!brk && isDay && !moveDay)) ? upNext : ""}
       ${!doneToday && !going && !brk && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><div class="row"><button class="btn primary grow" id="logmove">Log activity</button>${pwLink()}</div></div>` : ""}
-      ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>
+      ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p><button class="btn block" data-stretch style="margin-bottom:10px">${I.heart} Do a guided stretch</button>
           <div class="row"><button class="btn grow" id="restwalk">${I.walk} Take a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div></div>` : ""}
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a day to log or move a workout.</p></div>
@@ -1393,7 +1394,9 @@
     modal(`<h2>My workouts</h2><p class="small muted">Build your own from the exercise library. They count toward your week, and your regular plan picks up right where you left it.</p>
       ${L.length ? `<ul class="list">${L.map(m => `<li><div class="row between" style="gap:10px"><div class="grow"><b>${esc(m.name)}</b><div class="tiny muted">${m.items.length} exercise${m.items.length === 1 ? "" : "s"}${m.fin ? " plus a finisher" : ""}, about ${customMins(m)} min</div></div><button class="btn small ghost" data-mwedit="${m.id}" aria-label="Edit ${esc(m.name)}">Edit</button><button class="btn small primary" data-mwgo="${m.id}" aria-label="Start ${esc(m.name)}">Start</button></div></li>`).join("")}</ul>` : ""}
       <button class="btn ${L.length ? "" : "primary "}block" id="mwnew" style="margin-top:12px">${I.plus} Build a workout</button>
-      <button class="btn block" id="mwcirc" style="margin-top:8px">${I.bolt} Circuit day, a timed trip around your equipment</button>`, (bg, close) => {
+      <button class="btn block" id="mwcirc" style="margin-top:8px">${I.bolt} Circuit day, a timed trip around your equipment</button>
+      <button class="btn block" id="mwaway" style="margin-top:8px">${I.walk} Somewhere else today? Use what's there</button>`, (bg, close) => {
+      $("#mwaway", bg).onclick = () => { close(); awayModal(); };
       $("#mwcirc", bg).onclick = () => { close(); circuitModal(); };
       $$("[data-mwgo]", bg).forEach(b => b.onclick = () => { if (openCustom(b.dataset.mwgo)) close(); });
       $$("[data-mwedit]", bg).forEach(b => b.onclick = () => { close(); buildModal(b.dataset.mwedit); });
@@ -1487,7 +1490,7 @@
     return out;
   }
   function ownedFor(ex) {
-    const W = myW(); if (!W || !ex) return null; const own = P().equipment || [];
+    const W = myW(); if (!W || !ex || (S.active && S.active.away && location.hash.startsWith("#/workout"))) return null; const own = P().equipment || [];
     for (const opt of ex.eq) {
       if (opt.includes("landmine")) continue;
       if (opt.includes("barbell")) { const t = barTotals(); if (t) return { kind: "barbell", list: t }; continue; }
@@ -1599,7 +1602,7 @@
   }
   function nextStep(it) {
     const ex = EX[it.id], p = P();
-    if (!ex || it.pull || ex.pattern === "pullup" || comebackOn() || easyWeek()) return null;
+    if (!ex || (S.active && S.active.away) || it.pull || ex.pattern === "pullup" || comebackOn() || easyWeek()) return null;
     const hp = holdPlan(it);
     if (hp) return hp.secs > hp.base ? { text: `Your last two workouts held ${hp.secs - 5} seconds or more on every set, so today's goal is ${hp.secs} seconds${hp.sides > 1 ? " each side" : ""}.`, voice: `Your holds are getting longer, so today's goal is ${hp.secs} seconds.` } : null;
     if (it.time || !it.reps || weightTip(it) || Planner.program(p)) return null;
@@ -2036,6 +2039,7 @@
   let circInt = null;
   function stopCircuit() { clearInterval(circInt); circInt = null; const el = $(".circ"); if (el) el.remove(); document.body.style.overflow = ""; keepAwake(false); }
   window.addEventListener("hashchange", () => { if ($(".circ")) stopCircuit(); });
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-stretch]")) stretchModal(); });
   function runCircuit(st, T) {
     stopCircuit(); endRest(); stopCardio(); stopHold(); clearMid(); keepAwake(true);
     const RC = 2 * Math.PI * 44, t0 = Date.now(), total = st.length * T.rounds, call = x => { if (S.settings.circVoice !== false) say(x, true); };
@@ -2086,6 +2090,174 @@
       const b = $(".cring b", el); if (b) b.textContent = t;
       if (phase === "on" && !half && sides(id()) && t <= Math.floor(len / 2)) { half = true; call("Switch sides."); buzz(120); }
       else if (t <= 3) call(String(t));
+    }, 200);
+  }
+
+  // ---------- Fix a workout after it's saved ----------
+  // Personal bests and lift goals are worked out again afterward, so a typo doesn't leave a record nobody can beat.
+  function rebuildBests(ids, from) {
+    const old = (S.wins || []).filter(w => w.key === "pb" && ids.includes(w.ex) && w.date >= from), best = {}, nu = [];
+    S.sessions.filter(ss => ss.type === "strength").slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).forEach(ss => (ss.items || []).forEach(it => {
+      const lb = topLb(it); if (!ids.includes(it.id) || !lb || !EX[it.id]) return;
+      if (best[it.id] && lb > best[it.id] && ss.date >= from) nu.push({ date: ss.date, key: "pb", ex: it.id, text: `New best: ${EX[it.id].name} at ${lb} lb, up from ${best[it.id]} lb` });
+      best[it.id] = Math.max(best[it.id] || 0, lb);
+    }));
+    const same = (a, b) => a.date === b.date && a.ex === b.ex && a.text === b.text, gone = old.filter(w => !nu.some(n => same(n, w)));
+    S.wins = (S.wins || []).filter(w => !gone.includes(w)).concat(nu.filter(n => !old.some(w => same(n, w))).map(n => Object.assign({ id: uid() }, n)));
+    S.deleted = [...(S.deleted || []), ...gone.map(w => w.id)];
+    const g = liftGoal();
+    if (g && ids.includes(g.id)) {
+      const b = best5(g.id);
+      if (g.hit && b < g.lb) {
+        const w = (S.wins || []).filter(x => x.key === "liftgoal" && x.date === g.hit); S.wins = S.wins.filter(x => !w.includes(x)); S.deleted = [...S.deleted, ...w.map(x => x.id)]; delete g.hit;
+      } else if (!g.hit) { const ss = S.sessions.filter(x => x.date >= g.at && best5(g.id, [x]) >= g.lb)[0]; if (ss) goalHit(ss); }
+    }
+  }
+  function fixEntry(k, id) {
+    const src = (k === "s" ? S.sessions : S.activities).find(x => x.id === id); if (!src) return;
+    const d = JSON.parse(JSON.stringify(src)), items = k === "s" && !d.circuit ? d.items || [] : [], wasBig = Math.max(0, ...items.map(topLb));
+    modal(`<h2>Fix this one</h2><p class="small muted">${esc(k === "s" ? wName(d) : d.kind)}. Change anything that got typed wrong. Your totals and bests get worked out again when you save.</p>
+      <div class="twocol"><label class="field"><span>Date</span><input type="date" id="edate" value="${esc(d.date)}" max="${todayISO()}"></label><label class="field"><span>Minutes</span><input type="number" id="emin" inputmode="numeric" min="1" max="600" value="${Number(d.minutes) || ""}"></label></div>
+      <div id="eitems"></div>
+      ${k === "s" ? `<label class="field"><span>Notes</span><textarea id="enote" maxlength="500" rows="2">${esc(d.notes || "")}</textarea></label>` : ""}
+      <button class="btn primary block" id="esave">Save changes</button><button class="btn ghost block" data-close style="margin-top:8px">Cancel</button>`, (bg, close) => {
+      const draw = () => {
+        $("#eitems", bg).innerHTML = items.map((it, i) => { const e = EX[it.id], t = e && e.dose && e.dose.time; return `<div class="edx"><b>${esc(e ? e.name : it.id)}</b>
+          <div class="sethdr"><span>Set</span><span>${t ? "Seconds" : "Reps"}</span><span>Weight lb</span><span></span></div>
+          ${(it.sets || []).map((s, j) => `<div class="set"><span class="n">${j + 1}</span><input type="number" inputmode="numeric" min="0" max="999" aria-label="Set ${j + 1} ${t ? "seconds" : "reps"}" data-e="${i}:${j}:reps" value="${Number(s.reps) || ""}" placeholder="0"><input type="number" inputmode="decimal" min="0" max="1500" aria-label="Set ${j + 1} weight" data-e="${i}:${j}:lb" value="${Number(s.lb) || ""}" placeholder="0"><button class="done" data-ex="${i}:${j}" aria-label="Remove set ${j + 1}">${I.close}</button></div>`).join("")}
+          <button class="btn small ghost" data-ea="${i}">+ Set</button></div>`; }).join("");
+        $$("[data-e]", bg).forEach(x => x.oninput = () => { const [i, j, f] = x.dataset.e.split(":"); items[i].sets[j][f] = Math.max(0, Number(x.value) || 0); });
+        $$("[data-ex]", bg).forEach(x => x.onclick = () => { const [i, j] = x.dataset.ex.split(":"); items[i].sets.splice(j, 1); draw(); });
+        $$("[data-ea]", bg).forEach(x => x.onclick = () => { const L = items[x.dataset.ea].sets, z = L[L.length - 1] || { reps: 0, lb: 0 }; if (L.length >= 15) return; L.push({ reps: z.reps || 0, lb: z.lb || 0 }); draw(); });
+      };
+      draw();
+      $("#esave", bg).onclick = () => {
+        const date = $("#edate", bg).value, m = Math.round(Number($("#emin", bg).value) || 0);
+        if (!date || date > todayISO()) return toast("Pick a date that's already happened.");
+        if (m < 1 || m > 600) return toast("Minutes should be between 1 and 600.");
+        const top = Math.max(0, ...items.map(topLb)); if (top > 600 && top > wasBig && !confirm(`${top} lb is a lot of weight. Is that right?`)) return;
+        d.date = date; d.minutes = m; if ($("#enote", bg)) d.notes = $("#enote", bg).value.trim();
+        const ids = [...new Set(items.concat(src.items || []).map(x => x.id))], from = date < src.date ? date : src.date;
+        items.forEach(it => { it.sets = it.sets.filter(s => Number(s.reps) || Number(s.lb)); }); if (items.length) d.items = items.filter(it => it.sets.length);
+        if (k === "s") { S.sessions = S.sessions.map(x => x.id === id ? d : x).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); if (ids.length) rebuildBests(ids, from); }
+        else S.activities = S.activities.map(x => { if (x.id !== id) return x; if (d.cal && src.minutes !== m) delete d.cal; return d; });
+        save(); close(); toast("Fixed. Your totals are up to date."); render();
+      };
+    });
+  }
+
+  // ---------- Working out somewhere else today ----------
+  // One workout built around what's there. Their plan, equipment list and rotation stay the same.
+  const gearP = () => { const A = S.active; return A && A.away ? Object.assign({}, P(), { equipment: A.away }) : P(); };
+  const awayTxt = a => a.length ? andList(a.map(k => Planner.gearName(k))) : "just your bodyweight";
+  function awayModal() {
+    let on = new Set(S.settings.awayGear || ["chair"]), mins = [15, 20, 30, 45].includes(S.plan.minutes) ? S.plan.minutes : 30;
+    modal(`<h2>Somewhere else today?</h2><p class="small muted">Tap what's there, and today's workout gets built around it. Nothing on your regular plan or equipment list changes.</p>
+      <div class="wchips" id="awg">${EQUIPMENT.map(e => `<button class="wchip${on.has(e.id) ? " on" : ""}" data-aw="${e.id}" role="checkbox" aria-checked="${on.has(e.id)}">${esc(e.label.replace(/ \(.*\)$/, "").replace(/ with safety arms$/, ""))}</button>`).join("")}</div>
+      <p class="lbl">How long have you got?</p><div class="seg">${[15, 20, 30, 45].map(m => `<button data-am="${m}" class="${m === mins ? "on" : ""}" aria-pressed="${m === mins}">${m} min</button>`).join("")}</div>
+      <p class="tiny muted">Nothing there? Leave them all off and you'll get bodyweight moves. Try new machines light first, and ask someone on staff if you're not sure how one works.</p>
+      <button class="btn primary block" id="awgo">Build my workout</button><button class="btn ghost block" data-close style="margin-top:8px">Never mind</button>`, (bg, close) => {
+      $$("[data-aw]", bg).forEach(b => b.onclick = () => { const k = b.dataset.aw, y = !on.has(k); y ? on.add(k) : on.delete(k); b.classList.toggle("on", y); b.setAttribute("aria-checked", y); });
+      $$("[data-am]", bg).forEach(b => b.onclick = () => { mins = Number(b.dataset.am); $$("[data-am]", bg).forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); });
+      $("#awgo", bg).onclick = () => { if (!startAway([...on], mins)) return; close(); if (location.hash.startsWith("#/workout")) render(); else go("#/workout"); };
+    });
+  }
+  function startAway(gear, mins) {
+    const p = P(), t = Planner.tune(p), keep = ["chair_start", "grandkid_ready", "walk_with_me"].includes(t.program);
+    const q = Object.assign({}, p, { equipment: gear, minutes: mins, tune: Object.assign({}, t, { gearOff: [], gearByDay: false, program: keep ? t.program : "" }) }), label = nextLabel();
+    let w = planWorkout(q, Object.assign({}, S.plan, { minutes: mins }), label, week()); if (keep && mins <= 20) w = trimWorkout(w, mins);
+    if (!w.items.length) { toast("Nothing fits that equipment along with your health answers. Try adding a sturdy chair."); return false; }
+    if (!activeSafe()) return false;
+    endRest(); S.settings.awayGear = gear;
+    S.active = { id: uid(), date: todayISO(), label, week: week(), startedAt: Date.now(), warm: [], w, short: 0, mins, away: gear, prog: "",
+      items: w.items.concat(w.pullup ? [w.pullup] : []).map(it => ({ id: it.id, sets: Array.from({ length: it.sets }, () => ({ reps: "", lb: "", done: false })) })) };
+    save(); return true;
+  }
+
+  // ---------- Guided stretch ----------
+  // [name, what to do, seconds, both sides, where, body parts it isn't good for, in the short version]
+  const STRETCHES = [
+    ["Slow breathing", "Sit tall with both feet flat. Breathe in through your nose, then let it out slowly through your mouth.", 30, 0, "both", [], 1],
+    ["Neck stretch", "Let one ear drop toward your shoulder. Keep both shoulders down, and don't pull on your head.", 20, 1, "both", [], 1],
+    ["Shoulder rolls", "Roll your shoulders up, back, and down. Make slow, easy circles.", 30, 0, "both", [], 1],
+    ["Shoulder stretch", "Bring one arm across your chest and hold it there gently with the other.", 20, 1, "both", ["shoulders"], 0],
+    ["Upper back hug", "Give yourself a hug, round your upper back, and breathe into the space between your shoulder blades.", 30, 0, "both", ["shoulders"], 0],
+    ["Wrist stretch", "Hold one arm out, palm up, and use your other hand to ease the fingers back.", 20, 1, "chair", ["wrists"], 0],
+    ["Seated twist", "Sit tall and turn gently to one side. Rest a hand on the chair, but don't yank yourself around.", 20, 1, "chair", ["back"], 1],
+    ["Side reach", "Raise one arm and lean a little to the other side. Keep both hips on the seat.", 20, 1, "chair", ["back", "shoulders"], 0],
+    ["Back of your thigh", "Scoot to the front of the chair. Put one leg out straight with the heel down, sit tall, and lean forward from your hips.", 25, 1, "both", ["back"], 1],
+    ["Hip stretch", "Cross one ankle over the other knee and sit tall. Lean forward a little only if it feels good.", 25, 1, "chair", ["hips", "knees"], 1],
+    ["Ankle circles", "Lift one foot and draw slow circles with your toes. Go the other way halfway through.", 20, 1, "chair", [], 1],
+    ["Calf stretch", "Put your hands on a wall. Step one foot back, press the heel down, and keep that knee straight.", 25, 1, "stand", ["balance"], 1],
+    ["Chest opener", "Stand in a doorway with your forearms on the frame, and step through until you feel your chest stretch.", 30, 0, "stand", ["shoulders", "balance"], 1],
+    ["Long back stretch", "Put your hands on a counter, walk your feet back, and let your chest sink between your arms.", 30, 0, "stand", ["back", "shoulders", "balance"], 0],
+    ["Front of your thigh", "Hold a sturdy chair. Bend one knee and bring your heel toward your backside, only as far as it goes easily.", 20, 1, "stand", ["knees", "balance"], 0],
+    ["Front of your hip", "Hold a sturdy chair. Step one foot back, bend both knees a little, and tuck your hips under.", 25, 1, "stand", ["hips", "knees", "balance"], 1]
+  ].map(x => ({ n: x[0], how: x[1], secs: x[2] * (x[3] ? 2 : 1), sides: !!x[3], where: x[4], not: x[5], core: !!x[6] }));
+  const STR_GAP = 8;
+  function stretchList(where, mins) {
+    const lim = P() && P().limits || [], fit = STRETCHES.filter(s => (s.where === "both" || s.where === where) && !s.not.some(k => lim.includes(k))), full = mins * 60;
+    const time = L => L.reduce((n, s) => n + s.secs + STR_GAP, 0), out = new Set();
+    fit.slice().sort((a, b) => b.core - a.core).forEach(s => { if (time([...out, s]) <= full + 20) out.add(s); });
+    const list = fit.filter(s => out.has(s)); return { list, mins: Math.max(1, Math.round(time(list) / 60)) };
+  }
+  function stretchModal() {
+    const lim = P() && P().limits || [], sit = lim.includes("seated") || lim.includes("balance"); let where = sit ? "chair" : S.settings.strWhere || "chair", mins = S.settings.strMins || 5;
+    modal(`<div id="sbox"></div>`, (bg, close) => {
+      const draw = () => {
+        const L = stretchList(where, mins);
+        $("#sbox", bg).innerHTML = `<h2>Guided stretch</h2><p class="small muted">Slow and easy, with a voice to walk you through it. Good for rest days, stiff mornings, or after a workout.</p>
+          <div class="seg">${[5, 10].map(m => `<button data-sm="${m}" class="${m === mins ? "on" : ""}" aria-pressed="${m === mins}">${m} min</button>`).join("")}</div>
+          ${sit ? "" : `<div class="seg" style="margin-top:8px">${[["chair", "In a chair"], ["stand", "Standing"]].map(([k, l]) => `<button data-sw="${k}" class="${k === where ? "on" : ""}" aria-pressed="${k === where}">${l}</button>`).join("")}</div>`}
+          <p class="small" style="margin:12px 0"><b>${L.list.length} stretches, about ${L.mins} ${L.mins === 1 ? "minute" : "minutes"}.</b> ${where === "stand" ? "You'll need a wall, a sturdy chair, and a doorway nearby." : "All you need is a sturdy chair without wheels."}</p>
+          <details class="wrow"><summary><b>See the stretches</b></summary><ul class="list">${L.list.map(s => `<li><b class="small">${esc(s.n)}</b><div class="small muted">${esc(s.how)}</div></li>`).join("")}</ul></details>
+          <label class="check"><input type="checkbox" id="cvoice" ${S.settings.circVoice === false ? "" : "checked"}><span>Read them out loud</span></label>
+          <p class="small muted">Stretch until you feel a gentle pull, never pain. Don't bounce, and keep breathing. If you've had surgery on a joint, stick to what your doctor or therapist okayed.</p>
+          <button class="btn primary block big" id="sgo">${I.play} Start stretching</button><button class="btn ghost block" data-x style="margin-top:8px">Not now</button>`;
+        $$("[data-sm]", bg).forEach(b => b.onclick = () => { mins = S.settings.strMins = Number(b.dataset.sm); save(); draw(); });
+        $$("[data-sw]", bg).forEach(b => b.onclick = () => { where = S.settings.strWhere = b.dataset.sw; save(); draw(); });
+        $("#cvoice", bg).onchange = e => { S.settings.circVoice = e.target.checked; save(); };
+        $("[data-x]", bg).onclick = () => close();
+        $("#sgo", bg).onclick = () => { close(); runStretch(L.list); };
+      };
+      draw();
+    });
+  }
+  function runStretch(list) {
+    stopCircuit(); endRest(); stopCardio(); stopHold(); clearMid(); keepAwake(true);
+    const RC = 2 * Math.PI * 44, t0 = Date.now(), call = x => { if (S.settings.circVoice !== false) say(x, true); };
+    const el = document.createElement("div"); el.className = "circ calm"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Guided stretch"); document.body.appendChild(el); document.body.style.overflow = "hidden";
+    let k = 0, phase = "off", len = STR_GAP, endAt = Date.now() + len * 1000, shown = len, paused = 0, lost = 0, half = false, done = 0;
+    const now = () => paused || Date.now(), s = () => list[k];
+    const ring = () => { const a = $(".tarc", el); if (a) a.style.strokeDashoffset = (RC * (1 - Math.max(0, endAt - now()) / (len * 1000))).toFixed(1); };
+    const word = () => paused ? "Paused" : phase === "off" ? "Get into position" : s().sides ? (half ? "Second side" : "First side") : "Hold and breathe";
+    const toggle = on => { if (on === !!paused) return; if (on) paused = Date.now(); else { endAt += Date.now() - paused; lost += Date.now() - paused; paused = 0; } draw(); };
+    const draw = () => {
+      el.dataset.phase = phase;
+      el.innerHTML = `<div class="small muted">Stretch ${k + 1} of ${list.length}</div><div class="cdots" aria-hidden="true">${list.map((_, i) => `<i class="${i < k ? "on" : i === k ? "cur" : ""}"></i>`).join("")}</div>
+        <div class="cring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ttrk" cx="50" cy="50" r="44"/><circle class="tarc" cx="50" cy="50" r="44" stroke-dasharray="${RC.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><b role="timer">${shown}</b></div>
+        <div class="cmove"><span class="cword">${word()}</span><h2>${esc(s().n)}</h2><p>${esc(s().how)}</p></div>
+        <div class="cbtns"><button class="btn" id="cpause">${paused ? "Resume" : "Pause"}</button><button class="btn ghost" id="cskip">Skip</button><button class="btn ghost" id="cend">End</button></div>`;
+      ring();
+      $("#cpause", el).onclick = () => toggle(!paused);
+      $("#cskip", el).onclick = () => { if (paused) toggle(false); next(false); };
+      $("#cend", el).onclick = () => { toggle(true); if (confirm(done ? "End here? What you've done will be saved." : "End this stretch?")) finish(); };
+    };
+    const set = (ph, secs) => { phase = ph; len = secs; endAt = Date.now() + secs * 1000; shown = secs; half = false; draw(); };
+    const next = counted => { if (counted) done++; if (k + 1 >= list.length) return finish(); k++; set("off", STR_GAP); call(`${s().n}. ${s().how}`); };
+    const finish = () => {
+      const mins = Math.max(1, Math.round((now() - t0 - lost) / 6e4)); stopCircuit(); if (!done) return;
+      call("That's it. Nice and easy. Well done.");
+      if (S.active && S.active.items.some(r => r.sets.some(x => x.done))) return toast("Nice stretch. Go ahead and finish your workout.");
+      S.activities.push({ id: uid(), date: todayISO(), kind: "Stretching", minutes: mins, effort: "easy", met: actRow("Stretching")[1] }); save();
+      toast(`Logged. ${mins} ${mins === 1 ? "minute" : "minutes"} of stretching.`); render();
+    };
+    draw(); call(`Let's loosen up. ${s().n}. ${s().how}`);
+    circInt = setInterval(() => {
+      if (paused) return; ring(); const t = Math.max(0, Math.ceil((endAt - Date.now()) / 1000)); if (t === shown) return; shown = t;
+      if (t <= 0) return phase === "on" ? next(true) : (set("on", s().secs), buzz(60));
+      if (phase === "on" && !half && s().sides && t <= len / 2) { half = true; draw(); call("Now the other side."); buzz(60); }
+      const b = $(".cring b", el); if (b) b.textContent = t;
     }, 200);
   }
 
@@ -2202,7 +2374,8 @@
       <div class="wsteps${focus ? " focus" : ""}" id="wsteps">
       <section class="wstep" data-step="0"><div class="card wready">
         <div class="wrhead"><h2>Get ready</h2><span class="small muted">${all.length} exercises, about ${A.short || A.mins || S.plan.minutes || 30} min</span></div>
-        ${A.items.some(r => r.sets.some(x => x.done)) ? "" : `<div class="shortrow">${A.short ? `<span class="small muted">Trimmed to about ${A.short} minutes.</span><button class="linkbtn small" id="fullw">Back to the full workout</button>` : `${A.custom ? `<button class="linkbtn small" id="planw">Do my plan workout instead</button>` : `<button class="btn small ghost" id="shortw">${I.clock} Short on time?</button>`}`}<button class="btn small ghost" id="myw">${I.dumbbell} My workouts</button></div>`}
+        ${A.items.some(r => r.sets.some(x => x.done)) ? "" : `<div class="shortrow">${A.short ? `<span class="small muted">Trimmed to about ${A.short} minutes.</span><button class="linkbtn small" id="fullw">Back to the full workout</button>` : `${A.custom || A.away ? `<button class="linkbtn small" id="planw">Do my plan workout instead</button>` : `<button class="btn small ghost" id="shortw">${I.clock} Short on time?</button>`}`}<button class="btn small ghost" id="myw">${I.dumbbell} My workouts</button></div>`}
+        ${A.away ? `<p class="small muted" style="margin:0 0 10px">Built around what you picked: ${esc(awayTxt(A.away))}.</p>` : ""}
         <details class="wrow wstop"${newish ? " open" : ""}><summary><b>Stop for chest pain, dizziness, or sharp pain</b></summary><p class="small"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</p></details>
         ${p.limitNote ? `<div class="banner info small"><b>Your note:</b> ${esc(p.limitNote)}</div>` : ""}
         ${S.settings.superset && !w.comeback && w.items.length > 1 ? `<div class="banner info small"><b>Supersets are on.</b> Exercises 1 and 2 go back to back with no rest between them, then you rest. Same for 3 and 4. Turn it off in Settings, Workouts.</div>` : ""}
@@ -2218,7 +2391,7 @@
         <div class="ex-ttl"><span class="pill">Finisher</span><h3 style="margin-top:6px">${esc(EX[w.cardio.id].name)}</h3><div class="small muted">${esc(w.cardio.note)}</div></div></div><div class="ex-body">${(() => { const c = cardioPlan(w.cardio); return c ? `<button class="btn primary block" id="cardioGo" style="margin:4px 0 10px">${I.clock} ${esc(c.label)}</button>` : ""; })()}${tips(EX[w.cardio.id])}
         <label class="check"><input type="checkbox" id="cardioDone" ${A.cardioDone ? "checked" : ""}><span>Done</span></label></div></div></section>` : ""}
       <section class="wstep" data-step="${steps - 1}">
-      <div class="card"><h3>Cool down</h3><ul class="small" style="padding-left:20px;margin:0">${Planner.COOLDOWN.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
+      <div class="card"><h3>Cool down</h3><ul class="small" style="padding-left:20px;margin:0">${Planner.COOLDOWN.map(x => `<li>${esc(x)}</li>`).join("")}</ul><button class="btn small ghost block" data-stretch style="margin-top:10px">${I.heart} Guided stretch</button></div>
       ${verseCard(v, "Keep going")}
       <button class="btn primary block big" id="finish">${I.check} Finish workout</button>
       ${A.custom ? "" : `<button class="btn block" id="quick2" style="margin-top:10px">Did this one already without the app? Log it as done</button>`}
@@ -2635,19 +2808,20 @@
   // Modify an exercise for pain, mobility, or variety. Works inside a workout (today or from now on) and from the plan page.
   function adjustModal(id, ctx = {}) {
     const ex = EX[id]; const inWorkout = ctx.idx != null;
-    let part = null, scope = ctx.dislike ? "always" : "today", dislike = !!ctx.dislike;
+    const away = inWorkout && !!(S.active && S.active.away);
+    let part = null, scope = ctx.dislike && !away ? "always" : "today", dislike = !!ctx.dislike;
     modal(`${chip(ex)}<h2 style="margin-top:8px">Change ${esc(ex.name)}</h2>
       <div class="banner info small">Working muscles and mild soreness are normal. Sharp pain, pain in a joint, or pain that changes how you move means stop. If it keeps happening, a physical therapist can show you what's safe for your body.</div>
       <p class="lbl">What's going on?</p>
       <div class="row wrap" id="parts" style="gap:6px"><button class="btn small ${dislike ? "ghost" : "primary"}" data-part="">Too hard, or I want something different</button><button class="btn small ${dislike ? "primary" : "ghost"}" data-part="dislike">I just don't like this one</button>${PARTS.map(([k, l]) => `<button class="btn small ghost" data-part="${k}">${k === "seated" || k === "floor" || k === "balance" ? esc(l) : "It bothers my " + esc(l.toLowerCase())}</button>`).join("")}</div>
       <div id="remember"></div>
-      ${inWorkout ? `<p class="lbl">Change it for</p><div class="seg" id="scope"><button class="${scope === "today" ? "on" : ""}" data-scope="today">Today only</button><button class="${scope === "always" ? "on" : ""}" data-scope="always">From now on</button></div>` : `<p class="small muted" style="margin-top:12px">Changes here stick for every workout from now on. You can undo them on the Plan page.</p>`}
+      ${away ? "" : inWorkout ? `<p class="lbl">Change it for</p><div class="seg" id="scope"><button class="${scope === "today" ? "on" : ""}" data-scope="today">Today only</button><button class="${scope === "always" ? "on" : ""}" data-scope="always">From now on</button></div>` : `<p class="small muted" style="margin-top:12px">Changes here stick for every workout from now on. You can undo them on the Plan page.</p>`}
       <div id="opts"></div>
       ${inWorkout ? `<button class="btn ghost block" id="skip" style="margin-top:12px">Skip it today</button>` : `<button class="btn ghost block" id="drop" style="margin-top:12px">Take it out of my plan</button>`}`, (bg, close) => {
       const remember = () => { const r = $("#rem", bg); if (r && r.checked && part) { const p = P(); p.limits = [...new Set([...(p.limits || []), part])]; } };
       const choose = newId => {
         remember();
-        const always = !inWorkout || scope === "always";
+        const always = !away && (!inWorkout || scope === "always");
         if (always && inWorkout) swapForGood(id, newId);
         else if (always) tuneSet(t => { const key = Object.keys(t.swap).find(k => t.swap[k] === id) || id; t.swap[key] = newId; t.avoid = t.avoid.filter(x => x !== newId); });
         if (inWorkout) { if (!S.active) startSession(nextLabel()); swapInSession(ctx.idx, newId); }
@@ -2655,7 +2829,7 @@
         if (inWorkout) rerenderAt(ctx.idx); else render();
       };
       const draw = () => {
-        const alts = Planner.alternatives(P(), id, part || undefined);
+        const alts = Planner.alternatives(inWorkout ? gearP() : P(), id, part || undefined);
         const easier = alts.find(e => e.id === ex.easier), harder = alts.find(e => e.id === ex.harder);
         const rest = alts.filter(e => e !== easier && e !== harder);
         const row = (e, tag) => `<li><div class="libitem"><img loading="lazy" src="${thumb(e.videos[0].id)}" alt=""><div class="grow"><b>${esc(e.name)}</b><div class="small muted">${tag ? `<span class="pill ${tag[1]}">${tag[0]}</span> ` : ""}${LVL[e.lvl]}</div></div>
@@ -2667,7 +2841,7 @@
         $("#remember", bg).innerHTML = part && !has ? `<label class="check"><input type="checkbox" id="rem"><span>Work around my ${esc(partName(part).toLowerCase())} in every workout from now on</span></label>` : "";
       };
       const setScope = v => { scope = v; $$("[data-scope]", bg).forEach(x => x.classList.toggle("on", x.dataset.scope === v)); };
-      $$("[data-part]", bg).forEach(b => b.onclick = () => { dislike = b.dataset.part === "dislike"; part = dislike ? null : (b.dataset.part || null); $$("[data-part]", bg).forEach(x => x.className = "btn small " + (x === b ? "primary" : "ghost")); if (dislike) setScope("always"); draw(); });
+      $$("[data-part]", bg).forEach(b => b.onclick = () => { dislike = b.dataset.part === "dislike"; part = dislike ? null : (b.dataset.part || null); $$("[data-part]", bg).forEach(x => x.className = "btn small " + (x === b ? "primary" : "ghost")); if (dislike && !away) setScope("always"); draw(); });
       $$("[data-scope]", bg).forEach(b => b.onclick = () => setScope(b.dataset.scope));
       if ($("#skip", bg)) $("#skip", bg).onclick = () => { remember(); const r = S.active.items[ctx.idx]; r.skip = true; r.skipWhy = dislike ? "dislike" : part ? "hurt" : "other"; save(); close(); rerenderAt(ctx.idx); };
       if ($("#drop", bg)) $("#drop", bg).onclick = () => {
@@ -2966,7 +3140,7 @@
       ${comebackOn() ? `<div class="banner info small"><b>Comeback week</b> until ${fmtDate(S.comeback.until)}. Everything below is 2 sets and a little easier. Your full plan comes back after.</div>` : ""}
       ${readyBanner()}
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><button class="btn small" id="qlog">${I.check} Log a workout</button></div>${tracker()}
-        <button class="btn small ghost block" id="myw" style="margin-top:12px">${I.dumbbell} My workouts${myWorkouts().length ? ` (${myWorkouts().length})` : ", build your own"}</button><button class="btn small ghost block" id="circgo" style="margin-top:8px">${I.bolt} Circuit day</button>
+        <button class="btn small ghost block" id="myw" style="margin-top:12px">${I.dumbbell} My workouts${myWorkouts().length ? ` (${myWorkouts().length})` : ", build your own"}</button><div class="planbtns"><button class="btn small ghost" id="circgo">${I.bolt} Circuit day</button><button class="btn small ghost" id="strgo">${I.heart} Guided stretch</button><button class="btn small ghost" id="awaygo">${I.walk} Somewhere else today</button></div>
         <div class="row wrap" style="margin-top:12px"><span class="pill green">${S.plan.strengthDays} strength days</span>${S.plan.moveDays ? `<span class="pill blue">${S.plan.moveDays} move day${S.plan.moveDays > 1 ? "s" : ""}</span>` : ""}<span class="pill">${S.plan.minutes} min</span>${S.plan.bmi ? `<span class="pill">BMI ${S.plan.bmi}</span>` : ""}</div></div>
       ${fold("prog", "Program", `${esc(prog ? prog.name : "Built for me")}${prog && t.program === "my_gear" ? `, ${Planner.gearOwned(p).length - (t.gearOff || []).filter(k => Planner.gearOwned(p).includes(k)).length} of ${Planner.gearOwned(p).length} pieces of equipment` : ""}`, `<div class="row between"><p class="lbl" style="margin:0">Your program</p><button class="btn small ghost" id="progmore" aria-expanded="false">Change</button></div>
         <div class="progpick closed" id="progseg" role="radiogroup" aria-label="Program">${[["", { name: "Built for me" }], ...Planner.programsFor(p)].map(([k, v]) => { const on = k ? !!prog && t.program === k : !prog, ic = PROG_ICON[k] || I.star;
@@ -3016,7 +3190,7 @@
     $$("[data-adjust]").forEach(b => b.onclick = () => adjustModal(b.dataset.adjust));
     $("#qlog").onclick = () => quickLog();
     $("#myw").onclick = () => myWorkoutsModal();
-    $("#circgo").onclick = () => circuitModal();
+    $("#circgo").onclick = () => circuitModal(); $("#strgo").onclick = () => stretchModal(); $("#awaygo").onclick = () => awayModal();
     if ($("#gearday")) $("#gearday").onclick = () => gearDayModal();
     $$("[data-set] [data-v]").forEach(b => b.onclick = () => {
       const k = b.parentElement.dataset.set, v = k === "boost" ? Number(b.dataset.v) : b.dataset.v;
@@ -3239,7 +3413,7 @@
           <div class="hin small">${[h.effort ? (typeof h.effort === "number" ? "Effort " + h.effort + " out of 10" : "Felt " + h.effort) : "", h.feel ? "Felt " + esc(h.feel.toLowerCase()) : "", h.quick ? "Logged as done" : ""].filter(Boolean).join(". ")}
           ${h.circuit ? `<div style="margin-top:6px">${circLine(h)}</div>` : ""}${h.k === "s" ? `<div style="margin-top:6px">${(h.items || []).map(it => `<div><b>${esc(EX[it.id] ? EX[it.id].name : it.id)}</b>: ${it.sets.map(s => s.reps + (s.lb ? " x " + s.lb + " lb" : "")).join(", ") || "no sets logged"}</div>`).join("")}</div>` : ""}
           ${h.notes ? `<div style="margin-top:6px"><i>${esc(h.notes)}</i></div>` : ""}${h.pain ? `<div style="color:var(--red);margin-top:6px">Noted pain</div>` : ""}
-          <button class="btn small ghost" data-del="${h.k}:${h.id}" style="margin-top:10px">Delete this entry</button></div></details>`).join("") + (hist.length > 5 ? `</div><button class="btn small ghost block" id="hshow" style="margin-top:8px">Show ${hist.length - 5} more</button>` : "") : emptyBox(I.dumbbell, "green", "Your workouts will show up here. Finish your first one and it'll be waiting for you.")}</div></div>`;
+          <div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn small" data-fix="${h.k}:${h.id}">Fix a mistake</button><button class="btn small ghost" data-del="${h.k}:${h.id}">Delete this entry</button></div></div></details>`).join("") + (hist.length > 5 ? `</div><button class="btn small ghost block" id="hshow" style="margin-top:8px">Show ${hist.length - 5} more</button>` : "") : emptyBox(I.dumbbell, "green", "Your workouts will show up here. Finish your first one and it'll be waiting for you.")}</div></div>`;
     if ($("#hshow")) $("#hshow").onclick = () => { $(".hmore").hidden = false; $("#hshow").remove(); };
     bindBadgeRow();
     $("#addw").onclick = logWeight;
@@ -3254,7 +3428,8 @@
     if ($("#sharein")) $("#sharein").onclick = () => { const l = measList(); const t = MEAS.reduce((a, [k]) => { const f = l.find(m => m[k]), z = [...l].reverse().find(m => m[k]); return f && z && f !== z ? a + (f[k] - z[k]) : a; }, 0); shareCard({ big: `${Math.round(t * 10) / 10} in`, title: "gone so far", sub: "The scale isn't the only way to measure progress." }); };
     if ($("#sharelb")) $("#sharelb").onclick = () => shareCard({ big: `${lost} lb`, title: "down so far", sub: "One workout, one meal, one day at a time." });
     $$("[data-sharebadge]").forEach(m => m.onclick = () => shareCard(badgeCard(BADGES.find(b => b.id === m.dataset.sharebadge))));
-    $$("[data-del]").forEach(b => b.onclick = () => { if (!confirm("Delete this entry?")) return; const [k, id] = b.dataset.del.split(":"); if (k === "s") S.sessions = S.sessions.filter(x => x.id !== id); else S.activities = S.activities.filter(x => x.id !== id); S.deleted = [...(S.deleted || []), id]; save(); render(); });
+    $$("[data-fix]").forEach(b => b.onclick = () => { const [k, id] = b.dataset.fix.split(":"); fixEntry(k, id); });
+    $$("[data-del]").forEach(b => b.onclick = () => { if (!confirm("Delete this entry?")) return; const [k, id] = b.dataset.del.split(":"); if (k === "s") { const ss = S.sessions.find(x => x.id === id); S.sessions = S.sessions.filter(x => x.id !== id); if (ss) rebuildBests((ss.items || []).map(x => x.id), ss.date); } else S.activities = S.activities.filter(x => x.id !== id); S.deleted = [...(S.deleted || []), id]; save(); render(); });
   };
 
   // Progress: measurements, doctor numbers, and photos share one card, each opened with a tap.
@@ -4487,17 +4662,16 @@
       <div class="card foodlogcard"><div class="row between"><h3 style="margin:0">${I.fork} Food log</h3><span class="pill">Optional</span></div>
         ${mealsList().some(e => e.date === todayISO()) ? foodSummary(todayISO()) : `<p class="small muted" style="margin:6px 0 0">Track calories, protein, carbs, and more if it helps you. Type it in, scan a barcode, or snap a photo.</p>`}
         <div class="row" style="margin-top:12px;gap:8px"><a class="btn primary grow" href="#/foodlog">Open food log</a><button class="btn grow" id="fmenu">${I.book} Menu help</button></div></div>
-      <div class="card"><h3>One habit at a time</h3><p class="small muted" style="margin:0">Counting is optional. Big diet overhauls rarely last. Pick one habit, practice it for a week, then keep it and add another. A few months from now, those small changes are just how you eat.</p></div>
-      <div class="card"><h3>Pick this week's habit</h3><ul class="list">${HABITS.map(([id, t, how, why]) => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b>${esc(t)}</b>${done.has(id) && id !== cur ? ` <span class="pill green tiny">Done before</span>` : ""}<div class="small">${esc(how)}</div><div class="tiny muted" style="margin-top:2px">${esc(why)}</div></div>
-        ${id === cur ? `<span class="pill green">This week</span>` : `<button class="btn small" data-hpick="${id}">Pick</button>`}</div></li>`).join("")}</ul></div>
-      <div class="card" id="health"><h3>Health notes</h3>
+      ${fold("habits", "Pick this week's habit", cur && HB[cur] ? `This week: ${esc(HB[cur].t || HB[cur][1])}` : "One small change at a time", `<p class="small muted" style="margin:0 0 6px">Counting is optional. Big diet overhauls rarely last. Pick one habit, practice it for a week, then keep it and add another.</p>
+        ${HABITS.map(([id, t, how, why]) => `<details class="wrow"${id === cur ? " open" : ""}><summary><b>${esc(t)}</b>${id === cur ? `<span class="pill green">This week</span>` : done.has(id) ? `<span class="pill green tiny">Done before</span>` : ""}</summary><p class="small">${esc(how)} <span class="muted">${esc(why)}</span></p>${id === cur ? "" : `<button class="btn small block" data-hpick="${id}" style="margin-bottom:12px">Pick this one</button>`}</details>`).join("")}`, "card")}
+      ${fold("fhealth", "Health notes", "Weight loss medication, diabetes, surgery, and emotions", `
         <details class="tips"><summary>On a GLP-1 or other weight loss medication?</summary><div class="in small">
           <p>Medications like semaglutide and tirzepatide can help a lot, and your workouts matter even more while you're on one. When weight comes off fast, some of it can be muscle. Strength training is one of the best ways to hold onto it.</p>
           <ul><li>Keep up your strength workouts, even short ones.</li><li>With a smaller appetite, eat your protein first.</li><li>Sip water through the day. It's easy to forget when you're not hungry.</li><li>If you feel dizzy, weak, or sick during a workout, stop and rest, and tell your doctor.</li><li>Ask your doctor or a dietitian how much protein is right for you.</li></ul></div></details>
         <details class="tips"><summary>Taking medicine for diabetes or blood pressure?</summary><div class="in small"><p>Eating differently and moving more can change how those medicines work, sometimes quickly. That's often a good sign, but it can mean your doses need adjusting. Talk to your doctor before big changes to your eating, and keep them in the loop as things improve. Keep a snack handy during workouts if you're prone to low blood sugar.</p></div></details>
         <details class="tips"><summary>Had weight loss surgery?</summary><div class="in small"><p>Follow your surgical team's eating plan first. The habits here can fit alongside it, but your team's guidance comes first, especially in the first year.</p></div></details>
         <details class="tips"><summary>Struggling with food and emotions?</summary><div class="in small"><p>A lot of us eat to cope with stress, grief, or loneliness. That's not a character flaw. Talk to someone you trust, ask for prayer in the forum, and if it feels bigger than you, a counselor can help. There's no shame in it.</p></div></details>
-        <p class="tiny muted" style="margin:10px 0 0">This is general information, not medical advice. Your doctor knows your situation best.</p></div>`;
+        <p class="tiny muted" style="margin:10px 0 0">This is general information, not medical advice. Your doctor knows your situation best.</p>`, "card")}`;
     $("#rough2").onclick = roughDay; $("#urge2").onclick = urgeHelp;
     $("#fmenu").onclick = () => photoHelp("menu");
     $$("[data-hpick]").forEach(b => b.onclick = () => { if (S.habit && S.habit.id) S.habitsDone = [...new Set([...(S.habitsDone || []), S.habit.id])]; S.habit = { id: b.dataset.hpick, start: todayISO(), days: [] }; save(); toast("Got it. One week, one habit."); go("#/today"); });
@@ -6245,7 +6419,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 87</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 88</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

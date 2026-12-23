@@ -1527,3 +1527,10 @@ html.easy .wrow summary::after { transition: none; }
 .circ .cbtns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 520px; flex: none; }
 @media (prefers-reduced-motion: reduce) { .circ .cring .tarc { transition: none; } }
 html.easy .circ .cring .tarc { transition: none; }
+
+/* v88: fixing entries, working out elsewhere, guided stretch */
+.edx { padding: 10px 0; border-top: 1px solid var(--line); margin-bottom: 4px; } .edx > b { display: block; margin-bottom: 8px; }
+.edx .set .done svg { width: 16px; height: 16px; }
+.planbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .planbtns .btn { flex: 1 1 auto; }
+#awg .wchip { min-height: 44px; text-align: left; font-size: .92rem; }
+.circ.calm[data-phase="on"] .cring .tarc { stroke: var(--h-purple); } .circ.calm[data-phase="on"] .cword { color: var(--h-purple); } .circ.calm .cdots i.cur { background: var(--h-purple); }
