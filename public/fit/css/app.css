@@ -1534,3 +1534,25 @@ html.easy .circ .cring .tarc { transition: none; }
 .planbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .planbtns .btn { flex: 1 1 auto; }
 #awg .wchip { min-height: 44px; text-align: left; font-size: .92rem; }
 .circ.calm[data-phase="on"] .cring .tarc { stroke: var(--h-purple); } .circ.calm[data-phase="on"] .cword { color: var(--h-purple); } .circ.calm .cdots i.cur { background: var(--h-purple); }
+
+/* Simple view: big tiles for the basics, and the same tiles on More. */
+.smtiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.smtile { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; min-height: 104px; padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: linear-gradient(160deg, color-mix(in srgb, var(--hue) 12%, var(--card)), var(--card) 75%); color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.smtile .pic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--hue); background: color-mix(in srgb, var(--hue) 20%, transparent); }
+.smtile .pic svg { width: 22px; height: 22px; }
+.smtile .ptxt { display: flex; flex-direction: column; gap: 3px; min-width: 0; max-width: 100%; }
+.smtile b { font-size: 1rem; line-height: 1.2; overflow-wrap: anywhere; }
+.smtile small { font-size: .78rem; line-height: 1.3; color: var(--muted); }
+html.ts2 .smtiles, html.ts3 .smtiles { grid-template-columns: 1fr; }
+html.ts2 .smtile, html.ts3 .smtile { flex-direction: row; align-items: center; min-height: 0; }
+html.simple .next .mini { display: none; }
+@media (min-width: 900px) { .smtiles { grid-template-columns: repeat(4, 1fr); } }
+
+/* A church challenge that's about to start */
+.cdown > a { color: var(--text); text-decoration: none; gap: 14px; align-items: center; }
+.cdn { flex: none; min-width: 62px; padding: 8px 6px; border-radius: 14px; text-align: center; background: color-mix(in srgb, var(--h-gold) 18%, transparent); color: var(--h-gold); }
+.cdn b { display: block; font-size: 1.7rem; line-height: 1; }
+.cdn span { font-size: .74rem; font-weight: 700; }
+.cdin { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-weight: 650; color: var(--green); }
+.cdin svg { width: 18px; height: 18px; flex: none; }
+.errmsg { font-family: ui-monospace, Menlo, monospace; overflow-wrap: anywhere; margin: 4px 0; }
