@@ -513,6 +513,51 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     })
   }
 
+  // Three notes over the life of a challenge, only to the people who joined: the morning it starts, halfway, and when the church gets there.
+  // Goes by church time, and stays between 8 in the morning and 8 at night.
+  const JOURNEY_END = { emmaus: 'Emmaus', jericho: 'Jericho', bethlehem: 'Bethlehem', damascus: 'Damascus' }
+  async function challengeNotes() {
+    const now = localNow()
+    if (now.hour < 8 || now.hour >= 20) return 0
+    // One extra day past the end, so minutes somebody logs late on the last night still count toward getting there.
+    const list = await run(db.from('fit_challenges').select('*').lte('start_date', now.iso).gte('end_date', addDays(now.iso, -1)).limit(12))
+    if (!list.length) return 0
+    const said = new Set((await run(db.from('fit_config').select('key').like('key', 'chnote:%'))).map((x) => x.key))
+    // Writing the key first means two runs at once can't both send it.
+    const claim = async (id, kind) => { const { error } = await db.from('fit_config').insert({ key: `chnote:${id}:${kind}`, value: now.iso }); return !error }
+    const totals = Object.fromEntries((await challengeTotals(list, 0)).map((c) => [c.id, c]))
+    let sent = 0
+    for (const c of list) {
+      const has = (k) => said.has(`chnote:${c.id}:${k}`), total = totals[c.id].total, end = JOURNEY_END[c.journey], miles = JOURNEYS[c.journey]
+      const num = (n) => (Math.round(n * 10) / 10).toLocaleString('en-US'), unit = { workouts: 'workouts', minutes: 'active minutes', days: 'active days', wins: 'wins', pounds: 'pounds' }[c.metric]
+      const part = (n) => end ? `${num(n / MIN_PER_MILE)} miles` : `${num(n)} ${unit}`
+      let kind = null, title = '', body = ''
+      if (c.goal > 0 && total >= c.goal) {
+        if (has('done')) continue
+        kind = 'done'
+        title = end ? `We made it to ${end}` : 'We reached our goal'
+        body = `${part(c.goal)}, and we did it together. Thank God for every step, and thank you for yours.`
+      } else if (c.goal > 0 && total >= c.goal / 2 && c.end_date >= now.iso) {
+        if (has('half') || has('done')) continue
+        kind = 'half'
+        const left = daysBetween(now.iso, c.end_date)
+        title = "We're halfway there"
+        body = `${c.title}: ${part(total)} down and ${part(c.goal - total)} to go, ${left === 0 ? "and today's the last day" : `with ${left} ${left === 1 ? 'day' : 'days'} left`}. Whatever you can do today helps.`
+      } else if (c.start_date === now.iso && localNow(undefined, new Date(c.created_at)).iso < c.start_date) {
+        // A challenge made the same day it starts was already announced.
+        if (has('start') || has('half') || has('done')) continue
+        kind = 'start'
+        title = "Today's the day"
+        body = end ? `${c.title} starts now. Every ${MIN_PER_MILE} active minutes moves us a mile, and we've got ${miles} to go.` : `${c.title} starts now. What you log from here on counts toward the church total.`
+      }
+      if (!kind || !(await claim(c.id, kind))) continue
+      const ids = (await run(db.from('fit_challenge_members').select('user_id').eq('challenge_id', c.id))).map((m) => m.user_id)
+      const ok = ids.length ? (await run(db.from('fit_users').select('id').in('id', ids).eq('status', 'approved').eq('suspended', false))).map((x) => x.id) : []
+      sent += await pushTo(ok, { title, body, url: '/fit/#/challenges', tag: `challenge${c.id}` }, 'church')
+    }
+    return sent
+  }
+
   // ---------- Sign-in links ----------
   // A link signs someone in with one tap. It also carries a 6 digit code for the iPhone home screen app,
   // which can't be opened from a link. Each link works up to 3 times until it expires.
@@ -1718,6 +1763,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             await pushTo(going, { title: `See you at ${walkTime(w.starts_at, w.tz)}`, body: `${w.title}. Meet at ${w.place}.`, url: '/fit/#/walks', tag: 'walk' + w.id }, 'church')
           }
         } catch (e) { console.error('walk reminder:', e?.message || e) }
+        try { await challengeNotes() } catch (e) { console.error('challenge note:', e?.message || e) }
         const subs = await run(db.from('fit_push').select('user_id'))
         const pushIds = new Set(subs.map((r) => r.user_id))
         // People without reminders on any device still hear from the coach now and then by email, unless they turn it off.
