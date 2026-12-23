@@ -680,7 +680,7 @@ table.pgrid { display: table; width: 100%; border-collapse: collapse; margin-top
 @keyframes stepFwd { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 @keyframes stepBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 .wsteps.focus .ex { margin-bottom: 10px; }
-.wsteps.focus .ex-head h3 { font-size: 1.45rem; }
+.wsteps.focus .ex-ttl h3 { font-size: 1.3rem; }
 .wsteps.focus .set, .wsteps.focus .sethdr { grid-template-columns: 34px 1fr 1fr 60px; }
 .wsteps.focus .set input { min-height: 54px; font-size: 1.15rem; font-weight: 700; }
 .wsteps.focus .set .done { width: 60px; height: 54px; border-radius: 14px; }
@@ -690,7 +690,6 @@ table.pgrid { display: table; width: 100%; border-collapse: collapse; margin-top
 @media (prefers-reduced-motion: reduce) { .wsteps.focus .wstep.fwd, .wsteps.focus .wstep.back { animation: none; } }
 .wsteps.focus .ex-body { display: flex; flex-direction: column; }
 .wsteps.focus .ex-body > .linkbtn, .wsteps.focus .ex-body > details.tips { order: 2; margin-top: 10px; }
-.wsteps.focus .ex-hero { aspect-ratio: 2.4 / 1; }
 .wprog:has(~ .wsteps.focus) { display: none; }
 /* Settings menu */
 .setmenu { background: var(--card); border-radius: var(--radius); overflow: hidden; margin-bottom: 14px; }
@@ -1486,3 +1485,45 @@ html:lang(es) .ring-legend .lg span { letter-spacing: 0; font-size: clamp(.6rem,
 .wvoice .row[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .wrow summary::after { transition: none; } }
 html.easy .wrow summary::after { transition: none; }
+
+/* v87: shorter exercise cards */
+.ex-top { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 14px 16px 0; align-items: center; }
+.ex-top .ex-hero { width: 112px; aspect-ratio: 4 / 3; border-radius: 12px; align-self: start; }
+.ex-top .ex-hero::after { background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,.4)); border-top-width: 3px; }
+.ex-top .ex-hero .play { width: 38px; height: 38px; }
+.ex-top .ex-hero .play svg { width: 18px; height: 18px; margin-left: 2px; }
+.ex-top .ex-hero .num { left: 6px; top: 8px; padding: 1px 8px; font-size: .78rem; }
+.ex-top .ex-hero .donebadge { right: 6px; top: 8px; width: 26px; height: 26px; }
+.ex-top .ex-hero .donebadge svg { width: 15px; height: 15px; }
+.ex-ttl h3 { margin: 4px 0 2px; font-size: 1.12rem; overflow-wrap: anywhere; }
+.ex-top + .ex-head { padding-top: 8px; }
+#cardioCard .ex-body { padding-top: 12px; }
+.exmore { margin-top: 10px; } .exmore[hidden] { display: none; }
+.exmore > .btn, .exmore > .linkbtn { margin-top: 8px; }
+.exmore .setctl { margin: 0; }
+[data-more][aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.exgoal { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: .88rem; font-weight: 650; }
+.exgoal svg { width: 16px; height: 16px; flex: none; color: var(--h-gold); }
+/* goal lift and total pounds */
+.lbbox { margin: 12px 0; } .lbbox .bignum { display: block; font-family: var(--display); font-size: 2rem; font-weight: 800; line-height: 1.1; }
+.goalbox { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 12px 0; }
+.goalbox .bar { height: 10px; margin: 10px 0 6px; }
+.goalpick { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; margin-bottom: 12px; }
+/* circuit day */
+.cstat { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.cstat img { width: 64px; height: 48px; object-fit: cover; border-radius: 10px; background: #222; flex: none; }
+.cstat .grow { min-width: 0; }
+.circ { position: fixed; inset: 0; z-index: 45; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; overflow-y: auto; padding: calc(14px + var(--safe-t)) 18px calc(14px + var(--safe-b)); }
+.circ .cdots { display: flex; gap: 6px; width: 100%; max-width: 520px; } .circ .cdots i { flex: 1; height: 6px; border-radius: 9px; background: var(--card2); }
+.circ .cdots i.on { background: var(--green); } .circ .cdots i.cur { background: var(--h-orange); }
+.circ .cring { position: relative; width: min(56vw, 34vh, 280px); aspect-ratio: 1; margin: auto auto 0; flex: none; }
+.circ .cring svg { width: 100%; height: 100%; } .circ .cring circle { fill: none; stroke-width: 7; }
+.circ .cring .ttrk { stroke: var(--card2); } .circ .cring .tarc { stroke: var(--h-teal); stroke-linecap: round; transition: stroke-dashoffset .2s linear; }
+.circ[data-phase="on"] .cring .tarc { stroke: var(--h-orange); }
+.circ .cring b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--display); font-size: clamp(3rem, 18vw, 5.4rem); font-weight: 800; font-variant-numeric: tabular-nums; }
+.circ .cword { font-weight: 800; color: var(--h-teal); } .circ[data-phase="on"] .cword { color: var(--h-orange); }
+.circ h2 { margin: 0; font-size: 1.6rem; overflow-wrap: anywhere; } .circ p { margin: 0; max-width: 480px; }
+.circ .cmove { display: grid; gap: 6px; justify-items: center; margin-bottom: auto; }
+.circ .cbtns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 520px; flex: none; }
+@media (prefers-reduced-motion: reduce) { .circ .cring .tarc { transition: none; } }
+html.easy .circ .cring .tarc { transition: none; }
