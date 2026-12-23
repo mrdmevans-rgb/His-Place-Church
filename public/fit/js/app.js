@@ -1997,20 +1997,22 @@
     const v = Faith.pick("workout", Faith.dayIndex() + 3);
     const seated = (p.limits || []).includes("seated") || !!w.seated;
     const focus = S.settings.focus !== false, steps = all.length + (w.cardio ? 1 : 0) + 2;
+    // The safety list and the warm up start open for somebody's first few workouts, then fold down to one line each.
+    const newish = S.sessions.filter(s => s.type === "strength").length < 3, warmL = seated ? Planner.WARMUP_SEATED : Planner.WARMUP;
     app.innerHTML = `${header(wName(A), (A.short ? A.short + " minute version, " : "") + "Week " + A.week + ", phase " + Planner.phaseFor(A.week), { back: "#/today", noGear: true })}
       <div class="wprog" id="wprog"></div><div class="wdots" id="wdots" aria-hidden="true"></div><div class="livebar" id="livebar" hidden></div>
       <div class="wsteps${focus ? " focus" : ""}" id="wsteps">
       <section class="wstep" data-step="0"><div class="card wready">
-        <div class="row between" style="align-items:flex-start"><div><div class="eyebrow">Step 1 of ${steps}</div><h2 style="margin:2px 0 0">Get ready</h2></div><span class="pill">${all.length} exercises, about ${A.short || A.mins || S.plan.minutes || 30} min</span></div>
+        <div class="wrhead"><h2>Get ready</h2><span class="small muted">${all.length} exercises, about ${A.short || A.mins || S.plan.minutes || 30} min</span></div>
         ${A.items.some(r => r.sets.some(x => x.done)) ? "" : `<div class="shortrow">${A.short ? `<span class="small muted">Trimmed to about ${A.short} minutes.</span><button class="linkbtn small" id="fullw">Back to the full workout</button>` : `${A.custom ? `<button class="linkbtn small" id="planw">Do my plan workout instead</button>` : `<button class="btn small ghost" id="shortw">${I.clock} Short on time?</button>`}`}<button class="btn small ghost" id="myw">${I.dumbbell} My workouts</button></div>`}
-        ${S.settings.faith ? `<p class="wpray">${esc(PRAYERS.before)}</p>` : ""}
-        <div class="banner stop small" style="margin:10px 0"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</div>
+        <details class="wrow wstop"${newish ? " open" : ""}><summary><b>Stop for chest pain, dizziness, or sharp pain</b></summary><p class="small"><b>Stop if you feel</b> chest pain or pressure, dizziness, unusual shortness of breath, a racing or irregular heartbeat, or sharp joint pain. Call 911 for chest pain.</p></details>
         ${p.limitNote ? `<div class="banner info small"><b>Your note:</b> ${esc(p.limitNote)}</div>` : ""}
         ${S.settings.superset && !w.comeback && w.items.length > 1 ? `<div class="banner info small"><b>Supersets are on.</b> Exercises 1 and 2 go back to back with no rest between them, then you rest. Same for 3 and 4. Turn it off in Settings, Workouts.</div>` : ""}
         ${easyWeek() && !w.comeback ? `<div class="banner info small"><b>Easy week.</b> Every 6th week on Serious lifting, the weights drop about 10%. Same moves, crisp reps, nothing grinding. You'll be back to full weight next week.</div>` : ""}
         ${w.comeback ? `<div class="banner info small"><b>Comeback week.</b> 2 sets of everything, lighter than usual. Finish feeling like you could do more.</div>` : ""}
-      ${canSpeak ? `<div class="wvoice"><label class="check" style="margin:0"><input type="checkbox" id="vcoach" ${S.settings.voice ? "checked" : ""}><span><b>Voice coach</b><span class="small muted" style="display:block">Calls out each exercise and your rest so you can keep your phone down. Your screen stays on while it's running.</span></span></label><div class="row" style="margin-top:8px;align-items:center"><button class="btn small ghost" id="vtest">Test voice</button><a class="small" href="#/settings/voice">Change voice and encouragement</a></div></div>` : ""}
-        <details class="wwarm"${focus || !A.warm.length ? " open" : ""}><summary><b>Warm up, about ${w.warmupMinutes} minutes</b><span class="small muted" id="wwarmn">${A.warm.length} of ${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).length} done</span></summary>${(seated ? Planner.WARMUP_SEATED : Planner.WARMUP).map((x, i) => `<label class="check"><input type="checkbox" data-warm="${i}" ${A.warm.includes(i) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</details>
+        <details class="wrow wwarm" id="wwarm"${(focus || newish) && A.warm.length < warmL.length ? " open" : ""}><summary><b>Warm up, about ${w.warmupMinutes} min</b><span class="small muted" id="wwarmn"></span></summary><button class="btn small ghost" id="warmall">${I.check} Check them all off</button>${warmL.map((x, i) => `<label class="check"><input type="checkbox" data-warm="${i}" ${A.warm.includes(i) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</details>
+        ${S.settings.faith ? `<details class="wrow"><summary><b>Pray before you start</b></summary><p class="wpray">${esc(PRAYERS.before)}</p></details>` : ""}
+        ${canSpeak ? `<div class="wrow wvoice"><label class="check"><input type="checkbox" id="vcoach" ${S.settings.voice ? "checked" : ""}><span><b>Voice coach</b></span></label><div class="row wrap" id="vmore" ${S.settings.voice ? "" : "hidden"}><button class="btn small ghost" id="vtest">Test voice</button><a class="small" href="#/settings/voice">Change voice and encouragement</a></div></div>` : ""}
         ${focus ? `<button class="btn primary block big" id="wstart">${I.play} ${A.items.some(r => r.sets.some(x => x.done)) ? "Pick up where I left off" : "Start workout"}</button>` : ""}
       </div></section>
       ${all.map((it, idx) => `<section class="wstep" data-step="${idx + 1}">${exCard(it, idx, it.pull || (idx === w.items.length && w.pullup))}</section>`).join("")}
@@ -2066,8 +2068,8 @@
     const total = A.items.length + (A.w.cardio ? 1 : 0);
     const done = A.items.filter(itemDone).length + (A.w.cardio && A.cardioDone ? 1 : 0);
     const pct = Math.round(done / Math.max(1, total) * 100);
-    $("#wprog").innerHTML = `<div class="row between small"><b>${done === total ? "All done. Tap Finish at the bottom." : done + " of " + total + " done"}</b><span class="muted">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>`;
-    if ($("#wwarmn")) $("#wwarmn").textContent = `${A.warm.length} of ${$$("[data-warm]").length} done`;
+    $("#wprog").innerHTML = `<div class="bar" role="progressbar" aria-label="Workout progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`;
+    if ($("#wwarmn")) { const n = $$("[data-warm]").length; $("#wwarmn").textContent = A.warm.length === n ? "Done" : `${A.warm.length} of ${n}`; }
     if (isFocus()) return drawStepNav();
     // The bottom bar: one tap to the exercise that's up next, or to Finish when everything's checked off.
     const nb = $("#wnext"); if (!nb) return;
@@ -2233,7 +2235,9 @@
     if ($("#myw")) $("#myw").onclick = () => myWorkoutsModal();
     if ($("#planw")) $("#planw").onclick = () => { startSession(nextLabel(), holidayMins()); toast("Back to your plan."); render(); };
     if ($("#fullw")) $("#fullw").onclick = () => { startSession(A.label); toast("Back to your full workout."); render(); };
-    $$("[data-warm]").forEach(b => b.onchange = () => { const i = Number(b.dataset.warm); A.warm = b.checked ? [...new Set([...A.warm, i])] : A.warm.filter(x => x !== i); save(); updateProgress(); });
+    const warmBoxes = $$("[data-warm]"), warmFold = () => { if (A.warm.length === warmBoxes.length && $("#wwarm")) $("#wwarm").open = false; };
+    warmBoxes.forEach(b => b.onchange = () => { const i = Number(b.dataset.warm); A.warm = b.checked ? [...new Set([...A.warm, i])] : A.warm.filter(x => x !== i); save(); updateProgress(); warmFold(); });
+    if ($("#warmall")) $("#warmall").onclick = () => { A.warm = warmBoxes.map(b => Number(b.dataset.warm)); warmBoxes.forEach(b => { b.checked = true; }); save(); updateProgress(); warmFold(); };
     const bindCard = card => {
       const idx = Number(card.dataset.idx); const rec = A.items[idx];
       // Redraw just this exercise, so the page doesn't jump and a running rest timer keeps going.
@@ -2309,7 +2313,7 @@
     $("#discard").onclick = () => { if (confirm("Discard this workout? Nothing will be saved.")) { endRest(); liveStop(); S.active = null; save(); go("#/today"); } };
     if ($("#quick2")) $("#quick2").onclick = () => quickLog(todayISO(), A.label);
     $("#finish").onclick = () => { endRest(); keepAwake(false); clearMid(); stopHold(); stopCardio(); liveStop(); if (cheerOn()) say(pickCheer("finish")); finishFlow(); };
-    if ($("#vcoach")) $("#vcoach").onchange = e => { S.settings.voice = e.target.checked; save(); if (S.settings.voice) { keepAwake(true); sayItem(nextOpen(0), "Voice coach is on."); } else { try { speechSynthesis.cancel(); } catch (x) {} keepAwake(false); } };
+    if ($("#vcoach")) $("#vcoach").onchange = e => { S.settings.voice = e.target.checked; save(); $("#vmore").hidden = !e.target.checked; if (S.settings.voice) { keepAwake(true); sayItem(nextOpen(0), "Voice coach is on."); } else { try { speechSynthesis.cancel(); } catch (x) {} keepAwake(false); } };
     if (S.settings.voice) keepAwake(true);
     if ($("#vtest")) $("#vtest").onclick = testVoice;
     bindSteps();
@@ -6032,7 +6036,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 85</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 86</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
