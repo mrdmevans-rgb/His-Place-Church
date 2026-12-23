@@ -47,6 +47,7 @@
   const colorFor = s => ["#9be15d", "#3ec7e0", "#ff4f5e", "#ffc542", "#a98bff", "#ff8ad8"][[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % 6];
 
   const I = {
+    dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>',
     camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
     scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>',
     book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7M8 11h7"/></svg>',
@@ -796,6 +797,30 @@
     return `<svg viewBox="0 0 132 132" role="img" aria-label="Weekly progress rings">${arcs}</svg>`;
   }
 
+  // ---------- When something breaks ----------
+  // Tells the admins what broke, on which page, and on what kind of phone. No name, no account, and nothing anybody typed.
+  const APP_V = Number((/v=(\d+)/.exec((document.querySelector('script[src*="app.js"]') || {}).src || "") || [0, 0])[1]);
+  const oopsSent = new Set();
+  // Anything in quotes could be something a person wrote, so it's dropped unless it's a name from the code itself.
+  const oopsClean = s => String(s || "").replace(/\s+/g, " ").replace(/(Unexpected token|JSON|parse).*/i, "$1").replace(/\((reading|setting) '([\w$]{1,40})'\)/g, "($1 $2)")
+    .replace(/\(evaluating '([^']{1,80})'\)/g, "(evaluating $1)").replace(/"[^"]*"|`[^`]*`|'[^']*'|\u201c[^\u201d]*\u201d/g, "...").replace(/\S+@\S+/g, "...").replace(/https?:\S+/g, "...").replace(/\d{3,}/g, "#").trim().slice(0, 200);
+  const phoneKind = () => { const u = navigator.userAgent, home = matchMedia("(display-mode: standalone)").matches || navigator.standalone; let m;
+    const k = (m = /(iPhone|iPad).*? OS (\d+)/.exec(u)) ? `${m[1]}, iOS ${m[2]}` : (m = /Android (\d+)/.exec(u)) ? `Android ${m[1]}` : /Macintosh/.test(u) ? (navigator.maxTouchPoints > 1 ? "iPad" : "Mac") : /Windows/.test(u) ? "Windows" : "Other";
+    return k + (home ? ", home screen" : ", browser"); };
+  function oops(msg, stack) {
+    try {
+      if (!navigator.onLine || oopsSent.size >= 5 || !/^https?:$/.test(location.protocol)) return;
+      if (/failed to fetch|load failed|networkerror|network connection|aborted|AbortError|NotAllowedError|not allowed by the user agent|ResizeObserver|^Script error|isn't reachable|importing a module/i.test(msg || "")) return;
+      const at = /\/fit\/(?:js|vendor)\/([\w./-]+?\.js)[^:\s)]*:(\d+)(?::(\d+))?/.exec(stack || "");
+      if (!at && stack !== "server") return; // Not our code, like a browser add-on.
+      const m = oopsClean(msg); if (!m) return;
+      const place = at ? `${at[1]}:${at[2]}${at[3] ? ":" + at[3] : ""}` : "server", key = m + place; if (oopsSent.has(key)) return; oopsSent.add(key);
+      fetch(API + "?a=oops", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true, body: JSON.stringify({ msg: m, place, page: (location.hash.replace(/^#\/?/, "") || "today").split("/")[0].replace(/[^a-z]/gi, "").slice(0, 24), phone: phoneKind(), version: APP_V }) }).catch(() => {});
+    } catch (e) { /* reporting a problem should never cause one */ }
+  }
+  window.addEventListener("error", e => { if (e.message) oops(e.message, (e.error && e.error.stack) || `${e.filename}:${e.lineno}:${e.colno}`); });
+  window.addEventListener("unhandledrejection", e => { const x = e.reason; if (x && x.message) oops(`${x.name && x.name !== "Error" ? x.name + ": " : ""}${x.message}`, x.stack); });
+
   // ---------- Router ----------
   const routes = {};
   let skipAccount = false;
@@ -809,9 +834,11 @@
     if (S.accepted && !S.profile && !["setup", "legal", "account"].includes(name)) return go("#/setup");
     if (S.accepted && S.profile && ["welcome", "disclaimer"].includes(name)) return go("#/today");
     const fn = routes[name] || routes.today;
+    drawTabs();
     const showTabs = !["welcome", "disclaimer", "setup", "workout", "story", "install"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
-    $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions", "walks"].includes(name) && a.dataset.r === "partners") || (["food", "holiday", "foodweek"].includes(name) && a.dataset.r === "foodlog")));
+    if (simple()) { const on = name === "account" ? "settings" : name === "prayerwalk" ? "pray" : name, hit = $$("a", tabs).some(a => a.dataset.r === on && a.offsetParent); $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === (hit ? on : "more"))); }
+    else $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions", "walks"].includes(name) && a.dataset.r === "partners") || (["food", "holiday", "foodweek"].includes(name) && a.dataset.r === "foodlog")));
     window.scrollTo(0, 0);
     // A short rise-in when you move to a different page, but not when the same page redraws itself.
     const fresh = h !== lastRoute;
@@ -843,10 +870,44 @@
   try { const inv = new URLSearchParams(location.search).get("invite"); if (inv && /^[a-z0-9_]{3,24}$/i.test(inv)) { localStorage.setItem("renewed.invite", inv.toLowerCase()); history.replaceState(null, "", location.pathname + location.hash); } } catch (e) {}
   const inviteRef = () => { try { return localStorage.getItem("renewed.invite") || ""; } catch (e) { return ""; } };
 
-  tabs.innerHTML = `<div class="navbrand"><img src="icons/icon-192.png" alt="">${APP}</div>` + [["today", "Today", I.today], ["plan", "Plan", I.plan], ["foodlog", "Food", I.fork], ["log", "Progress", I.log], ["library", "Library", I.lib], ["partners", "Community", I.group], ["settings", "Settings", I.gear, "deskonly"]]
-    .map(([r, l, i, c]) => `<a href="#/${r}" data-r="${r}" class="${c || ""}">${i}<span>${l}</span></a>`).join("");
+  // Simple view keeps the basics up front and tucks the rest under More. Nothing gets turned off or lost.
+  const simple = () => !!S.settings.simple;
+  let tabMode = "";
+  function drawTabs() {
+    const k = simple() ? "s" + (S.settings.faith !== false) : "full"; if (k === tabMode) return; tabMode = k;
+    document.documentElement.classList.toggle("simple", simple());
+    const list = simple() ? [["today", "Today", I.today], ...(S.settings.faith !== false ? [["devotions", "Devotional", I.book], ["pray", "Prayer", I.heart]] : []), ["partners", "Partners", I.chat], ["more", "More", I.dots], ["settings", "Settings", I.gear, "deskonly"]]
+      : [["today", "Today", I.today], ["plan", "Plan", I.plan], ["foodlog", "Food", I.fork], ["log", "Progress", I.log], ["library", "Library", I.lib], ["partners", "Community", I.group], ["settings", "Settings", I.gear, "deskonly"]];
+    tabs.innerHTML = `<div class="navbrand"><img src="icons/icon-192.png" alt="">${APP}</div>` + list.map(([r, l, i, c]) => `<a href="#/${r}" data-r="${r}" class="${c || ""}">${i}<span>${l}</span></a>`).join("");
+  }
+  function setSimple(on, where) { S.settings.simple = !!on; S.settings.simpleSeen = 1; save(); drawTabs(); toast(on ? "Simple view is on." : "You're back to the full view."); if (where) go(where); }
+  const bigTile = (h, ic, t, s, hu, id = "") => `<${h ? `a href="${h}"` : `button id="${id}"`} class="smtile" style="--hue:var(--h-${hu})"><span class="pic">${ic}</span><span class="ptxt"><b>${t}</b><small>${s}</small></span></${h ? "a" : "button"}>`;
+  // Everything the simple view tucks away.
+  routes.more = () => {
+    app.innerHTML = `${header("More", "Everything else", { noLog: true })}<div class="smtiles">
+      ${bigTile("", I.plus, "Log something", "Food, steps, weight, and more", "green", "mlog")}
+      ${bigTile("#/plan", I.plan, "Your plan", "Your schedule and exercises", "blue")}
+      ${bigTile("#/log", I.log, "Progress", "What you've done so far", "purple")}
+      ${bigTile("#/foodlog", I.fork, "Food", "What you're eating", "orange")}
+      ${bigTile("#/library", I.lib, "Library", "Exercise videos and recipes", "teal")}
+      ${bigTile("#/challenges", I.star, "Church challenges", "Goals we go after together", "gold")}
+      ${bigTile("#/walks", I.walk, "Church walks", "Meet up and walk", "green")}
+      ${bigTile("#/forum", I.chat, "Forum", "Ask, share, encourage", "blue")}
+      ${bigTile("#/community", I.group, "Groups", "Smaller circles", "pink")}
+      ${bigTile("#/settings", I.gear, "Settings", "Text size, reminders, and more", "teal")}</div>
+      <button class="btn block" id="msimple" style="margin-top:14px">${simple() ? "Switch to the full view" : "Switch to simple view"}</button>`;
+    $("#mlog").onclick = logMenu;
+    $("#msimple").onclick = () => setSimple(!simple(), "#/today");
+  };
+  routes.pray = () => {
+    app.innerHTML = `${header("Prayer", "Bring it to God", { noLog: true })}
+      ${verseCard(Faith.today(), "Something to hold onto")}
+      <div class="smtiles">${bigTile("#/prayerwalk", I.walk, "Take a prayer walk", "Walk, roll, or sit. We'll guide you.", "green")}
+      ${S.community.token && isApproved() ? bigTile("", I.heart, "Prayer requests", "Ask for prayer, or pray for somebody", "pink", "prreq") : ""}</div>`;
+    if ($("#prreq")) $("#prreq").onclick = () => { sessionStorage.setItem("fcat", "prayer"); go("#/forum"); };
+  };
 
-  const header = (title, sub, opts = {}) => `<div class="top${opts.greet ? " gr" : ""}">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Back">${I.back}</a>` : ""}<div class="grow"><div class="date">${esc(sub || new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</div><h1 style="margin:0"${opts.greet ? ' class="greet"' : ""}>${esc(title)}</h1></div><div class="topbtns">${opts.back || opts.noLog ? "" : `<button class="logbtn" data-logmenu aria-label="Log something">${I.plus}<span>Log</span></button>`}${S.community.user && S.community.user.admin && !opts.noAdmin ? `<a class="iconbtn admbtn" href="#/admin" aria-label="Admin">${I.shield}</a>` : ""}${opts.noGear ? "" : `<a class="iconbtn" href="#/settings" aria-label="Settings">${I.gear}</a>`}</div></div>`;
+  const header = (title, sub, opts = {}) => `<div class="top${opts.greet ? " gr" : ""}">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Back">${I.back}</a>` : ""}<div class="grow"><div class="date">${esc(sub || new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</div><h1 style="margin:0"${opts.greet ? ' class="greet"' : ""}>${esc(title)}</h1></div><div class="topbtns">${opts.back || opts.noLog || simple() ? "" : `<button class="logbtn" data-logmenu aria-label="Log something">${I.plus}<span>Log</span></button>`}${S.community.user && S.community.user.admin && !opts.noAdmin ? `<a class="iconbtn admbtn" href="#/admin" aria-label="Admin">${I.shield}</a>` : ""}${opts.noGear ? "" : `<a class="iconbtn" href="#/settings" aria-label="Settings">${I.gear}</a>`}</div></div>`;
 
   // ---------- Welcome & legal ----------
   const SUNRISE = `<svg class="sunrise" viewBox="0 0 400 170" role="img" aria-label="An eagle over mountains at sunrise">
@@ -970,8 +1031,8 @@
       <h3>Terms of use</h3>
       <ul><li>You must be 18 or older to use ${APP}.</li><li>Use the community with kindness. No harassment, shaming, hate, sexual content, spam, selling, or medical claims. Group owners can remove posts and members, and anyone can report a post.</li><li>Don't share anything you wouldn't want your group to see. Never post private medical details about someone else.</li><li>We can remove content or accounts that break these rules.</li><li>These terms may be updated. Continuing to use the app means you accept the current version.</li></ul>
       <h3>Privacy</h3>
-      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. An email is optional. If you add one, it's used for sign-in links and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
-      <p class="tiny">Last updated ${new Date(2026, 11, 8).toLocaleDateString()}</p></div>`;
+      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. An email is optional. If you add one, it's used for sign-in links and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. If the app breaks on your phone, it sends us the error, the page, and the kind of phone, without your name or anything you typed. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
+      <p class="tiny">Last updated ${new Date(2026, 11, 23).toLocaleDateString()}</p></div>`;
   };
 
   // ---------- Setup wizard ----------
@@ -1009,7 +1070,8 @@
         <p style="font-weight:650;margin-bottom:6px">Which days can you usually exercise?</p>
         <div class="choices" style="grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:16px">${DAYS.map((d, i) => `<label class="choice"><input type="checkbox" name="day" value="${i}" ${draft.dayList.includes(i) ? "checked" : ""}><span style="text-align:center;padding:12px 0">${d}</span></label>`).join("")}</div>
         <label class="field"><span>How much time do you have per session?</span><select id="f_min">${[10, 15, 20, 30, 45, 60].map(m => `<option value="${m}" ${Number(draft.minutes) === m ? "selected" : ""}>${m} minutes</option>`).join("")}</select></label>
-        <p class="small muted">Up to 3 days become strength workouts. Any extra days become walking or cardio days. Rest days are part of the plan, not a failure of it.</p>`
+        <p class="small muted">Up to 3 days become strength workouts. Any extra days become walking or cardio days. Rest days are part of the plan, not a failure of it.</p>
+        ${S.profile ? "" : `<p style="font-weight:650;margin:16px 0 6px">How much do you want on the screen?</p><div class="choices">${[[0, "Show me everything", "Food, progress, videos, and more"], [1, "Keep it simple", "Today's workout, walks, and the basics"]].map(([v, l, s]) => `<label class="choice"><input type="radio" name="simp" value="${v}" ${(draft.simp ? 1 : 0) === v ? "checked" : ""}><span>${l}<small class="muted" style="display:block;font-weight:500">${s}</small></span></label>`).join("")}</div><p class="tiny muted" style="margin:8px 0 0">You can switch anytime in Settings, under Look and feel.</p>`}`
     };
     app.innerHTML = `${header("Build your plan", "Step " + step + " of 5", { noGear: true })}${steps}<div class="card">${views[step]}</div>
       <div class="row">${step > 1 ? `<button class="btn grow" id="prev">Back</button>` : ""}<button class="btn primary grow" id="next">${step < 5 ? "Next" : "Build my plan"}</button></div>`;
@@ -1022,7 +1084,7 @@
       if (step === 2) { draft.experience = ($("input[name=exp]:checked") || {}).value || "new"; draft.push = ($("input[name=push]:checked") || {}).value || "steady"; draft.limits = $$("input[name=lim]:checked").map(x => x.value); draft.limitNote = $("#f_note").value.trim(); }
       if (step === 3) draft.goals = $$("input[name=goal]:checked").map(x => x.value);
       if (step === 4) draft.equipment = $$("input[name=eq]:checked").map(x => x.value);
-      if (step === 5) { draft.dayList = $$("input[name=day]:checked").map(x => Number(x.value)); draft.days = draft.dayList.length; draft.minutes = Number($("#f_min").value); }
+      if (step === 5) { draft.dayList = $$("input[name=day]:checked").map(x => Number(x.value)); draft.days = draft.dayList.length; draft.minutes = Number($("#f_min").value); if ($("input[name=simp]")) draft.simp = $("input[name=simp]:checked").value === "1"; }
     };
     const validate = () => {
       if (step === 1) {
@@ -1038,10 +1100,11 @@
       collect(); const err = validate(); if (err) return toast(err);
       if (step < 5) return go("#/setup/" + (step + 1));
       const first = !S.profile;
+      if (first) { S.settings.simple = !!draft.simp; S.settings.simpleSeen = 1; } delete draft.simp;
       S.profile = draft; S.plan = Planner.build(draft, S.plan && !first ? S.plan.startDate : todayISO());
       if (first && draft.weightLb) S.weights.push({ date: todayISO(), lb: draft.weightLb });
       delete S.pendingScreen; draft = null; save();
-      toast(first ? "Your plan is ready." : "Plan updated."); go(first ? "#/plan" : "#/today");
+      toast(first ? "Your plan is ready." : "Plan updated."); go(first && !simple() ? "#/plan" : "#/today");
     };
   };
 
@@ -1066,22 +1129,7 @@
         <a class="btn primary block" href="#/workout">${going ? "Pick up where you left off" : "Start workout"}</a>
         <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? `<button class="btn ghost grow" id="cancelw">Cancel workout</button>` : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div>
         ${!going && isDay ? `<p class="tiny muted" style="text-align:center;margin:10px 0 0">Can't make it today? <button class="linkbtn tiny" id="mvtoday">Move it to another day</button></p>` : ""}</div>`;
-    app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
-      ${replyCard()}
-      ${annCard()}
-      ${pollCard()}
-      <div id="instslot">${installCard()}</div>
-      ${daveWelcome()}
-      ${chairHint()}
-      ${screeningFlags(p).length ? `<div class="banner warn"><b>Doctor first.</b> Your health check flagged something worth asking about. Please get clearance before you push hard. <a href="#/legal">Safety info</a></div>` : ""}
-      <div class="cols">
-      <div class="card glow"><div class="rings">${rings(st)}<div class="ring-legend">
-        <div class="lg"><span style="color:var(--red)">Workouts</span><b><i data-cnt>${st.workouts}</i>/${st.tW}</b></div>
-        <div class="lg"><span style="color:var(--green)">Active minutes</span><b><i data-cnt>${st.minutes}</i>/${st.tM}</b></div>
-        <div class="lg" style="margin:0"><span style="color:var(--blue)">Active days</span><b><i data-cnt>${st.days}</i>/${st.tD}</b></div></div></div>
-        ${phaseBar()}<div class="row between tiny muted" style="margin-top:8px"><span>${streakWeeks()} week streak</span>${lost > 0 ? `<span style="color:var(--green);font-weight:700">${lost} lb down so far</span>` : ""}</div></div>
-      <div>
-      ${doneToday ? `<div class="card win"><div class="bigcheck">${I.check}</div><h2>You showed up today.</h2><p class="muted">That's done and logged. Hydrate, eat something good, and rest well.</p><a class="btn block" href="#/log">See your progress</a></div>` : ""}
+    const dayCard = `${doneToday ? `<div class="card win"><div class="bigcheck">${I.check}</div><h2>You showed up today.</h2><p class="muted">That's done and logged. Hydrate, eat something good, and rest well.</p><a class="btn block" href="#/log">See your progress</a></div>` : ""}
       ${stale && !doneToday ? `<div class="banner info small"><b>This workout is from your old plan.</b> You started it before you switched programs. <button class="btn small" id="restale" style="margin-top:8px">Switch to your new plan</button></div>` : ""}
       ${brk && !doneToday && !going ? pauseCard(brk) : ""}
       ${!doneToday && !brk ? comebackCard() : ""}
@@ -1090,7 +1138,38 @@
       ${!doneToday && !going && !brk && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><div class="row"><button class="btn primary grow" id="logmove">Log activity</button>${pwLink()}</div></div>` : ""}
       ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p><button class="btn block" data-stretch style="margin-bottom:10px">${I.heart} Do a guided stretch</button>
           <div class="row"><button class="btn grow" id="restwalk">${I.walk} Take a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div></div>` : ""}
-      ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}
+      ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}`;
+    const flagged = screeningFlags(p).length ? `<div class="banner warn"><b>Doctor first.</b> Your health check flagged something worth asking about. Please get clearance before you push hard. <a href="#/legal">Safety info</a></div>` : "";
+    if (simple()) app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
+      ${replyCard()}
+      ${annCard()}
+      ${pollCard()}
+      <div id="instslot">${installCard()}</div>
+      ${flagged}
+      ${dayCard}
+      <div class="smtiles">${bigTile("", I.walk, "Log a walk", "Or anything active", "green", "slog")}
+      ${S.settings.faith !== false ? bigTile("#/devotions", I.book, "Today's devotional", "A verse and a short read", "purple") + bigTile("#/pray", I.heart, "Prayer", "Take a few minutes with God", "pink") : ""}
+      ${bigTile("#/partners", I.chat, "Partners", "Send somebody a message", "blue")}</div>
+      <div id="ctoday"></div>
+      <div id="wtoday"></div>
+      <p class="tiny muted" style="text-align:center">This is the simple view. <button class="linkbtn tiny" id="sfull">Show me everything</button></p>
+      <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
+    else app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
+      ${replyCard()}
+      ${annCard()}
+      ${pollCard()}
+      <div id="instslot">${installCard()}</div>
+      ${daveWelcome()}
+      ${chairHint()}
+      ${flagged}
+      <div class="cols">
+      <div class="card glow"><div class="rings">${rings(st)}<div class="ring-legend">
+        <div class="lg"><span style="color:var(--red)">Workouts</span><b><i data-cnt>${st.workouts}</i>/${st.tW}</b></div>
+        <div class="lg"><span style="color:var(--green)">Active minutes</span><b><i data-cnt>${st.minutes}</i>/${st.tM}</b></div>
+        <div class="lg" style="margin:0"><span style="color:var(--blue)">Active days</span><b><i data-cnt>${st.days}</i>/${st.tD}</b></div></div></div>
+        ${phaseBar()}<div class="row between tiny muted" style="margin-top:8px"><span>${streakWeeks()} week streak</span>${lost > 0 ? `<span style="color:var(--green);font-weight:700">${lost} lb down so far</span>` : ""}</div></div>
+      <div>
+      ${dayCard}
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a day to log or move a workout.</p></div>
       </div></div>
       ${keepCard()}
@@ -1105,11 +1184,15 @@
       <div id="ctoday"></div>
       ${moveTodayCard()}
       ${dailyCard(dailyDevo()) || verseCard(v)}
-      ${moreCard([!brk ? holidayCard() : "", habitDays() ? habitCard() : "", coachCard(), readyBanner(), setupCard(), inviteCard(), whyCard(),
+      ${moreCard([!S.settings.simpleSeen ? `<div class="card"><h3>Does this feel like a lot?</h3><p class="small muted">Simple view cuts it down to today's workout, walks, ${S.settings.faith !== false ? "the devotional, prayer, " : ""}and partners. Everything else waits under More.</p><div class="row"><button class="btn small primary grow" id="simgo">Try simple view</button><button class="btn small ghost grow" id="simno">No thanks</button></div></div>` : "", !brk ? holidayCard() : "", habitDays() ? habitCard() : "", coachCard(), readyBanner(), setupCard(), inviteCard(), whyCard(),
         !standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : "",
         !S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""])}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
     bindMore(); bindFirstWeek(); bindKeep();
+    if ($("#slog")) $("#slog").onclick = () => logActivity();
+    if ($("#sfull")) $("#sfull").onclick = () => setSimple(false, "#/today");
+    if ($("#simgo")) $("#simgo").onclick = () => setSimple(true, "#/today");
+    if ($("#simno")) $("#simno").onclick = () => { S.settings.simpleSeen = 1; save(); render(); };
     if ($("#logmove")) $("#logmove").onclick = () => logActivity();
     if ($("#restwalk")) $("#restwalk").onclick = () => S.settings.faith === false ? logActivity() : modal(`<h2>What kind of walk?</h2><div class="lmgrid">
       <button class="lmi" data-wk="log">${I.walk}<b>I already walked</b><span>Log it here</span></button>
@@ -1127,7 +1210,7 @@
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
     bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindInbox(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = urgeHelp; bindDevoShare(); partnersToday(); challengesToday(); walksToday(); devoToday();
-    if (!S.settings.tour) setTimeout(() => { if ((location.hash === "#/today" || location.hash === "") && !$(".modal-bg")) tour(); }, 600);
+    if (!S.settings.tour && !simple()) setTimeout(() => { if ((location.hash === "#/today" || location.hash === "") && !$(".modal-bg")) tour(); }, 600);
     else setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
 
@@ -3524,6 +3607,7 @@
     const r = await fetch(API + "?a=" + action, { method: "POST", headers: { "Content-Type": "application/json", ...(S.community.token ? { "X-Token": S.community.token } : {}) }, body: JSON.stringify(body) });
     let data; try { data = await r.json(); } catch (e) { throw new Error("The community server isn't reachable right now."); }
     if (r.status === 401 && !["login", "link_signin", "link_check"].includes(action)) { S.community = { token: null, user: null, group: null }; save(); }
+    if (r.status >= 500 && r.status !== 503) oops(`Server problem: ${action}`, "server");
     if (!r.ok || data.error) throw new Error(data.error || "Something went wrong.");
     return data;
   }
@@ -3654,6 +3738,7 @@
         <div class="swatches" role="radiogroup" aria-label="App color">${ACCENTS.map(([k, name, d, l]) => `<button class="swatch${(S.settings.accent || "green") === k ? " on" : ""}" data-acc="${k}" role="radio" aria-checked="${(S.settings.accent || "green") === k}" style="--sw:${S.settings.theme === "light" ? l : d}"><i>${I.check}</i>${name}</button>`).join("")}</div>
         <p class="lbl" style="margin-top:10px">Text size</p>
         <div class="seg tsgrid" id="tsize">${[[0, "Standard"], [1, "Large"], [2, "Larger"], [3, "Largest"]].map(([v, l]) => `<button data-ts="${v}" class="${(Number(S.settings.textSize) || 0) === v ? "on" : ""}" style="font-size:${[0.85, 0.95, 1.05, 1.15][v]}rem">${l}</button>`).join("")}</div>
+        <label class="check"><input type="checkbox" id="simv" ${simple() ? "checked" : ""}><span>Simple view: just the basics up front, with everything else under More</span></label>
         <label class="check"><input type="checkbox" id="ez" ${S.settings.easy ? "checked" : ""}><span>Easy Read: bigger text and buttons, stronger contrast, and less motion</span></label>
         <label class="check"><input type="checkbox" id="fa" ${S.settings.faith ? "checked" : ""}><span>Show daily scripture and prayers</span></label></div>
 </section>
@@ -3689,8 +3774,9 @@
       $$("[data-acc]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); });
     });
     $$("#tsize [data-ts]").forEach(b => b.onclick = () => { S.settings.textSize = Number(b.dataset.ts); applyTheme(); save(); $$("#tsize [data-ts]").forEach(x => x.classList.toggle("on", x === b)); toast(`Text size: ${b.textContent}.`); });
+    $("#simv").onchange = e => setSimple(e.target.checked);
     $("#ez").onchange = e => { S.settings.easy = e.target.checked; applyTheme(); save(); toast(e.target.checked ? "Easy Read is on." : "Easy Read is off."); };
-    $("#fa").onchange = e => { S.settings.faith = e.target.checked; save(); };
+    $("#fa").onchange = e => { S.settings.faith = e.target.checked; save(); drawTabs(); };
     $("#restart").onclick = () => { if (confirm("Start your plan over at week 1? Your history stays.")) { S.plan.startDate = todayISO(); save(); toast("Back to week 1."); } };
     $("#exp").onclick = exportData; $("#imp").onclick = importData;
     $("#wipe").onclick = () => { if (confirm("Erase all your workouts, weights, and settings on this device? This can't be undone. Back up first if you want to keep anything.")) { localStorage.removeItem(KEY); S = blank(); syncReady = false; go("#/welcome"); } };
@@ -3721,7 +3807,7 @@
 
   // ---------- Community hub: partners, forum, groups, admin ----------
   const isApproved = () => S.community.user && (S.community.user.status === "approved" || S.community.user.admin);
-  const commTabs = on => `<div class="seg commtabs">${[["partners", "Partners"], ["challenges", "Challenges"], ["forum", "Forum"], ["community", "Groups"]]
+  const commTabs = on => simple() ? "" : `<div class="seg commtabs">${[["partners", "Partners"], ["challenges", "Challenges"], ["forum", "Forum"], ["community", "Groups"]]
     .map(([r, l]) => `<a href="#/${r}" class="${r === on ? "on" : ""}">${l}</a>`).join("")}</div>`;
   let meAt = 0;
   async function communityReady(title, tab) {
@@ -3897,6 +3983,22 @@
   }
 
   // Admin: approve sign ups, handle reports, pause accounts
+  const errPage = p => ({ log: "Progress", foodlog: "Food", partners: "Community", community: "Groups", devotions: "Devotionals", prayerwalk: "Prayer walk", pray: "Prayer" }[p] || (p ? p[0].toUpperCase() + p.slice(1) : "Unknown"));
+  function errCard(r) {
+    if (!r || !r.list) return "";
+    const open = r.list.filter(x => !x.done), item = x => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b class="small">${esc(errPage(x.page))} page</b> <span class="tiny muted">${x.times === 1 ? "once" : x.times + " times"}, last ${ago(x.last)}</span>
+      <div class="tiny errmsg" translate="no">${esc(x.msg)}</div><div class="tiny muted">${esc(x.phone)}, version ${x.version}</div></div><button class="btn small ghost" data-errdone="${x.id}">Fixed</button></div></li>`;
+    return `<div class="card" id="errcard"><h3>Things that broke (${open.length})</h3>${open.length ? `<p class="tiny muted" style="margin:0">Problems the app ran into on somebody's phone in the last 90 days. It doesn't say whose. Copy them and send them to whoever fixes the app.</p>
+      <ul class="list">${open.slice(0, 5).map(item).join("")}</ul>${open.length > 5 ? `<details class="tips"><summary>${open.length - 5} more</summary><div class="in"><ul class="list">${open.slice(5).map(item).join("")}</ul></div></details>` : ""}<button class="btn small block" id="errcopy" style="margin-top:10px">${I.copy} Copy the details</button>`
+      : `<p class="small muted" style="margin:0">Nothing's broken that we know of.</p>`}</div>`;
+  }
+  function bindErr(r, again) {
+    $$("[data-errdone]").forEach(b => b.onclick = async () => { b.disabled = true; try { await api("admin_error_done", { id: Number(b.dataset.errdone) }); toast("Marked fixed."); again(); } catch (e) { b.disabled = false; toast(e.message); } });
+    if ($("#errcopy")) $("#errcopy").onclick = async () => {
+      const txt = "Things that broke in " + APP + ":\n" + r.list.filter(x => !x.done).map(x => `${x.msg} | page ${x.page} | ${x.place} | ${x.phone} | version ${x.version} | ${x.times} time${x.times === 1 ? "" : "s"}`).join("\n");
+      try { await navigator.clipboard.writeText(txt); toast("Copied. Paste it anywhere."); } catch (e) { modal(`<h2>Copy this</h2><textarea rows="8" readonly>${esc(txt)}</textarea>`); }
+    };
+  }
   function fbCard(list) {
     const open = list.filter(x => !x.done), done = list.filter(x => x.done), kinds = { idea: ["Idea", "blue"], problem: ["Problem", "gold"], good: ["Something good", "green"] };
     const item = x => `<li><div class="row between wrap" style="gap:6px"><span class="small"><b>${esc(x.display)}</b> <span class="muted">${ago(x.created)}</span></span><span class="pill ${kinds[x.kind][1]}">${kinds[x.kind][0]}</span></div>
@@ -3930,13 +4032,14 @@
   routes.admin = async () => {
     if (!(await communityReady("Admin", "admin"))) return;
     if (!S.community.user.admin) return go("#/partners");
-    let d, st = { stories: [] }, mt = { list: [] }, fb = { list: [] }, pl = null; try { [d, st, mt, fb, pl] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] })), api("admin_matches").catch(() => ({ list: [] })), api("admin_feedback").catch(() => ({ list: [] })), api("admin_polls").catch(() => null)]); } catch (e) { app.innerHTML = `${header("Admin", "", { back: "#/today", noAdmin: true })}<div class="card">${esc(e.message)}</div>`; return; }
+    let d, st = { stories: [] }, mt = { list: [] }, fb = { list: [] }, pl = null, er = null; try { [d, st, mt, fb, pl, er] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] })), api("admin_matches").catch(() => ({ list: [] })), api("admin_feedback").catch(() => ({ list: [] })), api("admin_polls").catch(() => null), api("admin_errors").catch(() => null)]); } catch (e) { app.innerHTML = `${header("Admin", "", { back: "#/today", noAdmin: true })}<div class="card">${esc(e.message)}</div>`; return; }
     app.innerHTML = `${header("Admin", "Keep it safe and kind", { back: "#/today", noAdmin: true })}
       <div class="row" style="gap:10px;margin-bottom:14px"><a class="btn grow" href="#/challenges">${I.star} Church challenges</a><a class="btn grow" href="#/devotions">${I.heart} Devotionals</a></div>
       <a class="btn primary block" href="#/activity" style="margin:-4px 0 10px">${I.log} Activity dashboard</a>
       <button class="btn block" id="bcast" style="margin:0 0 14px">${I.bell} Message everyone</button>
       ${fbCard(fb.list)}
       ${pollAdmin(pl)}
+      ${errCard(er)}
       <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.invited_by ? `<div class="small" style="color:var(--green)">Invited by ${esc(p.invited_by)}</div>` : ""}${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
         <div class="row"><button class="btn small primary" data-appr="${p.id}">Approve</button><button class="btn small danger" data-deny="${p.id}" data-name="${esc(p.display)}">Deny</button></div></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody waiting right now.</p>`}</div>
       <div class="card"><h3>Partner requests (${mt.list.length})</h3>${mt.list.length ? `<ul class="list">${mt.list.map(r => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b>${esc(r.display)}</b> <span class="small muted">@${esc(r.username)}, asked ${ago(r.at)}</span>
@@ -3969,6 +4072,7 @@
         };
       });
     });
+    bindErr(er, again);
     if ($("#pollnew")) $("#pollnew").onclick = () => pollModal(again);
     $$("[data-polldel]").forEach(b => b.onclick = async () => { if (!confirm("Delete this question and every answer to it? This can't be undone.")) return; try { await api("admin_poll_delete", { id: Number(b.dataset.polldel) }); toast("Deleted."); again(); } catch (e) { toast(e.message); } });
     if ($("#bcast")) $("#bcast").onclick = broadcast;
@@ -5624,16 +5728,27 @@
       if ($("#wtno")) $("#wtno").onclick = () => { S.settings.walkSeen = w.id + (w.cancelled ? "x" : ""); save(); box.innerHTML = ""; walksToday(); };
     } catch (e) { /* quiet on Today */ }
   }
+  const daysTo = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+  // A challenge that hasn't started yet: how many days are left, and a way to join early.
+  function countdownCard(c, today) {
+    const n = daysTo(today, c.start), J = JOURNEYS[c.journey], day = new Date(c.start + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+    return `<div class="card cdown"><a class="row" href="#/challenges"><span class="cdn"><b>${n}</b><span>${n === 1 ? "day" : "days"}</span></span><span class="grow"><b>${esc(c.title)}</b><span class="small muted" style="display:block">${n === 1 ? "Starts tomorrow" : `Starts ${day}`}${J ? `. ${J.miles} miles together as a church` : ""}.</span></span><i class="chev"></i></a>
+      ${c.joined ? `<div class="small cdin">${I.check}<span>You're in${c.people > 1 ? `, along with ${c.people - 1} ${c.people === 2 ? "other person" : "other people"}` : ""}.</span></div>`
+        : `<div class="row" style="gap:8px;margin-top:12px"><button class="btn small primary grow" id="cdjoin">Join in</button><button class="btn small ghost grow" id="cdno">Not this time</button></div>${c.people > 0 ? `<p class="tiny muted" style="margin:8px 0 0;text-align:center">${c.people} ${c.people === 1 ? "person is" : "people are"} in so far.</p>` : ""}`}</div>`;
+  }
   async function challengesToday() {
     const box = $("#ctoday"); if (!box || !S.community.token || !isApproved() || !navigator.onLine) return;
     try {
       if (!chCache || Date.now() - chAt > 300000) { chCache = await api("challenges"); chAt = Date.now(); }
       const r = chCache, live = r.challenges.filter(c => c.end >= r.today && c.start <= r.today);
-      if (!live.length || !$("#ctoday")) return;
-      const mine = live.find(c => c.joined), c = mine || live[0];
-      box.innerHTML = mine ? `<a href="#/challenges" style="display:block;text-decoration:none;color:inherit">${challengeCard(c, r.today, true)}</a>`
-        : `<a class="banner info small" style="display:block;text-decoration:none;color:inherit" href="#/challenges"><b>${esc(c.title)}</b> is running at church. ${c.people} ${c.people === 1 ? "person is" : "people are"} in. Tap to join.</a>`;
+      if (!$("#ctoday")) return;
+      const soon = r.challenges.filter(c => c.start > r.today && daysTo(r.today, c.start) <= 21 && (c.joined || S.settings.chSkip !== c.id)).sort((a, b) => a.start < b.start ? -1 : 1)[0];
+      const next = soon ? countdownCard(soon, r.today) : "", mine = live.find(c => c.joined), c = mine || live[0];
+      box.innerHTML = next + (!c ? "" : mine ? `<a href="#/challenges" style="display:block;text-decoration:none;color:inherit">${challengeCard(c, r.today, true)}</a>`
+        : `<a class="banner info small" style="display:block;text-decoration:none;color:inherit" href="#/challenges"><b>${esc(c.title)}</b> is running at church. ${c.people} ${c.people === 1 ? "person is" : "people are"} in. Tap to join.</a>`);
       placeJourneys(box);
+      if ($("#cdjoin")) $("#cdjoin").onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await api("challenge_join", { id: soon.id }); if (!soon.joined) { soon.joined = 1; soon.people++; } confetti(); toast(`You're in. It starts ${fmtDate(soon.start)}.`); challengesToday(); } catch (x) { b.disabled = false; toast(x.message); } };
+      if ($("#cdno")) $("#cdno").onclick = () => { S.settings.chSkip = soon.id; save(); challengesToday(); };
     } catch (e) { /* quiet on Today */ }
   }
 
@@ -6419,7 +6534,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 88</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 89</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

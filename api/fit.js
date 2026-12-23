@@ -600,6 +600,35 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         await pushTo(await adminIds(), { title: 'New sign up waiting', body: `${display} (@${username}) asked to join Renewed Strength.${inviter ? ` ${inviter.display} invited them.` : ''}`, url: '/fit/#/admin', tag: 'signup' }, 'admin').catch(() => {})
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u) })
       }
+      // Something broke on a phone. It comes in without a sign in on purpose, so there's no way to tell whose it was.
+      case 'oops': {
+        await throttle('oops', 30, 3600)
+        const one = (v, n) => clean(v, n).replace(/[\r\n]+/g, ' ')
+        const msg = one(b.msg, 200), place = one(b.place, 80), phone = one(b.phone, 40), page = String(b.page || '').replace(/[^a-z]/gi, '').slice(0, 24)
+        const version = Number.isInteger(b.version) && b.version > 0 && b.version < 10000 ? b.version : 0
+        if (!msg) throw new Fail('Nothing to report.')
+        const sig = sha([msg, place, page, version].join('|')), now = new Date().toISOString()
+        const hit = await run(db.from('fit_errors').select('id, times').eq('sig', sig).maybeSingle())
+        if (hit) await run(db.from('fit_errors').update({ times: hit.times + 1, last_seen: now, phone }).eq('id', hit.id))
+        else {
+          await db.from('fit_errors').delete().lt('last_seen', new Date(Date.now() - 90 * 864e5).toISOString())
+          const { count } = await db.from('fit_errors').select('id', { count: 'exact', head: true })
+          // If two phones hit the same thing at once, the second one is dropped. The next one counts.
+          if ((count || 0) < 300) await db.from('fit_errors').insert({ sig, msg, place, page, phone, version, last_seen: now })
+        }
+        return json(res, 200, { ok: true })
+      }
+      case 'admin_errors': {
+        const u = await auth(); admin(u)
+        const rows = await run(db.from('fit_errors').select('id, msg, place, page, phone, version, times, done, last_seen').eq('done', false).gte('last_seen', new Date(Date.now() - 90 * 864e5).toISOString()).order('last_seen', { ascending: false }).limit(50))
+        return json(res, 200, { list: rows.map(({ last_seen, ...r }) => ({ ...r, done: 0, last: unix(last_seen) })) })
+      }
+      case 'admin_error_done': {
+        const u = await auth(); admin(u)
+        const id = Number(b.id); if (!Number.isInteger(id) || id < 1) throw new Fail('Missing the problem.')
+        await run(db.from('fit_errors').update({ done: true }).eq('id', id))
+        return json(res, 200, { ok: true })
+      }
       case 'login': {
         await throttle('login', 10, 900)
         const u = await run(db.from('fit_users').select(COLS).eq('username', clean(b.username, 24).toLowerCase()).maybeSingle())
