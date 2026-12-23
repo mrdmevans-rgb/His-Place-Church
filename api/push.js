@@ -4,7 +4,7 @@
 //   POST ?a=unsubscribe + sign-in        -> forget this device { endpoint }
 //   POST ?a=test        + sign-in        -> send a test notification to my devices
 //   POST ?a=reply       + sign-in        -> after I reply on Read together, tell the person I replied to { id }
-//   POST ?a=tick                         -> called about once an hour (GitHub Actions, see .github/workflows)
+//   POST ?a=tick                         -> called once an hour (migration 0042, with GitHub Actions as a backup)
 //                                           and sends today's reading to people whose chosen hour has come
 // Nobody gets the same reminder twice in a day, and nobody is reminded about a day they already checked off.
 import webpush from 'web-push'

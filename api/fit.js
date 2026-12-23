@@ -666,7 +666,10 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       case 'admin_errors': {
         const u = await auth(); admin(u)
         const rows = await run(db.from('fit_errors').select('id, msg, place, page, phone, version, times, done, last_seen').eq('done', false).gte('last_seen', new Date(Date.now() - 90 * 864e5).toISOString()).order('last_seen', { ascending: false }).limit(50))
-        return json(res, 200, { list: rows.map(({ last_seen, ...r }) => ({ ...r, done: 0, last: unix(last_seen) })) })
+        // Whether the hourly reminder check is still running. It's kept by the clock hour, so this is accurate to within an hour.
+        const beat = await run(db.from('fit_config').select('value').eq('key', 'last_tick').maybeSingle())
+        const at = beat ? Date.parse(beat.value + ':00:00Z') : NaN
+        return json(res, 200, { reminders: Number.isFinite(at) ? unix(at) : 0, list: rows.map(({ last_seen, ...r }) => ({ ...r, done: 0, last: unix(last_seen) })) })
       }
       case 'admin_error_done': {
         const u = await auth(); admin(u)
@@ -1801,18 +1804,22 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           const daysIn = s.start ? daysBetween(s.start, ln.iso) : -1
           // [kind, message, the switch that must be on, can it go by email]
           const jobs = []
-          if (ln.hour === pr.hour) {
+          // If the hourly check runs late, a reminder can still go out up to two hours after its time, never early.
+          // Each time of day gets one note, so a late check doesn't add a second one after the first went out.
+          const due = (h) => ln.hour >= h && ln.hour - h <= 2
+          const spoke = (re) => mine.some((r) => r.day === ln.iso && re.test(r.kind))
+          if (due(pr.hour) && !spoke(/^(days\d+|tough|remind)$/)) {
             if (Coach.DAYS_IN.includes(daysIn) && f.total >= 1) jobs.push(['days' + daysIn, Coach.daysIn({ ...f, n: daysIn }, seed), 'coach', true])
             if (!jobs.length && s.hard && s.hard === addDays(ln.iso, -1) && !said('tough', 7)) jobs.push(['tough', Coach.tough(f, seed), 'coach', false])
             if (!jobs.length && planned && !loggedToday && done < goal && !(gap >= 3 && gap % 3 === 0)) jobs.push(['remind', Coach.remind(f, seed), 'remind', false])
           }
-          if (ln.hour === 12) {
+          if (due(12) && !spoke(/^(missed|plateau|ready)$/)) {
             if (gap >= 3 && gap <= 30 && (viaPush ? gap % 3 === 0 : [5, 12, 25].includes(gap))) jobs.push(['missed', Coach.missed(f, seed), 'missed', true])
             else if (s.plateau && ln.dow === 3 && gap < 10 && !said('plateau', 14)) jobs.push(['plateau', Coach.plateau(f, seed), 'coach', true])
             else if (s.ready && gap < 4 && !loggedToday && !said('ready', 14)) jobs.push(['ready', Coach.ready(f, seed), 'coach', false])
           }
-          if (ln.hour === 19 && planned && !loggedToday && done < goal && gap < 3) jobs.push(['evening', Coach.evening(f, seed), 'evening', false])
-          if (ln.dow === 0 && ln.hour === 18 && (viaPush || gap <= 14)) jobs.push(['weekly', Coach.weekly(f, seed), 'weekly', true])
+          if (due(19) && !jobs.length && !(pr.hour >= 17 && spoke(/^remind$/)) && planned && !loggedToday && done < goal && gap < 3) jobs.push(['evening', Coach.evening(f, seed), 'evening', false])
+          if (ln.dow === 0 && due(18) && (viaPush || gap <= 14)) jobs.push(['weekly', Coach.weekly(f, seed), 'weekly', true])
           let today = mine.filter((r) => r.day === ln.iso).length
           for (const [kind, msg, pref, byMail] of jobs) {
             if (!msg || today >= (viaPush ? 2 : 1)) continue
