@@ -664,13 +664,6 @@ table.pgrid { display: table; width: 100%; border-collapse: collapse; margin-top
 /* Workout, one step at a time */
 .eyebrow { font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
 .wready .wpray { font-style: italic; color: var(--muted); margin: 10px 0 0; font-size: .92rem; }
-.wvoice { margin: 6px 0 4px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.wwarm { margin-top: 8px; }
-.wwarm summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; padding: 10px 0; list-style: none; }
-.wwarm summary::-webkit-details-marker { display: none; }
-.wwarm summary::after { content: ""; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin-left: auto; transition: transform .2s; }
-.wwarm[open] summary::after { transform: rotate(-135deg); }
-.wwarm summary .small { margin-left: auto; }
 .btn.big { min-height: 58px; font-size: 1.08rem; border-radius: 18px; margin-top: 12px; }
 .wmode { display: block; margin: 6px auto 0; }
 .wdots { display: none; gap: 5px; margin: -4px 0 14px; }
@@ -1472,3 +1465,24 @@ html.easy .ugring::before { transition: none; transform: none; }
 .wkcard.off .wktop { opacity: .55; }
 /* v85: Spanish words run longer */
 html:lang(es) .ring-legend .lg span { letter-spacing: 0; font-size: clamp(.6rem, 3.1vw, .85rem); overflow-wrap: anywhere; }
+
+/* v86: a shorter start to each workout */
+.wrhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.wrhead h2 { margin: 0; white-space: nowrap; }
+.wready .shortrow { gap: 8px; margin: 10px 0 12px; }
+.wready .shortrow .btn { flex: 1 1 auto; }
+.wrow { border-top: 1px solid var(--line); }
+.wrow summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 0; cursor: pointer; list-style: none; }
+.wrow summary::-webkit-details-marker { display: none; }
+.wrow summary b { flex: 1; min-width: 0; }
+.wrow summary .small { flex: none; white-space: nowrap; }
+.wrow summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: 0 4px 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .2s; }
+.wrow[open] summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
+.wrow p { margin: 0 0 12px; }
+.wready .wrow .wpray { margin: 0 0 12px; }
+.wstop summary b { color: color-mix(in srgb, var(--red) 72%, var(--text)); }
+.wvoice .check { margin: 0; min-height: 48px; align-items: center; }
+.wvoice .row { gap: 10px; align-items: center; padding-bottom: 10px; }
+.wvoice .row[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .wrow summary::after { transition: none; } }
+html.easy .wrow summary::after { transition: none; }
