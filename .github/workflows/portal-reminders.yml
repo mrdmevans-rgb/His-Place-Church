@@ -1,4 +1,5 @@
-# Wakes up the member portal's Read together reminders once an hour.
+# A backup for the member portal's Read together reminders. The database's own hourly clock (migration 0042) does the real work,
+# because GitHub often runs scheduled jobs hours apart.
 # The API decides who is due (each person picks their own hour, or none) and never sends the same reminder twice in a day.
 name: Portal reminders
 on:

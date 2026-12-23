@@ -1,4 +1,5 @@
-# Wakes up the Renewed Strength reminder check once an hour.
+# A backup for the Renewed Strength reminder check. The database's own hourly clock (migration 0042) does the real work,
+# because GitHub often runs scheduled jobs hours apart.
 # The API decides who is due (by each person's own time zone and settings) and never sends the same reminder twice in a day.
 name: Fitness app reminders
 on:
