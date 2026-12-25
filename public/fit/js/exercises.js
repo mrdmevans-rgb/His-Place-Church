@@ -391,6 +391,34 @@ const EXERCISES = [
     watch: ["Never go to failure. Stop with a rep or two in the tank.", "Check the band for nicks or tears before every session."],
     easier: "negative_pullup", harder: "full_pullup" },
 
+  // ---------- BANDS THAT STRAP ACROSS A RACK ----------
+  { id: "rack_pullup", name: "Rack Band Pull Up", pattern: "pullup", lvl: 2, eq: [["pullupbar", "rackbands"]], stress: ["shoulders"],
+    dose: { reps: "5 to 8" },
+    start: "Strap the band straight across the rack, under the pull up bar, at about hip height. Use plenty of help the first time. Higher on the rack or a thicker band means more help.",
+    videos: [V("uTu5IF9J0Mo", "Horizontal Band Assisted Pull Up - Prone Grip", "AccelerateSP"), V("5X6zd_riDT0", "Set Up Options For Assisted Chin Ups and Pull Ups", "Ian Graham")],
+    cues: ["Step up on a box or bench and take hold of the bar, palms facing away.", "Put both knees or both feet on the middle of the band, one at a time, and let it take your weight slowly.", "Pull your shoulder blades down first, then drive your elbows toward your ribs until your chin clears the bar.", "Lower all the way down slowly, then step back onto the box when you're done."],
+    mistakes: ["Bouncing off the band at the bottom.", "Standing off to one side of the band.", "Letting go of the bar before your feet are back on the box."],
+    watch: ["Check the weight rating on the bands, the straps, and the pull up bar before you trust them with your weight.", "Pull hard on both straps before every set, and look the band over for nicks or tears.", "Keep a hand on the bar while you get on and off. A stretched band can snap up fast."],
+    easier: "dead_hang", harder: "full_pullup" },
+
+  { id: "rack_chinup", name: "Rack Band Chin Up", pattern: "pullup", lvl: 2, eq: [["pullupbar", "rackbands"]], stress: ["shoulders"],
+    dose: { reps: "5 to 8" },
+    start: "Same setup as the rack band pull up, with your palms facing you. Most people find this grip a little easier, and your biceps get more of the work.",
+    videos: [V("5X6zd_riDT0", "Set Up Options For Assisted Chin Ups and Pull Ups", "Ian Graham"), V("LgILh2qiQbc", "How To: Band Assisted Chin Ups", "Fitness Lab")],
+    cues: ["Step up on a box or bench and take hold of the bar about shoulder width, palms facing you.", "Put both knees or both feet on the middle of the band and let it take your weight slowly.", "Drive your elbows down until your chin clears the bar.", "Lower slowly until your arms are straight."],
+    mistakes: ["Bouncing off the band at the bottom.", "Stopping halfway down.", "Craning your neck to get your chin over the bar."],
+    watch: ["Check the weight rating on the bands, the straps, and the pull up bar before you trust them with your weight.", "Pull hard on both straps before every set, and look the band over for nicks or tears.", "Sore elbows? Go back to the palms away grip for a week or two."],
+    easier: "dead_hang", harder: "full_pullup" },
+
+  { id: "rack_pushup", name: "Rack Band Push Up", pattern: "push", lvl: 2, eq: [["rackbands"]], floor: true, stress: ["wrists", "shoulders"],
+    dose: { reps: "8 to 12" },
+    start: "Strap the band across the rack a foot or two off the floor, so it holds up your chest or hips while you do push ups from your toes. Lower on the rack means less help.",
+    videos: [V("igxTbMM7b9A", "Band-Assisted Push-Up", "ZOAR Fitness"), V("XZFCK9b2VlQ", "Band Assisted Push-Up", "PRsAllDay CF Affiliate Talk")],
+    cues: ["Lie across the band so it sits under your lower chest or your hips.", "Hands on the floor a little wider than your shoulders, legs straight behind you.", "Keep your body in one line and lower your chest toward the floor.", "Press the floor away until your arms are straight."],
+    mistakes: ["Letting the band sit up near your neck.", "Hips sagging or poking up.", "Bouncing off the band."],
+    watch: ["Pull hard on both straps before every set.", "Get on and off the band slowly, with a knee down."],
+    easier: "incline_pushup", harder: "pushup" },
+
   // ---------- CARDIO ----------
   { id: "walking", name: "Walking", pattern: "cardio", lvl: 1, eq: [[]], stress: [],
     dose: { time: "10 minutes" },
@@ -946,9 +974,9 @@ const EXERCISES = [
     easier: "bike", harder: null },
 
   // ---------- HOME GYM GEAR: DIP BARS, LANDMINE, EZ BAR, PREACHER BENCH, LEG ATTACHMENT, CABLE ----------
-  { id: "assisted_dip", name: "Assisted Dip", pattern: "push", lvl: 2, eq: [["dipbars"]], stress: ["shoulders", "wrists"],
+  { id: "assisted_dip", name: "Assisted Dip", pattern: "push", lvl: 2, eq: [["dipbars", "rackbands"], ["dipbars"]], stress: ["shoulders", "wrists"],
     dose: { reps: "6 to 10" },
-    start: "Take some weight off with a band looped across the handles under your knees or feet, or keep your toes lightly on a box or the floor.",
+    start: "Take some weight off with a band strapped across the rack or looped across the handles, under your knees or feet, or keep your toes lightly on a box or the floor.",
     videos: [V("nfStV5wIw1o", "Band-Assisted Dip", "All Strength Training"), V("GcUDt7nxKTM", "7 Easy Progressions to help you do a DIP!", "Max Euceda")],
     cues: ["Grip the handles and press up until your arms are straight, shoulders pulled down away from your ears.", "Lean forward just a little.", "Bend your elbows and lower until your upper arms are about level with the floor, or a bit higher.", "Press back up, using the band or your feet only as much as you need."],
     mistakes: ["Sinking too deep, which strains the front of the shoulder.", "Shrugging up into your ears.", "Pushing hard with your feet so your arms barely work."],
@@ -1094,6 +1122,7 @@ const EQUIPMENT = [
   { id: "barbell", label: "Barbell and squat rack with safety arms" },
   { id: "pullupbar", label: "Pull up bar (rated for your weight)" },
   { id: "pullbands", label: "Pull up assistance bands (big loop bands)" },
+  { id: "rackbands", label: "Pull up assistance bands that strap across a power rack" },
   { id: "cable", label: "Lat pulldown or cable machine" },
   { id: "machines", label: "Gym machines (leg press, chest press)" },
   { id: "battlerope", label: "Battle rope" },

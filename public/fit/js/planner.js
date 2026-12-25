@@ -139,7 +139,7 @@ const Planner = (() => {
     B: ["hinge", "shoulders", "pull", "lunge", "arms", "core", "push"],
     C: ["squat", "push", "pull", "lunge", "shoulders", "arms", "core"]
   };
-  const gearName = k => { const e = (typeof EQUIPMENT !== "undefined" ? EQUIPMENT : []).find(x => x.id === k); return e ? e.label.replace(/ \(.*\)$/, "").replace(/ and squat rack with safety arms$/, "").replace(/^Gym machines$/, "machines").toLowerCase() : k; };
+  const gearName = k => { const e = (typeof EQUIPMENT !== "undefined" ? EQUIPMENT : []).find(x => x.id === k); return e ? e.label.replace(/ \(.*\)$/, "").replace(/ and squat rack with safety arms$/, "").replace(/^Gym machines$/, "machines").replace(/^Pull up assistance bands that strap.*$/, "rack assistance bands").toLowerCase() : k; };
   function gearWeek(p0, week) {
     const t = tune(p0), off = t.gearOff || [], p = Object.assign({}, p0, { equipment: (p0.equipment || []).filter(k => !off.includes(k)) }), block = Math.floor((week - 1) / 4) + (t.gearShake || 0), phase = phaseFor(week);
     const cap = Math.min(4, Math.max(2, maxLevel(p, phase))), sets = week <= 2 ? 2 : 3, rest = week <= 2 ? "60 to 90 seconds" : "60 seconds";
@@ -155,6 +155,14 @@ const Planner = (() => {
       const items = [], p = dayP[label];
       GEAR_DAYS[label].forEach((pat, si) => {
         if (items.length >= count) return;
+        // Rack bands make chin ups doable from day one, so they take the pulling spot on C without making it longer.
+        const chin = EX.rack_chinup;
+        if (label === "C" && pat === "pull" && ok(chin, p)) {
+          const c = EX[t.swap.rack_chinup], use = c && available(p0, c) && !usedEx.includes(c.id) ? c : chin;
+          usedEx.push(use.id); gearOf(p, use).forEach(k => usedGear.add(k));
+          items.push({ id: use.id, sets, ...(use.dose.time ? { time: use.dose.time } : { reps: use.dose.reps }), rest: use === chin ? "90 seconds" : rest, ...(use === chin ? { gear: gearOf(p, chin).map(gearName).join(" and ") } : {}) });
+          return;
+        }
         const all = EXERCISES.filter(e => e.pattern === pat && ok(e, p)).sort((a, b) => a.id < b.id ? -1 : 1);
         const geared = all.filter(e => usesGear(p, e));
         const pool = rot(geared.length ? geared : all, block + li * 3 + si);
@@ -174,9 +182,9 @@ const Planner = (() => {
       }
       // Pull up bar owners get hang and pull up practice on B.
       if (label === "B" && (p.equipment || []).includes("pullupbar")) {
-        const ids = week <= 3 ? ["dead_hang"] : week <= 8 ? ["negative_pullup", "scap_pull", "dead_hang"] : ["band_pullup", "negative_pullup", "scap_pull", "dead_hang"];
+        const ids = available(p, EX.rack_pullup) ? ["rack_pullup"] : week <= 3 ? ["dead_hang"] : week <= 8 ? ["negative_pullup", "scap_pull", "dead_hang"] : ["band_pullup", "negative_pullup", "scap_pull", "dead_hang"];
         const id = ids.find(x => EX[x] && available(p, EX[x]) && EX[x].lvl <= Math.max(cap, 3));
-        if (id) { usedGear.add("pullupbar"); items.push({ id, sets: 3, ...(EX[id].dose.time ? { time: EX[id].dose.time } : { reps: EX[id].dose.reps }), rest: "as long as you need. Stop each set with a rep or two to spare", pull: true, gear: "pull up bar" }); }
+        if (id) { usedGear.add("pullupbar"); gearOf(p, EX[id]).forEach(k => usedGear.add(k)); items.push({ id, sets: 3, ...(EX[id].dose.time ? { time: EX[id].dose.time } : { reps: EX[id].dose.reps }), rest: id === "rack_pullup" ? "2 to 3 minutes" : "as long as you need. Stop each set with a rep or two to spare", pull: true, gear: gearOf(p, EX[id]).map(gearName).join(" and ") }); }
       }
       days[label] = items;
     });
@@ -202,7 +210,8 @@ const Planner = (() => {
     let items = (days[label] || days[pr.labels[0]]).filter(Boolean).map(x => Object.assign({}, ex && ex.replace[x.id] ? ex.replace[x.id] : x));
     if (ex) items = items.concat((ex[label] || []).map(x => Object.assign({}, x)));
     items.forEach(x => { const c = EX[t.swap[x.id]]; if (c) { x.id = c.id; delete x.start; delete x.time; delete x.reps; Object.assign(x, c.dose.time ? { time: c.dose.time } : { reps: c.dose.reps }); } });
-    if (pr.pullup) items = items.concat(pr.pullup(week).map(x => Object.assign({ pull: true }, x)));
+    // Bands that strap across the rack replace the loop band version wherever a program calls for one.
+    if (pr.pullup) items = items.concat(pr.pullup(week).map(x => x.id === "band_pullup" && available(p, EX.rack_pullup) ? { id: "rack_pullup", sets: x.sets, reps: EX.rack_pullup.dose.reps, rest: x.rest, pull: true } : Object.assign({ pull: true }, x)));
     const cardio = pr.rope ? pr.rope(label, week) : pr.cardio ? pr.cardio(p, label, week) : null;
     return { label, warmupMinutes: pr.warmupMinutes, items, pullup: null, cardio, program: pr.name, seated: !!pr.seated };
   }
@@ -321,7 +330,7 @@ const Planner = (() => {
     if ((p.goals || []).includes("pullup") && minutes >= 20) {
       const pid = LADDERS.pullup[Math.max(1, Math.min(drive(p) === "all" ? 4 : 3, phase + tune(p).boost + (drive(p) === "all" ? 1 : 0))) - 1];
       // With assistance bands, the negative pull up stage trades off with band assisted pull ups: negatives on A, band work on the other days.
-      const pick2 = pid === "negative_pullup" && label !== "A" && available(p, EX.band_pullup) ? "band_pullup" : pid;
+      const pick2 = ["scap_pull", "negative_pullup"].includes(pid) && label !== "A" && available(p, EX.rack_pullup) ? "rack_pullup" : pid === "negative_pullup" && label !== "A" && available(p, EX.band_pullup) ? "band_pullup" : pid;
       const ex = EX[pick2];
       if (available(p, ex)) pullup = { id: pick2, sets: 3, ...(ex.dose.time ? { time: ex.dose.time } : { reps: ex.dose.reps }), rest: "90 seconds" };
     }
