@@ -1672,10 +1672,29 @@
     const out = [];
     for (let i = S.sessions.length - 1; i >= 0 && out.length < n; i--) {
       const ss = S.sessions[i], x = (ss.items || []).find(y => y.id === id);
-      if (x) out.push({ ss, feel: x.feel, reps: x.sets.map(z => Number(z.reps) || 0), lb: Math.max(0, ...x.sets.map(z => Number(z.lb) || 0)) });
+      if (x) out.push({ ss, feel: x.feel, help: x.help, reps: x.sets.map(z => Number(z.reps) || 0), lb: Math.max(0, ...x.sets.map(z => Number(z.lb) || 0)) });
     }
     return out;
   }
+  // Moves where a band takes some of the weight. Getting stronger here means using less help, not adding weight.
+  const BANDED = ["band_pullup", "rack_pullup", "rack_chinup", "rack_pushup", "assisted_dip"], HELPS = [[3, "Most"], [2, "Medium"], [1, "Least"]];
+  const helpName = n => (HELPS.find(x => x[0] === Number(n)) || [0, ""])[1];
+  const lastHelp = id => { const h = BANDED.includes(id) && repHist(id, 8).find(x => x.help); return h ? h.help : 0; };
+  function helpTip(it) {
+    if (!BANDED.includes(it.id) || it.time) return null;
+    const h = repHist(it.id, 2), a = h[0]; if (!a || !a.help) return null;
+    const nums = String(it.reps).match(/\d+/g) || ["5"], top = Number(nums[1] || nums[0]), rack = it.id.startsWith("rack_") || (P().equipment || []).includes("rackbands");
+    const last = `Last time: ${helpName(a.help).toLowerCase()} help, ${a.reps.join(", ")} reps.`;
+    const calm = x => !x.ss.pain && (x.feel ? x.feel !== "hard" : calmDay(x.ss));
+    if (a.ss.pain || a.feel === "hard") return a.help < 3 ? { text: `${last} That was a tough one, so use a little more help today.`, voice: "Last time was a tough one, so use a little more band help today." } : { text: `${last} That was a tough one, so do fewer reps today and keep them clean.`, voice: "Last time was a tough one, so do fewer reps today and keep them clean." };
+    const ready = h.length === 2 && h[1].help === a.help && h.every(x => x.reps.length > 1 && x.reps.every(r => r >= top) && calm(x)) && !comebackOn() && !easyWeek();
+    if (!ready) return { text: `${last} Once you get ${top} reps on every set two workouts in a row, you'll use less help.`, voice: last };
+    if (a.help > 1) { const less = rack ? "a lighter band, or strap it a little lower on the rack" : "a thinner band"; return { up: true, text: `You got ${top} reps on every set two workouts in a row. Take away some help today: ${less}. Fewer reps at first is fine.`, voice: `You've earned less help today. Use ${less}.` }; }
+    const free = { assisted_dip: "a regular dip", rack_pushup: "a regular push up" }[it.id] || "one with no band at all";
+    return { up: true, text: `You got every rep twice in a row with the least help. Try ${free} first, while you're fresh. Then finish your sets with the band.`, voice: `You're ready to try ${free} first, while you're fresh.` };
+  }
+  const helpRow = (rec, idx) => { if (!BANDED.includes(rec.id)) return ""; const v = rec.help || lastHelp(rec.id);
+    return `<div class="feelrow"><b class="small">How much help from the band?</b><div class="feelbtns" role="group" aria-label="How much help from the band?">${HELPS.map(([n, l]) => `<button class="${v === n ? "on" : ""}" data-bandhelp="${n}" aria-pressed="${v === n}">${l}</button>`).join("")}</div></div>`; };
   const calmDay = ss => !ss.pain && ss.feel !== "Rough" && !(ss.effort >= 8);
   // Timed holds grow 5 seconds once the last two workouts both held the goal on every set.
   function holdGoal(id, base) {
@@ -1763,7 +1782,7 @@
   // One exercise's history, newest first. Opens from the History button so it never adds to the page.
   function exHistory(id) {
     return S.sessions.filter(ss => (ss.items || []).some(x => x.id === id && (x.sets || []).length)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0)
-      .map(ss => { const x = ss.items.find(y => y.id === id); return { date: ss.date, sets: x.sets, lb: Math.max(0, ...x.sets.map(z => Number(z.lb) || 0)), reps: x.sets.map(z => Number(z.reps) || 0) }; });
+      .map(ss => { const x = ss.items.find(y => y.id === id); return { date: ss.date, sets: x.sets, help: x.help, lb: Math.max(0, ...x.sets.map(z => Number(z.lb) || 0)), reps: x.sets.map(z => Number(z.reps) || 0) }; });
   }
   function historyModal(id, est) {
     const ex = EX[id], h0 = exHistory(id), timed = !!(ex.dose && ex.dose.time);
@@ -1772,7 +1791,7 @@
     const h = h0, heavy = h.some(x => x.lb > 0);
     const val = x => heavy ? x.lb : Math.max(...x.reps), unit = heavy ? "lb" : timed ? "seconds" : "reps";
     const best = h.length ? h.reduce((m, x) => val(x) > val(m) ? x : m, h[0]) : null, first = h[h.length - 1];
-    const line = x => x.sets.map(z => (heavy && Number(z.lb) ? `${Number(z.lb)} lb x ` : "") + `${Number(z.reps) || 0}${timed ? " sec" : ""}`).join(", ");
+    const line = x => (x.help ? helpName(x.help) + " help: " : "") + x.sets.map(z => (heavy && Number(z.lb) ? `${Number(z.lb)} lb x ` : "") + `${Number(z.reps) || 0}${timed ? " sec" : ""}`).join(", ");
     let chart = "";
     const pts = h.slice(0, 12).reverse();
     if (pts.length >= 2) {
@@ -2066,7 +2085,7 @@
   const circItems = ss => ss && ss.circuit ? ss.circuit.st.map((id, i) => ({ id, sets: Array.from({ length: Math.floor(ss.circuit.done / ss.circuit.st.length) + (i < ss.circuit.done % ss.circuit.st.length ? 1 : 0) }, () => ({ reps: 1 })) })).filter(x => EX[x.id]) : [];
   const circLine = h => `${h.circuit.done} station${h.circuit.done === 1 ? "" : "s"} finished: ${h.circuit.st.map(id => EX[id] ? esc(EX[id].name) : "").filter(Boolean).join(", ")}`;
   function circPool() {
-    const p = P(), out = (Planner.tune(p).gearOff || []).concat("barbell", "ezbar", "preacher", "dipbars", "pullupbar", "pullbands");
+    const p = P(), out = (Planner.tune(p).gearOff || []).concat("barbell", "ezbar", "preacher", "dipbars", "pullupbar", "pullbands", "rackbands");
     const q = Object.assign({}, p, { equipment: (p.equipment || []).filter(k => !out.includes(k)) }), cap = comebackOn() ? 1 : Math.min(3, Math.max(Planner.tune(p).program === "my_gear" ? 2 : 1, Planner.maxLevel(p, Planner.phaseFor(week()))));
     return { q, list: Object.values(EX).filter(e => Planner.available(q, e) && e.lvl <= cap && !e.floor && !CIRC_NO.includes(e.id) && !["pullup", "mobility", "skill"].includes(e.pattern) && !(e.intervals && Planner.cautious(p))) };
   }
@@ -2377,7 +2396,7 @@
   // Asked once per lift, right after its last set. The answer sets the next weight for that lift.
   const FEELS = [["easy", "Easy"], ["right", "Just right"], ["hard", "Too hard"]];
   const allItems = () => { const w = S.active.w; return w.items.concat(w.pullup ? [w.pullup] : []); };
-  const canFeel = idx => { const it = S.active && allItems()[idx], r = S.active && S.active.items[idx]; return !!(it && r && !r.skip && !it.pull && !it.time && !["mobility", "skill", "cardio"].includes(EX[r.id].pattern)); };
+  const canFeel = idx => { const it = S.active && allItems()[idx], r = S.active && S.active.items[idx]; return !!(it && r && !r.skip && (!it.pull || BANDED.includes(r.id)) && !it.time && !["mobility", "skill", "cardio"].includes(EX[r.id].pattern)); };
   const feelBtns = (idx, v) => `<div class="feelbtns" role="group" aria-label="How did ${esc(EX[S.active.items[idx].id].name)} feel?">${FEELS.map(([k, l]) => `<button class="${v === k ? "on" : ""}" data-feel="${idx}:${k}" aria-pressed="${v === k}">${l}</button>`).join("")}</div>`;
   const feelRow = idx => canFeel(idx) && itemDone(S.active.items[idx]) ? `<div class="feelrow"><b class="small">How did that feel?</b>${feelBtns(idx, S.active.items[idx].feel)}</div>` : "";
   function setFeel(v) {
@@ -2501,15 +2520,15 @@
       <div class="ex-head">${goalLine(ex.id)}${exNote(ex.id) ? `<button class="exnote" data-note aria-label="Edit your note">${I.log}<span>${esc(exNote(ex.id))}</span></button>` : ""}
       ${warmBlock(it)}${burnBlock(it, idx, rec)}${it.why ? `<div class="gearfor">${I.plus}<span>${esc(it.why)}</span></div>` : ""}
       ${it.play ? `<div class="playfor">${I.heart}<span><b>For the grandkids:</b> ${esc(it.play)}</span></div>` : ""}${it.gear ? `<div class="gearfor">${I.dumbbell}<span>Using your ${esc(it.gear)}</span></div>` : ""}
-      ${(() => { const t = weightTip(it); if (t) return `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>`;
+      ${(() => { const t = helpTip(it) || weightTip(it); if (t) return `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>`;
         const n = !rec.sets.some(x => x.done) && nextStep(it);
         if (n) return `<div class="wtip up">${I.up}<span class="grow">${esc(n.text)}${n.id ? `<span class="row wrap stepbtns"><button class="btn small primary" data-stepup="${n.id}">Try ${esc(EX[n.id].name)}</button><button class="btn small ghost" data-stepno>Not yet</button></span>` : ""}</span></div>`;
         return `<div class="small muted" style="margin-top:4px">${it.start ? "<b>Start with:</b> " + esc(it.start) : esc(ex.start)}</div>`; })()}</div>
       <div class="ex-body">
-      <div class="sets"><div class="sethdr"><span>Set</span><span>${it.time ? "Seconds" : "Reps"}</span><span>Weight lb</span><span>Done</span></div>
+      ${helpRow(rec, idx)}<div class="sets"><div class="sethdr"><span>Set</span><span>${it.time ? "Seconds" : "Reps"}</span><span>${BANDED.includes(ex.id) ? "" : "Weight lb"}</span><span>Done</span></div>
       ${rec.sets.map((s, si) => `<div class="set${s.drop ? " dropset" : ""}"><span class="n">${s.drop ? "Drop" : si + 1}</span>
         <input type="number" inputmode="numeric" aria-label="Set ${si + 1} ${it.time ? "seconds" : "reps"}" data-f="reps" data-s="${si}" value="${esc(s.reps)}" placeholder="${s.drop || (burnFor(idx) && si === rec.sets.length - 1) ? "max" : esc(String(it.time || it.reps).split(" ")[0])}">
-        <input type="number" inputmode="decimal" aria-label="Set ${si + 1} weight" data-f="lb" data-s="${si}" value="${esc(s.lb)}" placeholder="${goWeight(it) || "0"}">
+        ${BANDED.includes(ex.id) ? `<span class="small muted" style="text-align:center">with band</span>` : `<input type="number" inputmode="decimal" aria-label="Set ${si + 1} weight" data-f="lb" data-s="${si}" value="${esc(s.lb)}" placeholder="${goWeight(it) || "0"}">`}
         <button class="done ${s.done ? "on" : ""}" data-done="${si}" aria-label="Mark set ${si + 1} done" aria-pressed="${s.done}">${I.check}</button></div>`).join("")}
       </div>
       <div class="feelwrap">${feelRow(idx)}</div>
@@ -2673,13 +2692,13 @@
     const hp = holdPlan(all[idx]);
     if (!s.reps) s.reps = hp ? String(hp.secs) : String(all[idx].time || all[idx].reps).match(/\d+/)?.[0] || "";
     // A blank weight means they used the same weight as last time. Save it, so their progress history stays complete.
-    if (!s.lb && !all[idx].time) { const w = goWeight(all[idx]); if (w) s.lb = String(w); }
+    if (!s.lb && !all[idx].time && !BANDED.includes(all[idx].id)) { const w = goWeight(all[idx]); if (w) s.lb = String(w); }
   }
 
   function swapInSession(idx, newId) {
     const A = S.active; const all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []); const it = all[idx]; const nx = EX[newId]; const rec = A.items[idx];
     it.id = nx.id; delete it.time; delete it.reps; Object.assign(it, nx.dose.time ? { time: nx.dose.time } : { reps: nx.dose.reps });
-    rec.id = nx.id; rec.skip = false; delete rec.feel; delete it.why; rec.sets = rec.sets.filter(s => !s.drop); it.sets = rec.sets.length; delete rec.skipWhy; rec.sets.forEach(s => { s.reps = ""; s.lb = ""; s.done = false; });
+    rec.id = nx.id; rec.skip = false; delete rec.feel; delete rec.help; delete it.why; rec.sets = rec.sets.filter(s => !s.drop); it.sets = rec.sets.length; delete rec.skipWhy; rec.sets.forEach(s => { s.reps = ""; s.lb = ""; s.done = false; });
   }
 
   function bindSession() {
@@ -2723,6 +2742,8 @@
       const bindFeel = () => $$("[data-feel]", card).forEach(b => b.onclick = () => { const m = setFeel(b.dataset.feel); if (m) toast(m); });
       const refresh = () => { card.classList.toggle("complete", itemDone(rec)); const f = $(".feelwrap", card); if (f) { f.innerHTML = feelRow(idx); bindFeel(); } updateProgress(); };
       bindFeel();
+      $$("[data-bandhelp]", card).forEach(b => b.onclick = () => { rec.help = Number(b.dataset.bandhelp); save(); buzz(20);
+        $$("[data-bandhelp]", card).forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); });
       if ($("[data-drop]", card)) $("[data-drop]", card).onclick = e => { rec.sets.push({ reps: "", lb: e.currentTarget.dataset.drop, done: false, drop: true }); setCount(rec.sets.length); save(); redraw(); };
       $$("input[data-f]", card).forEach(inp => inp.oninput = () => { rec.sets[inp.dataset.s][inp.dataset.f] = inp.value; save(); });
       $$("[data-done]", card).forEach(btn => btn.onclick = () => {
@@ -2965,7 +2986,7 @@
       $("#fsave", bg).onclick = () => {
         const f = readFeedback(bg, mins);
         const rec = { id: A.id, type: "strength", date: A.date, label: A.label, week: A.week, minutes: f.minutes, effort: f.effort, feel: f.feel, pain: f.pain, notes: $("#fn", bg).value.trim(),
-          items: A.items.filter(it => !it.skip).map(it => Object.assign({ id: it.id, sets: it.sets.filter(s => s.done || s.reps).map(s => Object.assign({ reps: Number(s.reps) || 0, lb: Number(s.lb) || 0 }, s.drop ? { drop: 1 } : {})) }, it.feel ? { feel: it.feel } : {})) };
+          items: A.items.filter(it => !it.skip).map(it => Object.assign({ id: it.id, sets: it.sets.filter(s => s.done || s.reps).map(s => Object.assign({ reps: Number(s.reps) || 0, lb: Number(s.lb) || 0 }, s.drop ? { drop: 1 } : {})) }, it.feel ? { feel: it.feel } : {}, it.help || lastHelp(it.id) ? { help: it.help || lastHelp(it.id) } : {})) };
         const skipped = A.items.filter(it => it.skip).map(it => ({ id: it.id, why: it.skipWhy || "other" }));
         if (skipped.length) rec.skipped = skipped;
         if (A.custom) rec.custom = A.custom;
@@ -3309,6 +3330,9 @@
       if (out && Planner.gearOwned(p).length - off.length <= 2) return toast("Keep at least 2 pieces so there's enough to build your workouts.");
       if (!activeSafe()) return; tuneSet(x => { x.gearOff = out ? [...off, k] : off.filter(z => z !== k); }); S.active = null; save();
       toast(out ? `Leaving out your ${Planner.gearName(k)}. Your workouts have been rebuilt.` : `Your ${Planner.gearName(k)} is back in.`); render(); });
+    if ($("#rackb")) $("#rackb").onclick = () => { if (!activeSafe()) return;
+      S.profile.equipment = (S.profile.equipment || []).filter(k => k !== "pullbands").concat("rackbands"); S.profile.tune = Object.assign({}, S.profile.tune, { gearOff: (Planner.tune(p).gearOff || []).filter(k => k !== "pullbands") });
+      S.active = null; save(); toast(Planner.available(P(), EX.rack_pullup) ? "Got it. Band pull ups are on Workout B, and band chin ups are on C." : "Got it. They'll join your workouts when your shoulders are ready."); render(); };
     if ($("#gogear")) $("#gogear").onclick = () => { const b = $('#progseg [data-pv="my_gear"]'); if (b) b.click(); };
     if ($("#pextras")) $("#pextras").onchange = e => { tuneSet(x => { x.extras = e.target.checked; }); toast(e.target.checked ? "Extras added from week 5 on." : "Extras taken out."); render(); };
     if ($("#mix")) $("#mix").onclick = () => { tuneSet(x => { x.mix += 1; }); toast("Fresh exercises are in. Watch the demos before you start."); render(); };
@@ -3336,7 +3360,8 @@
     return `<div class="gearbox"><b>My equipment</b>
       <p class="small" style="margin:4px 0 0">Checked pieces are in your workouts. Uncheck anything you don't want to use.</p>
       <div class="gchips">${owned.map(k => off.includes(k) ? chip(k, " off", "unchecked, left out") : used.includes(k) ? chip(k, " on", "checked, used this week") : chip(k, " later", "checked, rotates in later")).join("")}</div>
-      <p class="tiny muted" style="margin:8px 0 0">${inCount} of ${owned.length} checked. This week's workouts use ${used.length} of them.${left.length ? ` Ones marked later rotate in as your exercises change${left.includes("pullbands") ? ". Pull up bands join the pull up practice around week 9" : ""}.` : ""}</p>
+      <p class="tiny muted" style="margin:8px 0 0">${inCount} of ${owned.length} checked. This week's workouts use ${used.length} of them.${left.length ? ` Ones marked later rotate in as your exercises change${left.includes("pullbands") && !owned.includes("rackbands") ? ". Pull up bands join the pull up practice around week 9" : ""}.` : ""}</p>
+      ${owned.includes("pullupbar") && owned.includes("barbell") && !owned.includes("rackbands") ? `<button class="linkbtn small" id="rackb" style="margin-top:8px;display:flex">${I.plus} My bands strap across the rack</button>` : ""}
       <button class="linkbtn small" id="mywts" style="margin-top:8px">${I.dumbbell} Set the weights I own</button>
       <button class="linkbtn small" id="gearday" style="margin-top:4px;display:flex">${I.plan} Equipment for each workout: ${t.gearByDay ? "on" : "off"}</button>
       <div class="row" style="margin-top:10px"><button class="btn primary grow" id="gearshake">${I.shuffle} Shake it up</button>${t.gearShake ? `<button class="btn ghost grow" id="gearback">Undo</button>` : ""}</div>
@@ -6217,7 +6242,7 @@
       else if (!A.half && done * 2 >= live.length) { A.half = true; save(); extra = pickCheer("half"); }
     }
     const cues = EX[it.id].cues || [], tip = S.settings.vtips !== false && cues.length ? ` Tip. ${cues[(S.sessions.length + idx) % cues.length]}` : "";
-    const hold = holdPlan(it), wt = weightTip(it), ns = !wt && nextStep(it), heavy = wt ? ` ${wt.voice}` : ns ? ` ${ns.voice}` : "";
+    const hold = holdPlan(it), wt = helpTip(it) || weightTip(it), ns = !wt && nextStep(it), heavy = wt ? ` ${wt.voice}` : ns ? ` ${ns.voice}` : "";
     const warm = warmups(it) ? " Do your warm-up sets first." : "";
     say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.${heavy}${warm}${tip}${hold ? " Tap start hold and I'll count you in." : ""}`);
     midSetCue(idx, 40);
@@ -6565,7 +6590,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 92</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 93</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -6750,7 +6775,7 @@
           <p class="small" style="margin-top:0">If you ever forget your password, we'll send a sign-in link here. It's never shown to anyone.</p>
           <label class="field"><span>Email</span><input type="email" id="emv" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>
           <button class="btn block" id="emgo">Save email</button>
-          <label class="check" style="margin-top:12px"><input type="checkbox" id="emcoach" checked><span>When reminders aren't on, email me a note of encouragement now and then. Usually about once a week, never more than once a day.</span></label></div></details>
+          <label class="check" style="margin-top:12px"><input type="checkbox" id="emcoach" checked><span>When reminders aren't on, email me a note of encouragement now and then. Usually about once a week, never more than once a day. A church challenge you join can add up to three.</span></label></div></details>
         ${setupDone ? `<a class="btn block" href="#/today" style="margin-top:10px">Go to today</a>` : `<a class="btn block" href="#/disclaimer" style="margin-top:10px">Continue setting up</a>`}`;
       api("my_email").then(r => { S.community.hasEmail = r.email ? 1 : 0; save(false); if (!$("#emv")) return; $("#emv").value = r.email || ""; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; $("#emcoach").checked = r.mail !== 0; if (!r.email) $("#emcard").open = true; }).catch(() => {});
       $("#emcoach").onchange = async e => { try { await api("mail_pref", { on: e.target.checked }); toast(e.target.checked ? "Encouragement emails are on." : "No more encouragement emails. Sign-in links still work."); } catch (x) { e.target.checked = !e.target.checked; toast(x.message); } };

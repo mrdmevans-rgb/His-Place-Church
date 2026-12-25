@@ -552,8 +552,18 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       }
       if (!kind || !(await claim(c.id, kind))) continue
       const ids = (await run(db.from('fit_challenge_members').select('user_id').eq('challenge_id', c.id))).map((m) => m.user_id)
-      const ok = ids.length ? (await run(db.from('fit_users').select('id').in('id', ids).eq('status', 'approved').eq('suspended', false))).map((x) => x.id) : []
-      sent += await pushTo(ok, { title, body, url: '/fit/#/challenges', tag: `challenge${c.id}` }, 'church')
+      const people = ids.length ? await run(db.from('fit_users').select('id, display, email, tz, push_prefs').in('id', ids).eq('status', 'approved').eq('suspended', false)) : []
+      if (!people.length) continue
+      // If notifications have trouble, the emails still go out.
+      try { sent += await pushTo(people.map((x) => x.id), { title, body, url: '/fit/#/challenges', tag: `challenge${c.id}` }, 'church') } catch (e) { console.error('challenge push:', e?.message || e) }
+      // People who joined but have no device with reminders on hear by email, unless they turned emails or church news off.
+      if (!process.env.RESEND_API_KEY) continue
+      const onPhone = new Set((await run(db.from('fit_push').select('user_id').in('user_id', people.map((x) => x.id)))).map((x) => x.user_id))
+      const mail = people.filter((x) => !onPhone.has(x.id) && x.email && prefsOf(x).mail && prefsOf(x).church)
+      if (!mail.length) continue
+      try { await sendEmails(mail.map((x) => coachEmail(x, title, body, 'challenge'))) } catch (e) { console.error('challenge email:', e?.message || e); continue }
+      // Counts as today's email, so the coach doesn't send another one on top of it.
+      for (const x of mail) await db.from('fit_push_log').insert({ user_id: x.id, kind: 'challenge', day: localNow(x.tz).iso })
     }
     return sent
   }
@@ -595,7 +605,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
     const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
     const off = `${SITE}/api/fit?a=mail_off&u=${t.id}&k=${mailKey(t.id)}`
-    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
+    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'challenge' ? "You got this because you joined a church challenge and reminders aren't turned on in the app." : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
     return {
       from: `Renewed Strength <${addr}>`, to: [t.email], subject: title,
       headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
