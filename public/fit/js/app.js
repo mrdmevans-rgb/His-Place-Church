@@ -4058,6 +4058,13 @@
       };
     });
   }
+  // Who the app can reach outside of the app itself, so an admin knows who could use a hand after church.
+  const REACH = { phone: "Reminders are on", email: "Email only", none: "Can't be reached yet" };
+  function reachLine(ms) {
+    const l = ms.filter(m => m.reach && !m.suspended); if (!l.length) return "";
+    const n = k => l.filter(m => m.reach === k).length;
+    return `<p class="small" id="reach" style="margin:2px 0 8px"><b>${n("phone")}</b> with reminders on, <b>${n("email")}</b> by email only, and <b>${n("none")}</b> we can't reach yet.${n("none") + n("email") ? ` <span class="muted">Reminders get turned on in Settings, on each person's own phone.</span>` : ""}</p>`;
+  }
   routes.admin = async () => {
     if (!(await communityReady("Admin", "admin"))) return;
     if (!S.community.user.admin) return go("#/partners");
@@ -4084,7 +4091,7 @@
         <li><b>${d.voice.on}</b> have the voice coach switched on right now.</li>
         <li><b>${d.worn || 0}</b> skipped an exercise because they were worn out in the last 30 days.</li></ul>
         <p class="tiny muted" style="margin:8px 0 0">Counts update as members open the app. Anyone who hasn't opened it since this update isn't counted yet.</p></div>` : ""}
-      <div class="card"><h3>Members (${d.members.length})</h3>${d.members.length > 6 ? `<input type="search" id="msearch" placeholder="Search by name or username" style="margin:4px 0 8px">` : ""}<ul class="list">${d.members.map(m => `<li class="row between" data-mrow="${esc((m.display + " " + m.username).toLowerCase())}"><div><b class="small">${esc(m.display)}</b> <span class="tiny muted">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</span></div>${m.id === S.community.user.id ? `<span class="tiny muted">You</span>` : `<button class="btn small ghost" data-manage="${m.id}">Manage</button>`}</li>`).join("")}</ul>
+      <div class="card"><h3>Members (${d.members.length})</h3>${d.members.length > 6 ? `<input type="search" id="msearch" placeholder="Search by name or username" style="margin:4px 0 8px">` : ""}${reachLine(d.members)}<ul class="list">${d.members.map(m => `<li class="row between" data-mrow="${esc((m.display + " " + m.username).toLowerCase())}"><div><b class="small">${esc(m.display)}</b> <span class="tiny muted">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</span>${m.reach && !m.suspended ? `<div class="tiny" style="color:${{ phone: "var(--green)", none: "var(--red)" }[m.reach] || "var(--muted)"}">${REACH[m.reach]}</div>` : ""}</div>${m.id === S.community.user.id ? `<span class="tiny muted">You</span>` : `<button class="btn small ghost" data-manage="${m.id}">Manage</button>`}</li>`).join("")}</ul>
         <p class="tiny muted" style="margin:10px 0 0">Admins can approve sign ups, handle reports, start church challenges, and post devotionals.</p></div>`;
     const again = () => routes.admin();
     $$("[data-fbdone]").forEach(b => b.onclick = async () => { try { await api("admin_feedback_done", { id: Number(b.dataset.fbdone), undo: !!b.dataset.undo }); again(); } catch (e) { toast(e.message); } });
@@ -5520,7 +5527,7 @@
     loadChallenges().then(r => {
       const box = $("#inch"), c = r.challenges.filter(x => x.end >= r.today && !x.joined).sort((a, b) => a.start < b.start ? -1 : 1)[0]; if (!box || !c) return;
       box.innerHTML = `<p class="small"><b>${esc(c.title)}</b> ${c.start > r.today ? `starts ${fmtDate(c.start)}` : "is going on right now"}, and we'd love to have you.</p><button class="btn primary block" id="injoin" style="margin-bottom:10px">Join the challenge</button>`;
-      $("#injoin").onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await api("challenge_join", { id: c.id }); c.joined = 1; c.people++; confetti(); box.innerHTML = `<div class="small cdin" style="margin:0 0 12px">${I.check}<span>You joined ${esc(c.title)}.</span></div>`; challengesToday(); } catch (x) { b.disabled = false; toast(x.message); } };
+      $("#injoin").onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await api("challenge_join", { id: c.id }); c.joined = 1; c.people++; confetti(); box.innerHTML = `<div class="small cdin" style="margin:0 0 12px">${I.check}<span>You joined ${esc(c.title)}.</span></div>`; challengesToday(); joinedAsk(); } catch (x) { b.disabled = false; toast(x.message); } };
     }).catch(() => { /* the card still works without it */ });
   }
   function replyCard() {
@@ -5712,7 +5719,7 @@
       ${past.length ? `<p class="lbl">Recently finished</p>${past.map(c => challengeCard(c, r.today)).join("")}` : ""}
       <p class="tiny muted">Challenges count what you log in the app between the start and end dates. Only the church total and your own part show. Nobody sees anyone else's numbers.</p>`;
     if ($("#chnew")) $("#chnew").onclick = () => challengeForm();
-    $$("[data-chjoin]").forEach(b => b.onclick = async () => { try { await api("challenge_join", { id: b.dataset.chjoin }); chCache = null; confetti(); toast("You're in. Everything you log counts toward the church total."); routes.challenges(); } catch (e) { toast(e.message); } });
+    $$("[data-chjoin]").forEach(b => b.onclick = async () => { try { await api("challenge_join", { id: b.dataset.chjoin }); chCache = null; confetti(); routes.challenges(); if (!(await joinedAsk())) toast("You're in. Everything you log counts toward the church total."); } catch (e) { toast(e.message); } });
     $$("[data-chleave]").forEach(b => b.onclick = async () => { if (!confirm("Leave this challenge?")) return; try { await api("challenge_leave", { id: b.dataset.chleave }); chCache = null; routes.challenges(); } catch (e) { toast(e.message); } });
     $$("[data-ched]").forEach(b => b.onclick = () => challengeForm(r.challenges.find(c => String(c.id) === b.dataset.ched)));
     $$("[data-chdel]").forEach(b => b.onclick = async () => { if (!confirm("Delete this challenge for everyone?")) return; try { await api("admin_challenge_delete", { id: b.dataset.chdel }); chCache = null; routes.challenges(); } catch (e) { toast(e.message); } });
@@ -5803,7 +5810,7 @@
       box.innerHTML = next + (!c ? "" : mine ? `<a href="#/challenges" style="display:block;text-decoration:none;color:inherit">${challengeCard(c, r.today, true)}</a>`
         : `<a class="banner info small" style="display:block;text-decoration:none;color:inherit" href="#/challenges"><b>${esc(c.title)}</b> is running at church. ${c.people} ${c.people === 1 ? "person is" : "people are"} in. Tap to join.</a>`);
       placeJourneys(box);
-      if ($("#cdjoin")) $("#cdjoin").onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await api("challenge_join", { id: soon.id }); if (!soon.joined) { soon.joined = 1; soon.people++; } confetti(); toast(`You're in. It starts ${fmtDate(soon.start)}.`); challengesToday(); } catch (x) { b.disabled = false; toast(x.message); } };
+      if ($("#cdjoin")) $("#cdjoin").onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await api("challenge_join", { id: soon.id }); if (!soon.joined) { soon.joined = 1; soon.people++; } confetti(); challengesToday(); if (!(await joinedAsk())) toast(`You're in. It starts ${fmtDate(soon.start)}.`); } catch (x) { b.disabled = false; toast(x.message); } };
       if ($("#cdno")) $("#cdno").onclick = () => { S.settings.chSkip = soon.id; save(); challengesToday(); };
     } catch (e) { /* quiet on Today */ }
   }
@@ -6563,6 +6570,43 @@
   const PUSH_DEFAULTS = { remind: true, hour: 8, evening: true, missed: true, weekly: true, social: true, church: true, coach: true };
   const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } };
   const b64 = s => { const p = "=".repeat((4 - s.length % 4) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map(c => c.charCodeAt(0))); };
+  const canPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  // Remembered on this device only, so signing in on a second phone never makes it look like that one is set up too.
+  const pushHere = v => { try { if (v === undefined) return localStorage.getItem("renewed.push") === "1"; v ? localStorage.setItem("renewed.push", "1") : localStorage.removeItem("renewed.push"); } catch (e) { } return false; };
+  // Phones only show the permission question right after a tap, so it's the first thing that happens here.
+  async function turnOnPush() {
+    if ((await Notification.requestPermission()) !== "granted") return false;
+    const reg = await navigator.serviceWorker.ready, pr = Object.assign({}, PUSH_DEFAULTS, S.settings.push || {}), { key } = await api("push_key");
+    const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+    await api("push_sub", { sub: s.toJSON(), tz: tz(), test: true });
+    await api("push_prefs", { prefs: pr, tz: tz() });
+    pushHere(true); S.settings.push = pr; S.settings.pushOn = true; save(); return true;
+  }
+  // Phones sometimes drop or replace a notification address without telling anybody. Once a day, make sure the server has the current one.
+  async function keepPush() {
+    if (!S.community.token || !navigator.onLine || !canPush() || Notification.permission !== "granted") return;
+    try {
+      const stamp = todayISO() + ":" + ((S.community.user || {}).id || ""); if (localStorage.getItem("renewed.pushday") === stamp) return;
+      const reg = await navigator.serviceWorker.ready; let s = await reg.pushManager.getSubscription();
+      if (!s) { if (!pushHere()) return; const { key } = await api("push_key"); s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) }); }
+      await api("push_sub", { sub: s.toJSON(), tz: tz() });
+      pushHere(true); localStorage.setItem("renewed.pushday", stamp);
+    } catch (e) { /* it tries again next time the app opens */ }
+  }
+  // Right after joining a challenge is when reminders make the most sense, so ask then. Nobody who has them on gets asked.
+  async function joinedAsk() {
+    const ios = devKind() === "ios", ok = canPush(), mail = S.community.hasEmail ? `<p class="tiny muted" style="margin:10px 0 0">If you skip this, we'll email you the big moments instead, unless you've turned emails off.</p>` : "";
+    if (ok && Notification.permission === "granted") { try { if (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) return false; } catch (e) { return false; } }
+    if (!ok && !(ios && !isStandalone())) return false;
+    const top = `<h2>You're in</h2><p>Want your phone to tell you when it starts, when we're halfway, and when we make it?</p>`;
+    if (!ok) return !!modal(`${top}<p class="small"><b>On an iPhone, the app has to be on your home screen first.</b> Then open it from there, sign in, and turn on reminders in Settings.</p>${installSteps().replace('class="btn block"', 'class="btn primary block" data-close')}${mail}<button class="btn ghost block" data-close style="margin-top:8px">Not now</button>`);
+    if (Notification.permission === "denied") return !!modal(`${top}<p class="small">Notifications are blocked for this app right now. Allow them in your phone or browser settings, then turn on reminders in Settings here.</p>${mail}<button class="btn block" data-close style="margin-top:10px">Got it</button>`);
+    return !!modal(`${top}<button class="btn primary block" id="jaon">${I.bell} Turn on reminders</button><p class="tiny muted" style="margin:10px 0 0">You'll also get workout day reminders. You can change any of them in Settings.</p>${mail}<button class="btn ghost block" data-close style="margin-top:8px">Not now</button>`, (bg, close) => {
+      $("#jaon", bg).onclick = async e => { const b = e.currentTarget; b.disabled = true;
+        try { const on = await turnOnPush(); close(); toast(on ? "Reminders are on. A test one is on its way." : "No problem. You can turn them on in Settings any time."); }
+        catch (x) { b.disabled = false; toast(x.message || "Couldn't turn on reminders on this device."); } };
+    });
+  }
   async function drawReminders(box) {
     if (!box) return;
     const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -6576,12 +6620,8 @@
       box.innerHTML = head + (Notification.permission === "denied" ? `<div class="banner warn small">Notifications are blocked for this site. Turn them on in your phone or browser settings, then come back here.</div>` : `<button class="btn primary block" id="pon">${I.bell} Turn on reminders</button>`);
       if ($("#pon", box)) $("#pon", box).onclick = async () => {
         try {
-          if ((await Notification.requestPermission()) !== "granted") return drawReminders(box);
-          const { key } = await api("push_key");
-          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
-          await api("push_sub", { sub: s.toJSON(), tz: tz(), test: true });
-          await api("push_prefs", { prefs: pr, tz: tz() });
-          S.settings.push = pr; S.settings.pushOn = true; save(); toast("Reminders are on. A test one is on its way."); drawReminders(box);
+          if (await turnOnPush()) toast("Reminders are on. A test one is on its way.");
+          drawReminders(box);
         } catch (e) { toast(e.message || "Couldn't turn on reminders on this device."); }
       };
       return;
@@ -6590,11 +6630,11 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 93</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 94</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
-    $("#poff", box).onclick = async () => { try { await api("push_unsub", { endpoint: sub.endpoint }); } catch (e) {} await sub.unsubscribe(); S.settings.pushOn = false; save(); drawReminders(box); };
+    $("#poff", box).onclick = async () => { try { await api("push_unsub", { endpoint: sub.endpoint }); } catch (e) {} await sub.unsubscribe(); pushHere(false); S.settings.pushOn = false; save(); drawReminders(box); };
   }
 
   // ---------- Account and sync ----------
@@ -6902,8 +6942,8 @@
   // Spanish is a draft. Admins can turn it on in Settings, and a reviewer can open it with ?lang=es.
   try { const l = new URLSearchParams(location.search).get("lang"); if (l === "es" || l === "en") { S.settings.lang = l; save(false); history.replaceState(null, "", location.pathname + location.hash); } } catch (e) { /* the language stays as it was */ }
   if (S.settings.lang === "es") { const s = document.createElement("script"); s.src = "js/es.js?v=" + (/v=(\d+)/.exec((document.querySelector('script[src*="app.js"]') || {}).src || "") || [0, "0"])[1]; document.head.appendChild(s); }
-  refreshMe();
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshMe(); });
+  refreshMe(); keepPush();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshMe(); keepPush(); } });
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     // When a new version takes over, reload into it, but never mid workout, in a pop up, or while typing.
     const hadSW = !!navigator.serviceWorker.controller;
