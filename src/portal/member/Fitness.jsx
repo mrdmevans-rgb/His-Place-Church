@@ -17,11 +17,12 @@ export default function Fitness() {
   const [err, setErr] = useState('')
   const started = useRef(false)
 
-  const open = async () => {
+  // Where to land in the fitness app: the challenge page, or the screen that switches accounts.
+  const open = async (to) => {
     setBusy(true); setErr('')
     try {
       const { pass } = await callFit('portal_pass', {})
-      window.location.assign(`/fit/#/portal/${pass}`)
+      window.location.assign(`/fit/#/portal/${pass}${to ? `/${to}` : ''}`)
       // If they come back to this page with the back button, the button should work again.
       setTimeout(() => setBusy(false), 4000)
     } catch (e) { setErr(e.message); setBusy(false) }
@@ -34,7 +35,8 @@ export default function Fitness() {
     if (started.current) return
     started.current = true
     forgetFit()
-    if (params.get('go')) { setParams({}, { replace: true }); open() }
+    const to = params.get('go')
+    if (to) { setParams({}, { replace: true }); open(to === 'challenges' ? to : '') }
     callFit('portal_pass', { want: 'status' }).then((r) => setLinked(r.linked || false)).catch(() => setLinked(false))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -45,7 +47,8 @@ export default function Fitness() {
         <h2 className="p-card-title">{linked ? `You're connected as @${linked.username}` : 'You already have a way in'}</h2>
         <p>{linked ? 'Tap below and you\'re signed in.' : 'Your portal sign in works there too, so there\'s no new password to remember. If you\'ve already got a fitness account, you can connect it and keep all your history.'}</p>
         <Notice tone="error">{err}</Notice>
-        <button className="button button-primary" disabled={busy} onClick={open}>{busy ? 'Opening...' : 'Open the fitness app'}</button>
+        <button className="button button-primary" disabled={busy} onClick={() => open()}>{busy ? 'Opening...' : 'Open the fitness app'}</button>
+        {linked && <p style={{ marginTop: 14 }}><button type="button" className="p-link" disabled={busy} onClick={() => open('switch')}>Not the right account?</button></p>}
         <p className="p-meta" style={{ marginTop: 14 }}>Your workouts, weight, and food stay in the fitness app. They don't show up here in the portal.</p>
       </div>
       {linked && (
