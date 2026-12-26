@@ -942,6 +942,7 @@
       ${matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "" : `<div class="card"><h3>Put it on your home screen</h3><p class="small muted">It works like an app, with no app store needed.</p>${installSteps()}</div>`}
       <a class="btn primary block" href="#/disclaimer">Get started</a>
       <a class="btn block" href="#/account" style="margin-top:10px">I already have an account</a>
+      <button class="btn block" data-portalin style="margin-top:10px">Use my church portal sign in</button>
       <p class="tiny muted" style="text-align:center;margin-top:12px">Have a backup file instead? <a href="#" id="imp">Restore it</a></p>`;
     $("#imp").onclick = e => { e.preventDefault(); importData(); };
     storiesWelcome();
@@ -1033,7 +1034,7 @@
       <h3>Terms of use</h3>
       <ul><li>You must be 18 or older to use ${APP}.</li><li>Use the community with kindness. No harassment, shaming, hate, sexual content, spam, selling, or medical claims. Group owners can remove posts and members, and anyone can report a post.</li><li>Don't share anything you wouldn't want your group to see. Never post private medical details about someone else.</li><li>We can remove content or accounts that break these rules.</li><li>These terms may be updated. Continuing to use the app means you accept the current version.</li></ul>
       <h3>Privacy</h3>
-      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. An email is optional. If you add one, it's used for sign-in links, to tell you when you're approved, and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. If the app breaks on your phone, it sends us the error, the page, and the kind of phone, without your name or anything you typed. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
+      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. If you come in through the church portal, we use your name and, if you say so, your email from there. Your workouts, weight, and food aren't added to the portal. An email is optional. If you add one, it's used for sign-in links, to tell you when you're approved, and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. If the app breaks on your phone, it sends us the error, the page, and the kind of phone, without your name or anything you typed. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
       <p class="tiny">Last updated ${new Date(2026, 11, 23).toLocaleDateString()}</p></div>`;
   };
 
@@ -3861,7 +3862,7 @@
   async function api(action, body = {}) {
     const r = await fetch(API + "?a=" + action, { method: "POST", headers: { "Content-Type": "application/json", ...(S.community.token ? { "X-Token": S.community.token } : {}) }, body: JSON.stringify(body) });
     let data; try { data = await r.json(); } catch (e) { throw new Error("The community server isn't reachable right now."); }
-    if (r.status === 401 && !["login", "link_signin", "link_check"].includes(action)) { S.community = { token: null, user: null, group: null }; save(); }
+    if (r.status === 401 && !["login", "link_signin", "link_check", "portal_go"].includes(action)) { S.community = { token: null, user: null, group: null }; save(); }
     if (r.status >= 500 && r.status !== 503) oops(`Server problem: ${action}`, "server");
     if (!r.ok || data.error) throw new Error(data.error || "Something went wrong.");
     return data;
@@ -4043,7 +4044,7 @@
         if (confirm("Signed out. Also remove your workout data from this device? Choose OK if this is a shared or public computer. It's still saved in your account.")) { localStorage.removeItem(KEY); S = blank(); save(false); toast("Signed out and cleared."); return go("#/welcome"); }
         save(false); toast("Signed out."); render();
       };
-      $("#del").onclick = () => { const pw = prompt("This permanently deletes your account, your synced plan and history, and your posts and messages. Your data on this device stays until you erase it. Enter your password to confirm."); if (!pw) return;
+      $("#del").onclick = () => { const pw = prompt("This permanently deletes your account, your synced plan and history, and your posts and messages. Your data on this device stays until you erase it. " + (c.user.nopass ? `Type your username, ${c.user.username}, to confirm.` : "Enter your password to confirm.")); if (!pw) return;
         api("delete_me", { password: pw }).then(() => { S.community = { token: null, user: null, group: null }; save(); toast("Account deleted."); render(); }).catch(e => toast(e.message)); };
     }
   };
@@ -6858,7 +6859,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 95</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 96</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -7004,6 +7005,58 @@
     toast(r.changed ? "New password saved. You're signed in." : "You're signed in.");
     go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : "#/today");
   }
+  // ---------- Coming in from the church portal ----------
+  // Same website, so the portal hands over a one time pass and nobody types a second password.
+  const signedAs = () => S.community.token && S.community.user ? S.community.user : null;
+  async function portalArrive(pass) {
+    let r;
+    try { r = await api("portal_check", { pass }); }
+    catch (e) { return modal(`<h2>That didn't go through</h2><p>${esc(e.message)}</p><a class="btn primary block" href="/portal/fitness">Back to the portal</a><button class="btn ghost block" data-close style="margin-top:8px">Close</button>`); }
+    const me = signedAs();
+    if (r.linked) {
+      if (me && me.id === r.linked.id) { toast("You're already signed in."); return go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : "#/today"); }
+      if (!me) return portalEnter({ pass });
+      return modal(`<h2>Switch accounts?</h2><p>This device is signed in as <b>@${esc(me.username)}</b>. Your portal goes with <b>@${esc(r.linked.username)}</b>.</p><button class="btn primary block" id="psw">Switch to @${esc(r.linked.username)}</button><button class="btn ghost block" data-close style="margin-top:8px">Stay as @${esc(me.username)}</button>`, (bg, close) => { $("#psw", bg).onclick = async () => { try { await portalEnter({ pass }); close(); } catch (e) { toast(e.message); } }; });
+    }
+    const first = (r.name || "").split(" ")[0], here = me && !me.portal ? me : null, known = !!(here || r.match);
+    const have = `<details class="card tips"><summary><b>${known ? "I have a different fitness account" : "I already have a fitness account"}</b></summary><div class="in"><p class="small" style="margin-top:0">Sign in one last time and we'll connect it. You'll keep all your history.</p>
+        <label class="field"><span>Username</span><input type="text" id="pu" maxlength="24" autocapitalize="none" autocomplete="username"></label><label class="field"><span>Password</span><input type="password" id="ppw" autocomplete="current-password"></label>
+        <button class="btn block" data-ph="login">Connect it</button><p class="tiny muted" style="margin:8px 0 0">Don't remember it? Close this, tap Forgot your password on the sign in screen, then come back through the portal.</p></div></details>`;
+    const fresh = `<details class="card tips"${here || r.match ? "" : " open"}><summary><b>I'm new here</b></summary><div class="in">
+        <label class="field"><span>What should people call you?</span><input type="text" id="pdn" maxlength="40" value="${esc(first)}"></label><p class="tiny muted" style="margin:-6px 0 10px">Partners and the forum see this name.</p>
+        ${r.email ? `<label class="check"><input type="checkbox" id="pem" checked><span>Use my portal email for sign-in help and a note of encouragement now and then</span></label>` : ""}
+        <label class="check"><input type="checkbox" id="pad"><span>I'm 18 or older and agree to the <a href="#/legal" target="_blank">terms, community rules, and privacy policy</a>.</span></label>
+        <button class="btn ${here || r.match ? "" : "primary"} block" data-ph="new">Get started</button></div></details>`;
+    modal(`<h2>Welcome${first ? `, ${esc(first)}` : ""}</h2><p>You're signed in to the church portal, so you don't need another password here.</p>
+      ${here ? `<div class="card tight"><b class="small">You're using @${esc(here.username)} on this device</b><p class="tiny muted" style="margin:4px 0 10px">Connect it to your portal and your history stays right where it is.</p><button class="btn primary block" data-ph="here">Connect @${esc(here.username)}</button></div>` : ""}
+      ${r.match && !(here && here.username === r.match.username) ? `<div class="card tight"><b class="small">Is this you? ${esc(r.match.display)}, @${esc(r.match.username)}</b><p class="tiny muted" style="margin:4px 0 10px">This fitness account has the same email as your portal.</p><button class="btn ${here ? "" : "primary"} block" data-ph="match">Yes, that's my account</button></div>` : ""}
+      ${known ? have + fresh : fresh + have}`, (bg, close) => {
+      $$("[data-ph]", bg).forEach(b => b.onclick = async () => {
+        const how = b.dataset.ph, o = { pass, how };
+        if (how === "login") { o.username = $("#pu", bg).value.trim(); o.password = $("#ppw", bg).value; if (!o.username || !o.password) return toast("Enter your username and password."); }
+        if (how === "new") { o.display = $("#pdn", bg).value.trim(); o.email = !!($("#pem", bg) && $("#pem", bg).checked); o.adult = $("#pad", bg).checked; if (!o.adult) return toast("Please confirm you're 18 or older."); }
+        b.disabled = true;
+        try { await portalEnter(o); close(); } catch (e) { toast(e.message); b.disabled = false; }
+      });
+    });
+  }
+  async function portalEnter(o) {
+    const old = S.community.token, same = signedAs();
+    const r = await api("portal_go", o);
+    // Same person, same device: keep everything as it is and just use the new sign in.
+    if (same && same.id === r.user.id) { S.community.token = r.token; S.community.user = r.user; save(false); fetch(API + "?a=logout", { method: "POST", headers: { "Content-Type": "application/json", "X-Token": old }, body: "{}" }).catch(() => {}); toast("Connected. Your portal sign in works here now."); return go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : "#/today"); }
+    await finishLinkSignin(r);
+  }
+  // The home screen app keeps its own sign in, so it can't see the portal. A code from the portal bridges the two.
+  function portalHelp() {
+    if (!isStandalone()) { location.href = "/portal/fitness?go=1"; return; }
+    modal(`<h2>Use your church portal sign in</h2><ol class="small steps"><li>Open the church portal on this phone and sign in.</li><li>Tap <b>Fitness app</b>. If it's your first time, tap <b>Open the fitness app</b> and get set up, then go back to that page.</li><li>Tap <b>Get a sign-in code</b> and type it in here.</li></ol>
+      <label class="field" style="margin-top:12px"><span>Username</span><input type="text" id="phu" autocapitalize="none" autocomplete="username"></label><label class="field"><span>Code</span><input type="text" id="phc" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"></label>
+      <button class="btn primary block" id="phgo">Sign in</button><a class="btn block" href="/portal/fitness" target="_blank" rel="noopener" style="margin-top:8px">Open the portal</a>`, (bg, close) => {
+      $("#phgo", bg).onclick = async () => { const username = $("#phu", bg).value.trim(), code = $("#phc", bg).value.trim(); if (!username || !code) return toast("Enter your username and the code."); try { const r = await api("link_signin", { username, code }); close(); await finishLinkSignin(r); } catch (e) { toast(e.message); } };
+    });
+  }
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-portalin]")) { e.preventDefault(); portalHelp(); } });
   async function linkLogin(token) {
     let who;
     try { who = await api("link_check", { token }); }
@@ -7031,15 +7084,16 @@
     if (c.token) {
       app.innerHTML = `${header("Your account", "Signed in", { back: setupDone ? "#/settings" : "#/welcome", noGear: true })}
         <div class="card glow"><div class="row"><div class="avatar" style="background:${colorFor(c.user.username)}">${esc(c.user.display[0] || "?").toUpperCase()}</div><div class="grow"><b>${esc(c.user.display)}</b><div class="small muted">@${esc(c.user.username)}</div></div></div>
-          <p class="small" style="margin:12px 0 0">Your plan, workouts, and weigh ins are saved to this account. Sign in with the same username and password on your phone or computer and everything shows up there too.</p>
+          <p class="small" style="margin:12px 0 0">Your plan, workouts, and weigh ins are saved to this account. ${c.user.nopass ? "On another phone or computer, come in through the church portal and everything shows up there too." : "Sign in with the same username and password on your phone or computer and everything shows up there too."}</p>
+          ${c.user.portal ? `<p class="small" style="margin:8px 0 0">${I.check} Connected to your church portal sign in.</p>` : ""}
           <p class="tiny muted" style="margin:8px 0 0" id="synced">${S.syncedAt ? "Last synced " + ago(S.syncedAt / 1000) : "Not synced yet"}</p></div>
         <button class="btn primary block" id="snow">Sync now</button>
-        <details class="card tips" style="margin-top:14px"><summary><b>Change password</b></summary><div class="in">
-          <label class="field"><span>Current password</span><input type="password" id="pwo" autocomplete="current-password"></label>
+        <details class="card tips" style="margin-top:14px"><summary><b>${c.user.nopass ? "Add a password (optional)" : "Change password"}</b></summary><div class="in">
+          ${c.user.nopass ? `<p class="small" style="margin-top:0">You come in through the church portal, so you don't need one. Add a password if you'd also like to sign in here with your username.</p>` : ""}<label class="field"${c.user.nopass ? " hidden" : ""}><span>Current password</span><input type="password" id="pwo" autocomplete="current-password"></label>
           <label class="field"><span>New password</span><input type="password" id="pwn" autocomplete="new-password" placeholder="at least 8 characters"></label>
           <label class="field"><span>New password again</span><input type="password" id="pwn2" autocomplete="new-password"></label>
-          <button class="btn block" id="pwgo">Change password</button>
-          <p class="tiny muted" style="margin:8px 0 0">Got a temporary password from the church? Put it in as your current password, then choose your own.</p></div></details>
+          <button class="btn block" id="pwgo">${c.user.nopass ? "Save password" : "Change password"}</button>
+          <p class="tiny muted" style="margin:8px 0 0"${c.user.nopass ? " hidden" : ""}>Got a temporary password from the church? Put it in as your current password, then choose your own.</p></div></details>
         <details class="card tips" id="emcard"><summary><b>Email</b> <span class="tiny muted" id="emstate"></span></summary><div class="in">
           <p class="small" style="margin-top:0">If you ever forget your password, we'll send a sign-in link here. It's never shown to anyone.</p>
           <label class="field"><span>Email</span><input type="email" id="emv" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>
@@ -7055,7 +7109,7 @@
         const o = $("#pwo").value, n = $("#pwn").value;
         if (n !== $("#pwn2").value) return toast("The new passwords don't match.");
         if (n.length < 8) return toast("New passwords need at least 8 characters.");
-        try { await api("change_password", { password: o, new_password: n }); ["#pwo", "#pwn", "#pwn2"].forEach(x => $(x).value = ""); toast("Password changed. Your other devices will need to sign in again."); } catch (e) { toast(e.message); }
+        try { await api("change_password", { password: o, new_password: n }); if (S.community.user.nopass) { S.community.user.nopass = 0; save(false); toast("Password saved. You can sign in with it or through the portal."); return render(); } ["#pwo", "#pwn", "#pwn2"].forEach(x => $(x).value = ""); toast("Password changed. Your other devices will need to sign in again."); } catch (e) { toast(e.message); }
       };
       $("#snow").onclick = async () => { const ok = await syncPull(true); toast(ok ? "All synced." : "Couldn't reach the server. Your data is still safe on this device."); if (location.hash === "#/account") render(); };
       return;
@@ -7068,6 +7122,7 @@
         <li>Opens up accountability partners, the forum, and groups once your account is approved.</li>
         <li>Free. Email is optional. Your actual weight is never shown to anyone.</li></ul></div>
       <div class="card" id="authbox"></div>
+      <div class="card tight"><b class="small">Have a login for the church portal?</b><p class="tiny muted" style="margin:4px 0 10px">It works here too. No new password.</p><button class="btn block" data-portalin>Use my church portal sign in</button></div>
       <p class="tiny muted" style="text-align:center">Already have an account from another phone or computer? Tap Sign in above.</p>
       <div id="skipbox"></div>`;
     // Only offered when the server truly can't be reached, so nobody gets locked out of a workout.
@@ -7130,6 +7185,12 @@
     const lt = launch.get("login");
     try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
     setTimeout(() => linkLogin(lt), 500);
+  }
+  const pp = /^#\/portal\/([a-f0-9]{48})$/.exec(location.hash);
+  if (pp) {
+    // Out of the address bar right away, so a one time pass doesn't sit in the history.
+    try { history.replaceState(null, "", location.pathname + "#/today"); } catch (e) {}
+    setTimeout(() => portalArrive(pp[1]), 400);
   }
   if (launch.has("nt") || launch.has("nb")) {
     const nt = launch.get("nt") || "", nb = launch.get("nb") || "";

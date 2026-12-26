@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Megaphone, ClipboardList, Heart, FolderOpen, CalendarDays, ListOrdered, Users, Music,
+  Dumbbell, LayoutDashboard, Megaphone, ClipboardList, Heart, FolderOpen, CalendarDays, ListOrdered, Users, Music,
   Wrench, Baby, FileWarning, ShieldCheck, UserCog, LogOut, Menu, X, KeyRound,
   Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Mountain, Flower2, Quote, Compass, ListChecks, Languages,
 } from 'lucide-react'
@@ -27,6 +27,7 @@ import { MemberPrayer, Directory, Care, HelpBoard, Gatherings, Reading } from '.
 import { SermonNotes } from './member/Sermon'
 import Praise from './member/Praise'
 import Invite from './member/Invite'
+import Fitness, { rememberFit, wantsFit } from './member/Fitness'
 import Visitors from './pages/Visitors'
 import ContentReview from './pages/ContentReview'
 import WalkWithMe from './member/WalkWithMe'
@@ -41,6 +42,7 @@ const NAV = [
   { group: 'Members', show: (m) => m.isMember },
   { to: '/portal/home', label: 'Member home', icon: Home, show: (m) => m.isMember },
   { to: '/portal/read', label: 'Read together', icon: BookMarked, show: (m) => m.isMember },
+  { to: '/portal/fitness', label: 'Fitness app', icon: Dumbbell, show: (m) => m.isMember },
   // Everything else for members sits under three short headings that open and close.
   { to: '/portal/pray', label: 'Prayer wall', icon: HeartHandshake, show: (m) => m.isMember, under: 'Pray' },
   { to: '/portal/praise', label: 'Praise reports', icon: Sparkles, show: (m) => m.isMember, under: 'Pray' },
@@ -194,6 +196,9 @@ function Login() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState({ tone: '', text: '' })
   const redirect = `${window.location.origin}/portal`
+  // Came from the fitness app. An emailed link lands on the main page, so leave a note to finish the trip.
+  const toFit = useLocation().pathname === '/portal/fitness'
+  useEffect(() => { if (toFit) rememberFit() }, [toFit])
 
   const submit = async (e) => {
     e.preventDefault()
@@ -226,6 +231,7 @@ function Login() {
   return (
     <PortalShellPlain>
       <h1>Member and leader sign in</h1>
+      {toFit && <Notice tone="info">Sign in here and we'll take you right to the fitness app.</Notice>}
       <p className="p-muted">For His Place members, leaders, and safety team applicants. Not a member yet? <Link to="/join">Request member access</Link>.</p>
       <div className="p-tabs" role="tablist">
         <button role="tab" aria-selected={mode === 'link'} className={mode === 'link' ? 'active' : ''} onClick={() => setMode('link')}>Email me a link</button>
@@ -290,6 +296,7 @@ function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
   useEffect(() => { setOpen(false); window.scrollTo(0, 0) }, [location.pathname])
+  useEffect(() => { if (me.isMember && location.pathname !== '/portal/fitness' && wantsFit()) navigate('/portal/fitness?go=1', { replace: true }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // Count people waiting to join so admins see it right away.
   const [joinWaiting, setJoinWaiting] = useState(0)
   useEffect(() => { if (me.isAdmin) pendingJoinCount().then(setJoinWaiting) }, [me.isAdmin, location.pathname, location.search])
@@ -383,6 +390,7 @@ function Layout() {
                 <Route path="help" element={<HelpBoard />} />
                 <Route path="directory" element={<Directory />} />
                 <Route path="invite" element={<Invite />} />
+                <Route path="fitness" element={<Fitness />} />
               </>
             )}
             {me.isPastoral && (

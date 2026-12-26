@@ -55,6 +55,7 @@ export function friendlyError(error) {
 // Calls the secure server tool (api/admin.js) as the signed-in person.
 export const callAdmin = (body) => callApi('/api/admin', body)
 export const callBackup = (body) => callApi('/api/backup', body)
+export const callFit = (action, body) => callApi(`/api/fit?a=${action}`, body)
 
 async function callApi(path, body) {
   const { data: { session } } = await supabase.auth.getSession()
