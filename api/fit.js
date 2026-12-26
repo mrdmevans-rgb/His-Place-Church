@@ -247,8 +247,12 @@ export default async function handler(req, res) {
     const body = JSON.stringify({ title: payload.title, body: payload.body, url: payload.url || '/fit/', tag: payload.tag || undefined })
     let sent = 0
     await Promise.all(subs.map(async (s) => {
-      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 12 * 3600 }); sent++ }
-      catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await db.from('fit_push').delete().eq('id', s.id) }
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 12 * 3600, urgency: 'high' }); sent++ }
+      catch (e) {
+        if (e.statusCode === 404 || e.statusCode === 410) await db.from('fit_push').delete().eq('id', s.id)
+        // Anything else used to disappear without a trace. Only the service's name and its answer are written down.
+        else console.error('push not delivered:', new URL(s.endpoint).hostname, e.statusCode || e.code || 'no answer')
+      }
     }))
     return sent
   }
@@ -1190,11 +1194,14 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       case 'admin_overview': {
         const u = await auth(); admin(u)
         // Independent lookups run side by side, so the page waits on three trips to the database instead of eight.
-        const [pending, reports, members] = await Promise.all([
+        const [pending, reports, members, devs] = await Promise.all([
           run(db.from('fit_users').select('id, username, display, signup_note, created_at').eq('status', 'pending').order('created_at')),
           run(db.from('fit_forum_reports').select('*').eq('resolved', false).order('id', { ascending: false }).limit(50)),
-          run(db.from('fit_users').select('id, username, display, status, suspended, is_admin, created_at, last_seen, stats').eq('status', 'approved').order('display').limit(500))
+          run(db.from('fit_users').select('id, username, display, status, suspended, is_admin, created_at, last_seen, stats, email, push_prefs').eq('status', 'approved').order('display').limit(500)),
+          run(db.from('fit_push').select('user_id'))
         ])
+        // Only whether a person can be reached goes to the admin page, never their address.
+        const phones = new Set(devs.map((x) => x.user_id)), reach = (m) => phones.has(m.id) ? 'phone' : m.email && prefsOf(m).mail ? 'email' : 'none'
         const tIds = reports.filter((r) => r.kind === 'topic').map((r) => r.target), rIds = reports.filter((r) => r.kind === 'reply').map((r) => r.target)
         const [invs, ts, rs] = await Promise.all([
           pending.length ? run(db.from('fit_config').select('key, value').in('key', pending.map((p) => 'invite:' + p.id))) : [],
@@ -1211,7 +1218,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             return { id: r.id, kind: r.kind, target: r.target, reason: r.reason || '', created: unix(r.created_at), reporter: who[r.reporter_id]?.display || 'Someone',
               content: c ? { text: r.kind === 'topic' ? c.title + '\n' + c.body : c.body, author: who[c.user_id]?.display || 'Someone', author_id: c.user_id, hidden: c.hidden ? 1 : 0, topic_id: r.kind === 'topic' ? c.id : c.topic_id } : null } }),
           voice: { used: vcUsed, on: vcOn, total: members.length }, worn,
-          members: members.map((m) => ({ id: m.id, username: m.username, display: m.display, suspended: m.suspended ? 1 : 0, admin: m.is_admin ? 1 : 0, last_seen: unix(m.last_seen) })) })
+          members: members.map((m) => ({ id: m.id, username: m.username, display: m.display, suspended: m.suspended ? 1 : 0, admin: m.is_admin ? 1 : 0, last_seen: unix(m.last_seen), reach: reach(m) })) })
       }
       case 'admin_approve': {
         const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)

@@ -418,8 +418,8 @@ a.card.topic:hover { background: var(--card2); }
 .linklist { display: flex; flex-direction: column; }
 .linklist a { padding: 12px 0; border-bottom: 1px solid var(--line); font-weight: 600; color: var(--blue); }
 .linklist a:last-child { border-bottom: 0; padding-bottom: 0; }
-.steps { padding-left: 22px; margin: 6px 0 0; }
-.steps li { margin-bottom: 6px; }
+ol.steps { display: block; padding-left: 22px; margin: 6px 0 0; }
+ol.steps li { margin-bottom: 6px; }
 .devo .small svg, .devo span svg { width: 16px; height: 16px; vertical-align: -3px; }
 
 /* Share cards */
