@@ -15,7 +15,7 @@
   // save(false) stores without counting as a change, used when sync writes its own bookkeeping.
   // Each synced setting (profile, plan, and so on) keeps its own last changed time, so a save on one device
   // can't undo a different change made on another. Times are nudged toward the server clock.
-  const STAMPED = ["profile", "plan", "accepted", "settings", "habit", "habitsDone", "comeback", "foods", "mealsets", "exNotes", "myWorkouts", "shop"];
+  const STAMPED = ["profile", "plan", "accepted", "settings", "habit", "habitsDone", "comeback", "foods", "mealsets", "exNotes", "myWorkouts", "shop", "mile", "bal"];
   let lastSaved = {};
   const snap = () => { const o = {}; STAMPED.forEach(k => { o[k] = JSON.stringify(S[k] === undefined ? null : S[k]); }); return o; };
   lastSaved = snap();
@@ -47,6 +47,7 @@
   const colorFor = s => ["#9be15d", "#3ec7e0", "#ff4f5e", "#ffc542", "#a98bff", "#ff8ad8"][[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % 6];
 
   const I = {
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
     dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>',
     camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
     scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>',
@@ -894,7 +895,8 @@
       ${bigTile("#/walks", I.walk, "Church walks", "Meet up and walk", "green")}
       ${bigTile("#/forum", I.chat, "Forum", "Ask, share, encourage", "blue")}
       ${bigTile("#/community", I.group, "Groups", "Smaller circles", "pink")}
-      ${bigTile("#/settings", I.gear, "Settings", "Text size, reminders, and more", "teal")}</div>
+      ${bigTile("#/settings", I.gear, "Settings", "Text size, reminders, and more", "teal")}
+      ${gentleRows().map(([k, ic, t, s, h]) => `<button class="smtile" data-gt="${k}" style="--hue:var(--h-${h})"><span class="pic">${ic}</span><span class="ptxt"><b>${t}</b><small>${s}</small></span></button>`).join("")}</div>
       <button class="btn block" id="msimple" style="margin-top:14px">${simple() ? "Switch to the full view" : "Switch to simple view"}</button>`;
     $("#mlog").onclick = logMenu;
     $("#msimple").onclick = () => setSimple(!simple(), "#/today");
@@ -1136,7 +1138,7 @@
       ${!doneToday && !brk ? tiredCard() : ""}
       ${!doneToday && (going || (!brk && isDay && !moveDay)) ? upNext : ""}
       ${!doneToday && !going && !brk && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><div class="row"><button class="btn primary grow" id="logmove">Log activity</button>${pwLink()}</div></div>` : ""}
-      ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p><button class="btn block" data-stretch style="margin-bottom:10px">${I.heart} Do a guided stretch</button>
+      ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>${S.bal && !rolls() && !balToday() ? `<button class="btn block" data-gt="bal" style="margin-bottom:10px">${I.shield} Do your balance moves</button>` : `<button class="btn block" data-stretch style="margin-bottom:10px">${I.heart} Do a guided stretch</button>`}
           <div class="row"><button class="btn grow" id="restwalk">${I.walk} Take a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div></div>` : ""}
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}`;
     // On a computer, the week sits under the rings when the workout card is tall, and across the bottom when it isn't.
@@ -1147,10 +1149,11 @@
       ${replyCard()}
       ${annCard()}
       ${pollCard()}
+      ${sleepRow()}
       <div id="instslot">${installCard()}</div>
       ${flagged}
       ${dayCard}
-      <div class="smtiles">${bigTile("", I.walk, "Log a walk", "Or anything active", "green", "slog")}
+      <div class="smtiles">${mileGo() ? `<button class="smtile" data-gt="mile" style="--hue:var(--h-green)"><span class="pic">${I.walk}</span><span class="ptxt"><b>My first mile</b><small>${mileMins()} minutes at a time</small></span></button>` : bigTile("", I.walk, "Log a walk", "Or anything active", "green", "slog")}
       ${S.settings.faith !== false ? bigTile("#/devotions", I.book, "Today's devotional", "A verse and a short read", "purple") + bigTile("#/pray", I.heart, "Prayer", "Take a few minutes with God", "pink") : ""}
       ${bigTile("#/partners", I.chat, "Partners", "Send somebody a message", "blue")}</div>
       <div id="ctoday"></div>
@@ -1162,6 +1165,7 @@
       ${replyCard()}
       ${annCard()}
       ${pollCard()}
+      ${sleepRow()}
       <div id="instslot">${installCard()}</div>
       ${daveWelcome()}
       ${chairHint()}
@@ -1187,7 +1191,7 @@
       <div id="ctoday"></div>
       ${moveTodayCard()}
       ${dailyCard(dailyDevo()) || verseCard(v)}
-      ${moreCard([!S.settings.simpleSeen ? `<div class="card"><h3>Does this feel like a lot?</h3><p class="small muted">Simple view cuts it down to today's workout, walks, ${S.settings.faith !== false ? "the devotional, prayer, " : ""}and partners. Everything else waits under More.</p><div class="row"><button class="btn small primary grow" id="simgo">Try simple view</button><button class="btn small ghost grow" id="simno">No thanks</button></div></div>` : "", !brk ? holidayCard() : "", habitDays() ? habitCard() : "", coachCard(), readyBanner(), setupCard(), inviteCard(), whyCard(),
+      ${moreCard([!S.settings.simpleSeen ? `<div class="card"><h3>Does this feel like a lot?</h3><p class="small muted">Simple view cuts it down to today's workout, walks, ${S.settings.faith !== false ? "the devotional, prayer, " : ""}and partners. Everything else waits under More.</p><div class="row"><button class="btn small primary grow" id="simgo">Try simple view</button><button class="btn small ghost grow" id="simno">No thanks</button></div></div>` : "", !brk ? holidayCard() : "", gentleCard(), habitDays() ? habitCard() : "", coachCard(), readyBanner(), setupCard(), inviteCard(), whyCard(),
         !standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : "",
         !S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""])}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
@@ -2328,43 +2332,266 @@
       draw();
     });
   }
-  function runStretch(list) {
+  // o changes the words and what gets saved, so the balance and first mile timers can use the same screen.
+  const clockTxt = t => t > 99 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}` : String(t);
+  function runStretch(list, o = {}) {
     stopCircuit(); endRest(); stopCardio(); stopHold(); clearMid(); keepAwake(true);
     const RC = 2 * Math.PI * 44, t0 = Date.now(), call = x => { if (S.settings.circVoice !== false) say(x, true); };
-    const el = document.createElement("div"); el.className = "circ calm"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Guided stretch"); document.body.appendChild(el); document.body.style.overflow = "hidden";
+    const el = document.createElement("div"); el.className = "circ calm " + (o.cls || ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", o.name || "Guided stretch"); document.body.appendChild(el); document.body.style.overflow = "hidden";
     let k = 0, phase = "off", len = STR_GAP, endAt = Date.now() + len * 1000, shown = len, paused = 0, lost = 0, half = false, done = 0;
     const now = () => paused || Date.now(), s = () => list[k];
     const ring = () => { const a = $(".tarc", el); if (a) a.style.strokeDashoffset = (RC * (1 - Math.max(0, endAt - now()) / (len * 1000))).toFixed(1); };
-    const word = () => paused ? "Paused" : phase === "off" ? "Get into position" : s().sides ? (half ? "Second side" : "First side") : "Hold and breathe";
+    const word = () => paused ? "Paused" : phase === "off" ? o.warm || "Get into position" : s().sides ? (half ? o.second || "Second side" : o.first || "First side") : o.still || "Hold and breathe";
     const toggle = on => { if (on === !!paused) return; if (on) paused = Date.now(); else { endAt += Date.now() - paused; lost += Date.now() - paused; paused = 0; } draw(); };
     const draw = () => {
       el.dataset.phase = phase;
-      el.innerHTML = `<div class="small muted">Stretch ${k + 1} of ${list.length}</div><div class="cdots" aria-hidden="true">${list.map((_, i) => `<i class="${i < k ? "on" : i === k ? "cur" : ""}"></i>`).join("")}</div>
-        <div class="cring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ttrk" cx="50" cy="50" r="44"/><circle class="tarc" cx="50" cy="50" r="44" stroke-dasharray="${RC.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><b role="timer">${shown}</b></div>
+      el.innerHTML = `<div class="small muted">${list.length === 1 ? o.name : `${o.unit || "Stretch"} ${k + 1} of ${list.length}`}</div><div class="cdots" aria-hidden="true">${list.map((_, i) => `<i class="${i < k ? "on" : i === k ? "cur" : ""}"></i>`).join("")}</div>
+        <div class="cring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ttrk" cx="50" cy="50" r="44"/><circle class="tarc" cx="50" cy="50" r="44" stroke-dasharray="${RC.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><b role="timer" class="${s().secs > 99 ? "long" : ""}">${clockTxt(shown)}</b></div>
         <div class="cmove"><span class="cword">${word()}</span><h2>${esc(s().n)}</h2><p>${esc(s().how)}</p></div>
-        <div class="cbtns"><button class="btn" id="cpause">${paused ? "Resume" : "Pause"}</button><button class="btn ghost" id="cskip">Skip</button><button class="btn ghost" id="cend">End</button></div>`;
+        <div class="cbtns"><button class="btn" id="cpause">${paused ? "Resume" : "Pause"}</button>${list.length > 1 ? `<button class="btn ghost" id="cskip">Skip</button>` : ""}<button class="btn ghost" id="cend">End</button></div>`;
       ring();
       $("#cpause", el).onclick = () => toggle(!paused);
-      $("#cskip", el).onclick = () => { if (paused) toggle(false); next(false); };
-      $("#cend", el).onclick = () => { toggle(true); if (confirm(done ? "End here? What you've done will be saved." : "End this stretch?")) finish(); };
+      if ($("#cskip", el)) $("#cskip", el).onclick = () => { if (paused) toggle(false); next(false); };
+      $("#cend", el).onclick = () => { toggle(true); if (confirm(o.quit ? o.quit : done ? "End here? What you've done will be saved." : "End this stretch?")) finish(); };
     };
     const set = (ph, secs) => { phase = ph; len = secs; endAt = Date.now() + secs * 1000; shown = secs; half = false; draw(); };
     const next = counted => { if (counted) done++; if (k + 1 >= list.length) return finish(); k++; set("off", STR_GAP); call(`${s().n}. ${s().how}`); };
     const finish = () => {
-      const mins = Math.max(1, Math.round((now() - t0 - lost) / 6e4)); stopCircuit(); if (!done) return;
-      call("That's it. Nice and easy. Well done.");
+      const mins = Math.max(1, Math.round((now() - t0 - lost) / 6e4)); stopCircuit();
+      // A walk that ends early still counts for the time that was put in.
+      if (!done && !(list.length === 1 && o.done && phase === "on" && now() - t0 - lost >= 6e4)) return;
+      call(o.bye || "That's it. Nice and easy. Well done.");
+      if (o.done) return o.done(mins, !!done);
       if (S.active && S.active.items.some(r => r.sets.some(x => x.done))) return toast("Nice stretch. Go ahead and finish your workout.");
       S.activities.push({ id: uid(), date: todayISO(), kind: "Stretching", minutes: mins, effort: "easy", met: actRow("Stretching")[1] }); save();
       toast(`Logged. ${mins} ${mins === 1 ? "minute" : "minutes"} of stretching.`); render();
     };
-    draw(); call(`Let's loosen up. ${s().n}. ${s().how}`);
+    draw(); call(`${o.hello || "Let's loosen up."} ${s().n}. ${s().how}`);
     circInt = setInterval(() => {
       if (paused) return; ring(); const t = Math.max(0, Math.ceil((endAt - Date.now()) / 1000)); if (t === shown) return; shown = t;
       if (t <= 0) return phase === "on" ? next(true) : (set("on", s().secs), buzz(60));
-      if (phase === "on" && !half && s().sides && t <= len / 2) { half = true; draw(); call("Now the other side."); buzz(60); }
-      const b = $(".cring b", el); if (b) b.textContent = t;
+      if (phase === "on" && !half && s().sides && t <= len / 2) { half = true; draw(); call(o.half || "Now the other side."); buzz(60); }
+      const b = $(".cring b", el); if (b) b.textContent = clockTxt(t);
     }, 200);
   }
+
+  // ---------- My first mile: short walks that grow a little at a time ----------
+  const MILE = [3, 5, 7, 10, 12, 15, 18, 20, 25, 30], MILE_NEED = 3;
+  const rolls = () => (P() && P().limits || []).includes("seated");
+  const mileMins = () => S.mile ? MILE[Math.min(S.mile.i || 0, MILE.length - 1)] : MILE[0];
+  const mileGo = () => !!(S.mile && !S.mile.done);
+  const doctorAsk = p => screeningFlags(p).length ? `<div class="banner warn small"><b>Doctor first.</b> Your health check flagged something. Please get their okay before you start this.</div>` : "";
+  function mileModal() {
+    modal(`<div id="mlbox"></div>`, (bg, close) => {
+      const draw = () => {
+        const m = S.mile, verb = rolls() ? "roll" : "walk", mins = mileMins(), did = S.activities.some(a => a.mile && a.date === todayISO());
+        const box = $("#mlbox", bg);
+        if (!m) {
+          box.innerHTML = `<h2>My first mile</h2><p>Not ready for workouts yet? Start here. Your first ${verb} is about as long as a trip to the mailbox, and we'll build from there until you've covered a whole mile.</p>
+            ${doctorAsk(P())}<p class="lbl">What feels doable today?</p><div class="lmgrid">
+            ${[[0, "3 minutes", "I'm just getting going"], [1, "5 minutes", "I can do a little"], [3, "10 minutes", "I get around okay"], [5, "15 minutes", "I'm already moving some"]].map(([i, t, s]) => `<button class="lmi" data-ml="${i}"><b>${t}</b><span>${s}</span></button>`).join("")}</div>
+            <p class="small muted" style="margin-top:12px">Aim for three to five days a week. Every minute counts toward your week and any church challenge you've joined.</p>`;
+          $$("[data-ml]", box).forEach(b => b.onclick = () => { S.mile = { i: Number(b.dataset.ml), n: 0, start: todayISO(), done: null }; save(); draw(); });
+          return;
+        }
+        if (m.done) {
+          box.innerHTML = `<div class="bigcheck">${I.check}</div><h2>You did a whole mile</h2><p>That was ${fmtDate(m.done)}, and nobody can take it from you.</p>
+            <button class="btn primary block" id="mlagain">${I.play} Go for another ${mins} minutes</button><button class="btn block" id="mlshare" style="margin-top:8px">Share it</button><button class="btn ghost block" id="mlnew" style="margin-top:8px">Start the plan over</button>`;
+          $("#mlagain", box).onclick = () => { close(); mileRun(); };
+          $("#mlshare", box).onclick = () => { close(); mileShare(); };
+          $("#mlnew", box).onclick = () => { if (!confirm("Start over from the beginning? Your logged walks stay put.")) return; S.mile = null; save(); draw(); render(); };
+          return;
+        }
+        box.innerHTML = `<h2>My first mile</h2>
+          <div class="mlsteps" role="img" aria-label="Step ${m.i + 1} of ${MILE.length}">${MILE.map((x, i) => `<i class="${i < m.i ? "on" : i === m.i ? "cur" : ""}" style="height:${14 + i * 4}px"></i>`).join("")}</div>
+          <p style="margin:10px 0 4px"><b>Right now: ${mins} minutes at a time</b></p>
+          <p class="small muted" style="margin:0 0 12px">${did ? "You already got one in today. Rest up, or go again if you feel good." : m.n ? `${m.n} of ${MILE_NEED} good ones done at this length.` : `Three good ones at this length and we'll add a little more.`}</p>
+          ${doctorAsk(P())}
+          <label class="check"><input type="checkbox" id="cvoice" ${S.settings.circVoice === false ? "" : "checked"}><span>Talk to me along the way</span></label>
+          <button class="btn primary block big" id="mlgo">${I.play} Start ${mins} minutes</button>
+          <button class="btn block" id="mldid" style="margin-top:8px">I already did it</button>
+          <details class="tips" style="margin-top:12px"><summary>Tips for a good ${verb}</summary><div class="in small"><ul style="padding-left:18px;margin:0"><li>Go slow for the first minute, and slow down again near the end.</li><li>You should be able to talk the whole time. If you can't, ease off.</li><li>${rolls() ? "Pick smooth, flat ground." : "Wear shoes that fit, and pick flat ground. A store or a mall works great in bad weather."}</li><li>Take your phone, and stop for a break any time you want one.</li><li>Keep the app open on your screen. If your phone locks, it stops talking, but your time still counts.</li><li>Stop and get help right away for chest pain, trouble breathing, or feeling faint.</li></ul></div></details>
+          <details class="tips" style="margin-top:8px"><summary>How do I know when it's a mile?</summary><div class="in small"><p>On most school tracks, four times around the inside lane is about a mile. You can also measure a loop near home with your car or a map app. Use whatever pace you want.</p><button class="btn small" id="mldone">I covered a whole mile</button></div></details>
+          <div class="row wrap" style="gap:14px;margin-top:12px">${m.i ? `<button class="linkbtn tiny" id="mlback">Make it shorter</button>` : ""}<button class="linkbtn tiny" id="mlstop">Stop this plan</button></div>`;
+        $("#cvoice", box).onchange = e => { S.settings.circVoice = e.target.checked; save(); };
+        $("#mlgo", box).onclick = () => { close(); mileRun(); };
+        $("#mldid", box).onclick = () => { close(); mileLog(mins); };
+        $("#mldone", box).onclick = () => { close(); mileDone(); };
+        if ($("#mlback", box)) $("#mlback", box).onclick = () => { m.i--; m.n = 0; save(); draw(); };
+        $("#mlstop", box).onclick = () => { if (!confirm("Stop the first mile plan? Your logged walks stay put.")) return; S.mile = null; save(); close(); render(); };
+      };
+      draw();
+    });
+  }
+  function mileRun() {
+    const mins = mileMins(), roll = rolls();
+    runStretch([{ n: roll ? "Your roll" : "Your walk", how: "Start slow, then find a pace where you can still talk.", secs: mins * 60, sides: true }], {
+      name: "My first mile", warm: "Get ready", first: "Heading out", second: "Heading back", hello: "Here we go.", half: "That's halfway. If you're out on a route, turn around and head back.", bye: "You did it. Well done.", quit: "Stop here? The minutes you've done will be saved.", cls: "solo",
+      done: (m, full) => mileLog(full ? mins : Math.min(mins, m), full)
+    });
+  }
+  const mileShare = () => shareCard({ big: "1 mile", title: "My first mile", sub: "One step at a time, and I got there." });
+  function mileDone() {
+    if (!S.mile) S.mile = { i: 0, n: 0, start: todayISO() };
+    S.mile.done = todayISO(); save(); confetti(); render();
+    modal(`<div class="bigcheck">${I.check}</div><h2>You did a whole mile</h2><p>Think back to where you started. That took a lot of showing up.</p><button class="btn primary block" data-share>Share it</button><button class="btn ghost block" data-close style="margin-top:8px">Done</button>`, (bg, close) => { $("[data-share]", bg).onclick = () => { close(); mileShare(); }; });
+  }
+  // Saves the minutes first, so nothing's lost if the question gets skipped.
+  function mileLog(mins, full = true) {
+    S.activities.push({ id: uid(), date: todayISO(), kind: "Walk", minutes: mins, effort: "easy", met: actRow("Walk")[1], mile: 1 }); save(); render();
+    const m = S.mile; if (!m || m.done) return toast(`Logged. ${mins} ${mins === 1 ? "minute" : "minutes"}.`);
+    if (!full) return toast(`Logged. ${mins} ${mins === 1 ? "minute" : "minutes"}. Stopping when you need to is the smart move.`);
+    modal(`<h2>How'd that feel?</h2><p class="small muted">Your ${mins} ${mins === 1 ? "minute is" : "minutes are"} saved.</p>
+      <div class="stack">${[["easy", "Pretty easy"], ["ok", "Just right"], ["hard", "Too much"]].map(([k, l]) => `<button class="btn block" data-mf="${k}" style="margin-bottom:8px">${l}</button>`).join("")}</div>
+      <p class="tiny muted">If you had chest pain, felt faint, or couldn't catch your breath, don't go again until you've talked with your doctor. If it's happening now, call 911.</p>`, (bg, close) => {
+      $$("[data-mf]", bg).forEach(b => b.onclick = () => {
+        const k = b.dataset.mf; close();
+        if (k === "hard") { const was = m.i; m.n = 0; m.i = Math.max(0, m.i - 1); save(); render(); return toast(was ? `No problem. Next time we'll do ${mileMins()} minutes.` : "No problem. We'll stay right here as long as you need."); }
+        m.n = (m.n || 0) + (k === "easy" ? 2 : 1);
+        if (m.n < MILE_NEED) { save(); render(); return toast("Nice work. That's one more in the bank."); }
+        m.n = 0;
+        if (m.i < MILE.length - 1) { m.i++; save(); confetti(); render(); return toast(`You're ready for more. Next time is ${mileMins()} minutes.`); }
+        save(); render(); toast("You've got the legs for it. Pick a route and go get that mile.");
+      });
+    });
+  }
+
+  // ---------- Steady on your feet: balance work next to a counter ----------
+  const BAL_NEED = 6;
+  const BALANCE = [
+    ["Both hands on the counter", [
+      ["Feet together", "Face the counter and hold on with both hands. Bring your feet together and stand tall.", 30, 0, []],
+      ["Side to side", "Feet hip width apart. Slowly shift your weight onto one foot, then the other.", 40, 0, []],
+      ["Heel raises", "Rise up onto your toes, pause, and lower slowly.", 30, 0, []],
+      ["Toe raises", "Lift your toes off the floor while your heels stay down, then lower them slowly.", 30, 0, []],
+      ["Side leg lift", "Lift one leg a few inches out to the side and lower it slowly. Stay tall instead of leaning.", 25, 1, ["hips"]],
+      ["Side steps", "Take slow steps sideways along the counter, then come back the other way.", 40, 0, []]]],
+    ["Fingertips on the counter", [
+      ["Half step stand", "Place one foot half a step ahead of the other, with your feet close together. Hold still.", 25, 1, []],
+      ["Heel raises", "Rise up onto your toes, pause, and lower slowly.", 30, 0, []],
+      ["Slow march", "Lift one knee, set it down, then lift the other. Take your time.", 40, 0, []],
+      ["Side leg lift", "Lift one leg a few inches out to the side and lower it slowly. Stay tall instead of leaning.", 25, 1, ["hips"]],
+      ["Back leg lift", "Keep your knee straight and move one leg a little behind you, then bring it back. Don't lean forward.", 25, 1, ["back", "hips"]],
+      ["Side steps", "Take slow steps sideways along the counter, then come back the other way.", 40, 0, []]]],
+    ["One hand on the counter", [
+      ["Heel to toe stand", "Put one foot right in front of the other, heel touching toe. Look straight ahead.", 25, 1, []],
+      ["Stand on one foot", "Lift one foot just off the floor. Set it down any time you need to.", 20, 1, []],
+      ["Heel to toe walk", "Walk along the counter, setting your heel right in front of your toes each step.", 45, 0, []],
+      ["Slow march", "Lift one knee, pause at the top, set it down, then lift the other.", 40, 0, []],
+      ["Walk on your toes", "Rise up on your toes and take small steps along the counter.", 30, 0, []],
+      ["Side steps", "Take slow steps sideways along the counter, then come back the other way.", 40, 0, []]]],
+    ["Hands just above the counter", [
+      ["Heel to toe stand", "Put one foot right in front of the other, heel touching toe. Let your hands hover, ready to grab on.", 30, 1, []],
+      ["Stand on one foot", "Lift one foot just off the floor. Let your hands hover, ready to grab on.", 25, 1, []],
+      ["Heel to toe walk", "Walk along the counter, setting your heel right in front of your toes each step.", 45, 0, []],
+      ["Slow march", "Lift one knee, pause at the top, set it down, then lift the other.", 40, 0, []],
+      ["Side steps", "Take slow steps sideways along the counter, then come back the other way.", 40, 0, []]]]
+  ].map(([t, L]) => ({ t, L: L.map(x => ({ n: x[0], how: x[1], secs: x[2] * (x[3] ? 2 : 1), sides: !!x[3], not: x[4] })) }));
+  const balNow = () => BALANCE[Math.min((S.bal || {}).lv || 0, BALANCE.length - 1)];
+  const balList = () => { const lim = P() && P().limits || []; return balNow().L.filter(s => !s.not.some(k => lim.includes(k))); };
+  const balWeek = () => new Set(S.activities.filter(a => a.kind === "Balance" && daysAgo(a.date) < 7).map(a => a.date)).size;
+  const balToday = () => S.activities.some(a => a.kind === "Balance" && a.date === todayISO());
+  function balModal() {
+    if (rolls()) return modal(`<h2>Steady on your feet</h2><p>These moves are all done standing up, so they're not the right fit for you. The chair stretches are, and your doctor or therapist can show you seated balance work that's safe for you.</p><button class="btn primary block" id="blseat">${I.heart} See the chair stretches</button><button class="btn ghost block" data-close style="margin-top:8px">Not now</button>`, (bg, close) => { $("#blseat", bg).onclick = () => { close(); stretchModal(); }; });
+    modal(`<div id="blbox"></div>`, (bg, close) => {
+      const draw = () => {
+        const b = S.bal || { lv: 0, n: 0 }, L = balList(), mins = Math.max(1, Math.round(L.reduce((n, s) => n + s.secs + STR_GAP, 0) / 60)), wk = balWeek(), box = $("#blbox", bg), up = b.n >= BAL_NEED && b.lv < BALANCE.length - 1;
+        box.innerHTML = `<h2>Steady on your feet</h2><p class="small muted">About ${mins} minutes next to a sturdy counter. Three days a week is a good goal, and it can help you avoid a fall.</p>
+          ${S.bal && S.bal.ok ? "" : `<div class="banner warn small"><b>Check with your doctor or therapist first</b> if you've fallen in the past year, get dizzy, can't feel your feet well, or use a cane or walker.</div>`}
+          <div class="card tight" style="margin:0 0 10px"><div class="row between"><b>Level ${b.lv + 1}: ${balNow().t}</b></div><p class="tiny muted" style="margin:4px 0 0">${wk} of 3 days this week</p></div>
+          ${up ? `<div class="banner info small"><b>You've been steady here.</b> Want to try the next level? You can always come back. <button class="btn small" id="blup" style="margin-top:8px">Try level ${b.lv + 2}</button></div>` : ""}
+          <details class="wrow"><summary><b>See the moves</b></summary><ul class="list">${L.map(s => `<li><b class="small">${s.n}</b><div class="small muted">${s.how}</div></li>`).join("")}</ul></details>
+          <ul class="small" style="padding-left:18px;margin:10px 0"><li>Use a kitchen counter, not a chair or a towel bar.</li><li>Wear shoes or go barefoot. Socks slip.</li><li>Clear the floor, and have somebody nearby if you can.</li><li>Grab the counter any time you need it. That's what it's for.</li></ul>
+          <label class="check"><input type="checkbox" id="cvoice" ${S.settings.circVoice === false ? "" : "checked"}><span>Read them out loud</span></label>
+          ${S.bal && S.bal.ok ? "" : `<label class="check"><input type="checkbox" id="blok"><span>I've got a sturdy counter, and this is safe for me</span></label>`}
+          <button class="btn primary block big" id="blgo">${I.play} Start</button>${b.lv ? `<p style="text-align:center;margin:10px 0 0"><button class="linkbtn tiny" id="bldn">Go back to level ${b.lv}</button></p>` : ""}`;
+        $("#cvoice", box).onchange = e => { S.settings.circVoice = e.target.checked; save(); };
+        if ($("#blup", box)) $("#blup", box).onclick = () => { S.bal.lv++; S.bal.n = 0; save(); draw(); };
+        if ($("#bldn", box)) $("#bldn", box).onclick = () => { S.bal.lv--; S.bal.n = 0; save(); draw(); };
+        $("#blgo", box).onclick = () => {
+          if (!(S.bal && S.bal.ok)) { if (!$("#blok", box).checked) return toast("Check the box first, so we know you've got something sturdy to hold."); S.bal = Object.assign({ lv: 0, n: 0 }, S.bal, { ok: todayISO() }); save(); }
+          close(); balRun();
+        };
+      };
+      draw();
+    });
+  }
+  function balRun() {
+    runStretch(balList(), { name: "Steady on your feet", unit: "Move", first: "First side", second: "Second side", still: "Slow and steady", hello: `Stand at your counter. ${balNow().t}.`, bye: "That's it. Nice and steady.", quit: "End here? What you've done will be saved.",
+      done: m => {
+        S.activities.push({ id: uid(), date: todayISO(), kind: "Balance", minutes: m, effort: "easy", met: 2.3 }); save(); render();
+        modal(`<h2>How steady were you?</h2><p class="small muted">Your ${m} ${m === 1 ? "minute is" : "minutes are"} saved.</p>
+          ${[["good", "Steady"], ["bit", "A little wobbly"], ["grab", "I had to grab on a lot"]].map(([k, l]) => `<button class="btn block" data-bf="${k}" style="margin-bottom:8px">${l}</button>`).join("")}`, (bg, close) => {
+          $$("[data-bf]", bg).forEach(x => x.onclick = () => { const k = x.dataset.bf, b = S.bal; close();
+            b.n = k === "good" ? (b.n || 0) + 1 : k === "grab" ? 0 : b.n || 0; save(); render();
+            toast(k === "good" ? (b.n >= BAL_NEED && b.lv < BALANCE.length - 1 ? "You're ready to try the next level." : "Good work. That adds up.") : k === "bit" ? "A little wobble is how your body learns. Good work." : b.lv ? "That's okay. You can drop back a level any time." : "That's okay. Holding on is part of it at this level."); });
+        });
+      } });
+  }
+
+  // ---------- Sleep: one tap in the morning ----------
+  const SLQ = [["Rough", "red"], ["Okay", "gold"], ["Good", "green"]];
+  const sleepOn = d => (S.sleep || []).find(x => x.date === d);
+  const bedTxt = v => { const [h, m] = String(v || "").split(":").map(Number); return `${h % 12 || 12}:${String(m || 0).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+  function setSleep(o) { const t = todayISO(), was = sleepOn(t) || { date: t }; S.sleep = (S.sleep || []).filter(x => x.date !== t).concat({ ...was, ...o }).sort((a, b) => a.date < b.date ? -1 : 1).slice(-400); save(); }
+  const slBtns = cur => SLQ.map(([l, h], i) => `<button data-slq="${i}" class="slq${cur === i ? " on" : ""}" style="--hue:var(--h-${h})" aria-pressed="${cur === i}">${l}</button>`).join("");
+  // Only for people who turned it on, only until early afternoon, and gone once it's answered.
+  function sleepRow() {
+    const s = S.settings; if (!s.sleep || new Date().getHours() >= 14) return ""; const t = sleepOn(todayISO());
+    if (!t) return `<div class="card tight sleeprow" id="sleeprow"><b class="small">How'd you sleep?</b><div class="slbtns">${slBtns()}</div></div>`;
+    if (s.bed && t.b === undefined && !t.skip) return `<div class="card tight sleeprow" id="sleeprow"><b class="small">In bed by ${bedTxt(s.bed)}?</b><div class="slbtns"><button class="slq" data-slb="1" style="--hue:var(--h-green)">Yes</button><button class="slq" data-slb="0" style="--hue:var(--h-gold)">Not last night</button></div></div>`;
+    return "";
+  }
+  document.addEventListener("click", e => {
+    const row = e.target.closest && e.target.closest("#sleeprow"); if (!row) return; const q = e.target.closest("[data-slq]"), b = e.target.closest("[data-slb]"); if (!q && !b) return;
+    if (q) setSleep({ q: Number(q.dataset.slq) }); else setSleep({ b: Number(b.dataset.slb) });
+    const next = sleepRow(); if (next) row.outerHTML = next; else { row.remove(); toast(b ? (b.dataset.slb === "1" ? "Good. That's one more night on track." : "Tonight's a new shot at it.") : q.dataset.slq === "0" ? "Sorry to hear it. Go easy on yourself today." : "Got it."); }
+  });
+  // Plain counts from their own days, and only once there's enough to compare.
+  function sleepFacts() {
+    const N = (S.sleep || []).filter(x => x.q !== undefined && x.date < todayISO()), out = [], active = new Set([...S.sessions, ...S.activities].map(x => x.date));
+    const good = N.filter(x => x.q === 2), rough = N.filter(x => x.q === 0), hit = l => l.filter(x => active.has(x.date)).length;
+    if (N.length >= 14 && good.length >= 5 && rough.length >= 5) out.push(`After a good night, you got moving on ${hit(good)} of ${good.length} days. After a rough one, it was ${hit(rough)} of ${rough.length}.`);
+    const W = [...S.weights].sort((a, b) => a.date < b.date ? -1 : 1), up = [], dn = [];
+    for (let i = 1; i < W.length; i++) { const gap = daysAgo(W[i - 1].date) - daysAgo(W[i].date), l = N.filter(x => x.date > W[i - 1].date && x.date <= W[i].date); if (gap < 5 || gap > 10 || l.length < 4) continue; (l.reduce((s, x) => s + x.q, 0) / l.length >= 1.3 ? up : dn).push((W[i].lb - W[i - 1].lb) / gap * 7); }
+    const say2 = l => { const v = Math.round(l.reduce((s, x) => s + x, 0) / l.length * 10) / 10; return !v ? "held steady" : `went ${v < 0 ? "down" : "up"} ${Math.abs(v)} lb`; };
+    if (up.length >= 3 && dn.length >= 3) out.push(`In weeks you slept well, your weight ${say2(up)} on average. In rougher weeks, it ${say2(dn)}.`);
+    return out;
+  }
+  function sleepModal() {
+    modal(`<div id="slbox"></div>`, (bg, close) => {
+      const draw = () => {
+        const s = S.settings, box = $("#slbox", bg);
+        if (!s.sleep) {
+          box.innerHTML = `<h2>Better sleep</h2><p>Short sleep makes you hungrier and makes workouts feel harder. One tap each morning is all this takes, and after a few weeks you'll see how your nights line up with your days.</p><p class="small muted">Your answers are private to you.</p><button class="btn primary block" id="slon">Turn it on</button><button class="btn ghost block" data-close style="margin-top:8px">Not now</button>`;
+          $("#slon", box).onclick = () => { s.sleep = 1; save(); draw(); render(); }; return;
+        }
+        const t = sleepOn(todayISO()), days = Array.from({ length: 14 }, (_, i) => isoOf(new Date(Date.now() - (13 - i) * 864e5))), f = sleepFacts(), n = (S.sleep || []).filter(x => x.q !== undefined).length;
+        const B = (S.sleep || []).filter(x => x.b !== undefined && daysAgo(x.date) < 7);
+        box.innerHTML = `<h2>Better sleep</h2><p class="lbl" style="margin-top:0">How'd you sleep last night?</p><div class="slbtns">${slBtns(t && t.q)}</div>
+          <p class="lbl">Last two weeks</p><div class="slweeks">${days.map(d => { const x = sleepOn(d), k = x && x.q !== undefined ? SLQ[x.q] : null; return `<i style="${k ? `background:var(--h-${k[1]});height:${14 + x.q * 11}px` : ""}" role="img" aria-label="${fmtDate(d)}, ${k ? k[0] : "No answer"}"></i>`; }).join("")}</div>
+          <p class="tiny muted" style="margin:6px 0 0">Taller means better sleep.</p>
+          <p class="lbl">What your days show</p>${f.length ? f.map(x => `<p class="small">${x}</p>`).join("") + `<p class="tiny muted">That's a pattern, not proof. Plenty of other things matter too.</p>` : `<p class="small muted">${n < 14 ? `${n} of 14 nights so far. After that, we'll compare your good nights and your rough ones.` : "We need a few more good nights and rough nights to compare. Keep tapping."}</p>`}
+          <label class="field" style="margin-top:12px"><span>Bedtime goal (optional)</span><input type="time" id="slbed" value="${esc(s.bed || "")}"></label>
+          ${s.bed && B.length ? `<p class="small muted">In bed on time ${B.filter(x => x.b).length} of the last ${B.length} ${B.length === 1 ? "night" : "nights"} you answered.</p>` : ""}
+          <details class="tips"><summary>What helps</summary><div class="in small"><ul style="padding-left:18px;margin:0"><li>Get up at the same time every day, even after a bad night.</li><li>Stop caffeine by early afternoon.</li><li>Charge your phone across the room.</li><li>Keep the bedroom dark and cool.</li><li>Skip big meals and alcohol close to bed.</li></ul></div></details>
+          <div class="banner info small" style="margin-top:10px"><b>Snore loudly, wake up gasping, or feel worn out after a full night?</b> Ask your doctor about sleep apnea. It's common, and it can be treated.</div>
+          <p style="text-align:center;margin:10px 0 0"><button class="linkbtn tiny" id="sloff">Turn this off</button></p>`;
+        $$("[data-slq]", box).forEach(b => b.onclick = () => { setSleep({ q: Number(b.dataset.slq) }); draw(); render(); });
+        $("#slbed", box).onchange = e => { s.bed = e.target.value || ""; save(); render(); toast(s.bed ? `Bedtime goal set for ${bedTxt(s.bed)}.` : "Bedtime goal cleared."); };
+        $("#sloff", box).onclick = () => { s.sleep = 0; save(); close(); render(); toast("Off. Your past answers are saved."); };
+      };
+      draw();
+    });
+  }
+  // One card holds all three, tucked in More for you.
+  function gentleRows() {
+    const lim = P() && P().limits || [], older = lim.includes("balance") || Number(P().age) >= 65, m = S.mile;
+    const mile = ["mile", I.walk, "My first mile", m && m.done ? "You did it" : m ? `${mileMins()} minutes at a time` : "Short, easy walks that grow", "green"], bal = ["bal", I.shield, "Steady on your feet", S.bal ? `${balWeek()} of 3 days this week` : "Five minutes of balance at the counter", "purple"], sl = ["sleep", I.moon, "Better sleep", S.settings.sleep ? "Your nights and what they show" : "One tap each morning", "blue"];
+    return older ? [bal, mile, sl] : [mile, bal, sl];
+  }
+  const gentleCard = () => `<div class="card gentle"><h3>Small things that help a lot</h3>${gentleRows().map(([k, ic, t, s, h]) => `<button class="gtrow" data-gt="${k}" style="--hue:var(--h-${h})"><span class="pic">${ic}</span><span class="grow"><b>${t}</b><span class="tiny muted">${s}</span></span><i class="chev"></i></button>`).join("")}</div>`;
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-gt]"); if (b) ({ mile: mileModal, bal: balModal, sleep: sleepModal })[b.dataset.gt](); });
 
   // The weight to fill in: the natural progression suggestion when there is one, otherwise the last weight used.
   const goWeight = it => { const t = weightTip(it); return t ? Math.round(t.lb * 10) / 10 : lastWeight(it.id); };
@@ -3099,7 +3326,7 @@
   // MET values are rounded from the Compendium of Physical Activities. Each row is easy, moderate, hard.
   const ACTS = [["Walk", 2.8, 3.5, 4.3], ["Brisk walk", 4.3, 5, 6.3], ["Hiking", 5.3, 6, 7.8], ["Climbing stairs", 4, 5, 8.8], ["Bike", 3.5, 6.8, 8.8],
     ["Elliptical", 4, 5, 6.5], ["Rowing", 4.8, 7, 8.5], ["Swimming or water exercise", 4, 5.5, 8], ["Dancing", 3, 4.5, 6], ["Pickleball, tennis, or other sports", 4, 6, 8],
-    ["Stretching", 2.3, 2.5, 3], ["Yard work or chores", 3, 3.8, 5], ["Other", 2.5, 4, 6]];
+    ["Stretching", 2.3, 2.5, 3], ["Balance", 2.3, 2.5, 3], ["Yard work or chores", 3, 3.8, 5], ["Other", 2.5, 4, 6]];
   const EFFORTS = [["easy", "Easy"], ["moderate", "Moderate"], ["hard", "Hard"]];
   const stepsList = () => S.steps || [];
   const stepsOn = d => (stepsList().find(x => x.date === d) || {}).n || 0;
@@ -4678,7 +4905,7 @@
   function quickCard() {
     const q = (attrs, icon, title) => `<button class="qmini" ${attrs}>${icon}<b>${title}</b></button>`;
     return `<div class="qrow">${habitDays() ? "" : `<a class="qmini" href="#/food" style="--hue:var(--h-orange)">${I.check}<b>Food habit</b></a>`}
-      ${q('id="mvloga" style="--hue:var(--h-blue)"', I.walk, "Log a walk")}${q('id="rough" style="--hue:var(--h-pink)"', I.heart, "Tough moment")}${q('data-winq="" style="--hue:var(--h-gold)"', I.star, "Log a win")}</div>`;
+      ${mileGo() ? q('data-gt="mile" style="--hue:var(--h-blue)"', I.walk, `Walk ${mileMins()} min`) : q('id="mvloga" style="--hue:var(--h-blue)"', I.walk, "Log a walk")}${q('id="rough" style="--hue:var(--h-pink)"', I.heart, "Tough moment")}${q('data-winq="" style="--hue:var(--h-gold)"', I.star, "Log a win")}</div>`;
   }
   function winPrompt() {
     if (strengthCount() < 2) return "";
@@ -5716,6 +5943,7 @@
     app.innerHTML = `${header("Challenges", "Stronger together")}${commTabs("challenges")}${walkLink}
       ${r.admin ? `<button class="btn primary block" id="chnew" style="margin-bottom:14px">${I.plus} Start a church challenge</button>` : ""}
       ${live.length ? live.map(c => challengeCard(c, r.today)).join("") : `<div class="card"><h3>No challenge running right now</h3><p class="small muted" style="margin:0">${r.admin ? "When the church is ready, start one here. Everyone who joins adds to one shared total." : "When the church starts one, it'll show up here and you'll get a heads up if reminders are on."}</p></div>`}
+      ${live.length && !S.mile && strengthCount() < 3 ? `<button class="card tight gtrow" data-gt="mile" style="--hue:var(--h-green)"><span class="pic">${I.walk}</span><span class="grow"><b>New to this?</b><span class="tiny muted">Start with short, easy walks. Every minute counts.</span></span><i class="chev"></i></button>` : ""}
       ${past.length ? `<p class="lbl">Recently finished</p>${past.map(c => challengeCard(c, r.today)).join("")}` : ""}
       <p class="tiny muted">Challenges count what you log in the app between the start and end dates. Only the church total and your own part show. Nobody sees anyone else's numbers.</p>`;
     if ($("#chnew")) $("#chnew").onclick = () => challengeForm();
@@ -6630,7 +6858,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 94</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 95</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -6640,7 +6868,7 @@
   // ---------- Account and sync ----------
   // One account does two jobs: it runs the accountability groups, and it keeps the same plan and history
   // on every device you sign in on (the website on a computer and the app on a phone).
-  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks", "moves", "meals", "foods", "mealsets", "steps", "checks", "exNotes", "myWorkouts", "shop"];
+  const SYNC_KEYS = ["profile", "plan", "sessions", "weights", "activities", "accepted", "settings", "deleted", "badges", "keyAt", "wins", "habit", "habitsDone", "measures", "comeback", "health", "breaks", "moves", "meals", "foods", "mealsets", "steps", "checks", "exNotes", "myWorkouts", "shop", "mile", "bal", "sleep"];
   let syncReady = false, syncing = false, pushTimer = null, lastPull = 0;
   const pack = () => { const o = {}; SYNC_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = S[k]; }); return o; };
   function schedulePush() { if (!S.community.token || !syncReady) return; clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncPush(); }, 2500); }
@@ -6665,6 +6893,7 @@
     S.checks = union(o.checks, n.checks, "id", true);
     S.weights = union(o.weights, n.weights, "date", false);
     S.steps = union(o.steps, n.steps, "date", false).sort((x, y) => x.date < y.date ? -1 : 1);
+    S.sleep = union(o.sleep, n.sleep, "date", false).sort((x, y) => x.date < y.date ? -1 : 1);
     S.deleted = [...del].slice(-1000);
     S.badges = [...new Set([...(S.badges || []), ...(remote.badges || [])])];
     const mine = Object.assign({}, S.keyAt || {}), theirs = remote.keyAt || {};

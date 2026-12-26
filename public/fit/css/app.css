@@ -1573,3 +1573,16 @@ html.simple .next .mini { display: none; }
   .tgoals .rings { flex: 1; justify-content: center; gap: 36px; }
   .tgoals .rings svg { width: 168px; height: 168px; }
 }
+
+/* First mile, balance, and sleep */
+.gtrow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.gentle .gtrow { background: none; border: 0; border-top: 1px solid var(--line); padding: 12px 0; } .gentle .gtrow:first-of-type { border-top: 0; } .gentle .gtrow:last-child { padding-bottom: 0; }
+.gtrow .pic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--hue); background: color-mix(in srgb, var(--hue) 18%, transparent); } .gtrow .pic svg { width: 22px; height: 22px; }
+.gtrow .grow { min-width: 0; } .gtrow .grow b, .gtrow .grow .tiny { display: block; }
+.mlsteps { display: flex; align-items: flex-end; gap: 5px; margin-top: 12px; } .mlsteps i { flex: 1; border-radius: 6px; background: var(--card2); } .mlsteps i.on { background: var(--green); } .mlsteps i.cur { background: var(--h-orange); }
+.sleeprow { display: grid; gap: 8px; } .slbtns { display: flex; gap: 8px; }
+.slq { flex: 1; min-width: 0; min-height: 44px; border: 1px solid color-mix(in srgb, var(--hue) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--hue) 14%, transparent); color: var(--text); font: inherit; font-weight: 700; font-size: .9rem; padding: 8px 6px; cursor: pointer; }
+.slq.on { background: color-mix(in srgb, var(--hue) 45%, transparent); border-color: var(--hue); }
+.slweeks { display: flex; align-items: flex-end; gap: 5px; height: 38px; } .slweeks i { flex: 1; height: 5px; border-radius: 5px; background: var(--card2); }
+.circ .cring b.long { font-size: clamp(2.4rem, 13vw, 4rem); }
+.circ.solo .cdots { visibility: hidden; } .circ.solo .cbtns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
