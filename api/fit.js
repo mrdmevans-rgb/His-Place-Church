@@ -1892,8 +1892,9 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const u = await auth(); const s = b.sub || {}
         const endpoint = String(s.endpoint || ''), p256dh = String(s.keys?.p256dh || ''), key = String(s.keys?.auth || '')
         if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !key) throw new Fail('That device could not be set up for reminders.')
-        await db.from('fit_push').delete().eq('endpoint', endpoint)
-        await run(db.from('fit_push').insert({ user_id: u.id, endpoint, p256dh: p256dh.slice(0, 200), auth: key.slice(0, 100) }))
+        // One step, so two requests from the same device at the same moment can't trip over each other, and a hiccup
+        // never leaves the device without an entry. If someone else used this device before, it becomes this person's.
+        await run(db.from('fit_push').upsert({ user_id: u.id, endpoint, p256dh: p256dh.slice(0, 200), auth: key.slice(0, 100) }, { onConflict: 'endpoint' }))
         if (b.tz) await db.from('fit_users').update({ tz: clean(b.tz, 60) }).eq('id', u.id)
         if (b.test) await pushTo([u.id], { title: 'Reminders are on', body: "This is what a reminder looks like. We'll keep them encouraging, never naggy.", tag: 'test' }, 'admin')
         return json(res, 200, { ok: true })
