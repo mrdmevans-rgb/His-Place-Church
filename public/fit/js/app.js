@@ -4291,7 +4291,7 @@
   function reachLine(ms) {
     const l = ms.filter(m => m.reach && !m.suspended); if (!l.length) return "";
     const n = k => l.filter(m => m.reach === k).length;
-    return `<p class="small" id="reach" style="margin:2px 0 8px"><b>${n("phone")}</b> with reminders on, <b>${n("email")}</b> by email only, and <b>${n("none")}</b> we can't reach yet.${n("none") + n("email") ? ` <span class="muted">Reminders get turned on in Settings, on each person's own phone.</span>` : ""}</p>`;
+    return `<p class="small" id="reach" style="margin:2px 0 8px"><b>${n("phone")}</b> with reminders on, <b>${n("email")}</b> by email only, and <b>${n("none")}</b> we can't reach yet.${n("none") + n("email") ? ` <span class="muted">Reminders get turned on in Settings, on each person's own phone.</span>` : ""}${ms.some(m => m.portal) ? ` <b>${ms.filter(m => m.portal && !m.suspended).length}</b> can sign in with the church portal.` : ""}</p>`;
   }
   routes.admin = async () => {
     if (!(await communityReady("Admin", "admin"))) return;
@@ -4319,7 +4319,7 @@
         <li><b>${d.voice.on}</b> have the voice coach switched on right now.</li>
         <li><b>${d.worn || 0}</b> skipped an exercise because they were worn out in the last 30 days.</li></ul>
         <p class="tiny muted" style="margin:8px 0 0">Counts update as members open the app. Anyone who hasn't opened it since this update isn't counted yet.</p></div>` : ""}
-      <div class="card"><h3>Members (${d.members.length})</h3>${d.members.length > 6 ? `<input type="search" id="msearch" placeholder="Search by name or username" style="margin:4px 0 8px">` : ""}${reachLine(d.members)}<ul class="list">${d.members.map(m => `<li class="row between" data-mrow="${esc((m.display + " " + m.username).toLowerCase())}"><div><b class="small">${esc(m.display)}</b> <span class="tiny muted">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</span>${m.reach && !m.suspended ? `<div class="tiny" style="color:${{ phone: "var(--green)", none: "var(--red)" }[m.reach] || "var(--muted)"}">${REACH[m.reach]}</div>` : ""}</div>${m.id === S.community.user.id ? `<span class="tiny muted">You</span>` : `<button class="btn small ghost" data-manage="${m.id}">Manage</button>`}</li>`).join("")}</ul>
+      <div class="card"><h3>Members (${d.members.length})</h3>${d.members.length > 6 ? `<input type="search" id="msearch" placeholder="Search by name or username" style="margin:4px 0 8px">` : ""}${reachLine(d.members)}<ul class="list">${d.members.map(m => `<li class="row between" data-mrow="${esc((m.display + " " + m.username).toLowerCase())}"><div><b class="small">${esc(m.display)}</b> <span class="tiny muted">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</span>${m.reach && !m.suspended ? `<div class="tiny" style="color:${{ phone: "var(--green)", none: "var(--red)" }[m.reach] || "var(--muted)"}">${REACH[m.reach]}</div>` : ""}${m.portal ? `<div class="tiny muted">Uses the church portal</div>` : ""}</div>${m.id === S.community.user.id ? `<span class="tiny muted">You</span>` : `<button class="btn small ghost" data-manage="${m.id}">Manage</button>`}</li>`).join("")}</ul>
         <p class="tiny muted" style="margin:10px 0 0">Admins can approve sign ups, handle reports, start church challenges, and post devotionals.</p></div>`;
     const again = () => routes.admin();
     $$("[data-fbdone]").forEach(b => b.onclick = async () => { try { await api("admin_feedback_done", { id: Number(b.dataset.fbdone), undo: !!b.dataset.undo }); again(); } catch (e) { toast(e.message); } });
@@ -4366,6 +4366,7 @@
         <p class="tiny muted" style="margin:6px 0 14px">Easiest for them. A link you text them that signs them in with one tap, then lets them pick a new password. Works for 24 hours.</p>
         <button class="btn block" id="mreset">Reset password</button>
         <p class="tiny muted" style="margin:6px 0 14px">Makes a temporary password for you to give them, and signs them out everywhere.</p>
+        ${m.portal ? `<button class="btn block" id="mport">Fix their portal account</button><p class="tiny muted" style="margin:6px 0 14px">Their portal sign in opens this account. If it should open a different one, move it here.</p>` : ""}
         <button class="btn block" id="madm">${m.admin ? "Remove admin" : "Make admin"}</button>
         <p class="tiny muted" style="margin:6px 0 14px">Admins can approve sign ups, handle reports, reset passwords, start challenges, and post devotionals.</p>
         ${m.admin ? "" : `<button class="btn block" id="mpause">${m.suspended ? "Unpause" : "Pause community access"}</button><p class="tiny muted" style="margin:6px 0 14px">Paused members keep their plan and workouts but can't use partners, the forum, groups, or challenges.</p>`}
@@ -4400,6 +4401,12 @@
             });
           } catch (e) { toast(e.message); }
         };
+        if ($("#mport", bg)) $("#mport", bg).onclick = () => { close(); modal(`<h2>Fix their portal account</h2><p class="small">${esc(m.display)}'s portal sign in opens <b>@${esc(m.username)}</b>. Which account should it open instead?</p>
+          <label class="field"><span>Username of the right account</span><input type="text" id="mpu" maxlength="24" autocapitalize="none" autocomplete="off"></label><button class="btn primary block" id="mpgo">Check it</button>
+          <p class="tiny muted" style="margin:8px 0 0">Make sure it belongs to the same person. Both accounts keep what's in them. If @${esc(m.username)} was made by mistake, you can delete it after.</p>`, (bg2, close2) => {
+          $("#mpgo", bg2).onclick = async () => { const username = $("#mpu", bg2).value.trim(); if (!username) return toast("Enter a username.");
+            try { const r = await api("admin_portal_move", { user_id: m.id, username }); if (!confirm(`Move the portal sign in to ${r.display}, @${r.username}?`)) return; await api("admin_portal_move", { user_id: m.id, username: r.username, sure: 1 }); close2(); toast(`Done. Their portal opens @${r.username} now.`); again(); } catch (e) { toast(e.message); } };
+        }); };
         $("#madm", bg).onclick = async () => { if (!confirm(m.admin ? `Remove admin access from ${m.display}?` : `Make ${m.display} an admin?`)) return; try { await api("admin_make", { user_id: m.id, admin: !m.admin }); close(); toast("Done."); again(); } catch (e) { toast(e.message); } };
         if ($("#mpause", bg)) $("#mpause", bg).onclick = async () => { if (!m.suspended && !confirm(`Pause ${m.display}? They'll lose access to partners, the forum, groups, and challenges until you unpause them.`)) return; try { await api("admin_suspend", { user_id: m.id, suspended: !m.suspended }); close(); again(); } catch (e) { toast(e.message); } };
         $("#mdel", bg).onclick = async () => {
@@ -6859,7 +6866,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 96</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 97</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -6997,26 +7004,28 @@
       };
     });
   }
-  async function finishLinkSignin(r) {
+  async function finishLinkSignin(r, to) {
     // Someone else was signed in on this device. Their data is saved in their account, so clear it off this one.
     if (S.community.user && S.community.user.id !== r.user.id) { try { await syncPush(); } catch (e) {} localStorage.removeItem(KEY); S = blank(); }
     S.community = { token: r.token, user: r.user, group: null }; syncReady = false; save(false);
     await syncPull(true);
     toast(r.changed ? "New password saved. You're signed in." : "You're signed in.");
-    go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : "#/today");
+    goIn(to);
   }
   // ---------- Coming in from the church portal ----------
   // Same website, so the portal hands over a one time pass and nobody types a second password.
+  const goIn = to => go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : to || "#/today");
   const signedAs = () => S.community.token && S.community.user ? S.community.user : null;
-  async function portalArrive(pass) {
-    let r;
+  async function portalArrive(pass, to) {
+    let r; const move = to === "switch"; to = to === "challenges" ? "#/challenges" : "";
     try { r = await api("portal_check", { pass }); }
     catch (e) { return modal(`<h2>That didn't go through</h2><p>${esc(e.message)}</p><a class="btn primary block" href="/portal/fitness">Back to the portal</a><button class="btn ghost block" data-close style="margin-top:8px">Close</button>`); }
     const me = signedAs();
+    if (r.linked && move) return portalMove(pass, r, me);
     if (r.linked) {
-      if (me && me.id === r.linked.id) { toast("You're already signed in."); return go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : "#/today"); }
-      if (!me) return portalEnter({ pass });
-      return modal(`<h2>Switch accounts?</h2><p>This device is signed in as <b>@${esc(me.username)}</b>. Your portal goes with <b>@${esc(r.linked.username)}</b>.</p><button class="btn primary block" id="psw">Switch to @${esc(r.linked.username)}</button><button class="btn ghost block" data-close style="margin-top:8px">Stay as @${esc(me.username)}</button>`, (bg, close) => { $("#psw", bg).onclick = async () => { try { await portalEnter({ pass }); close(); } catch (e) { toast(e.message); } }; });
+      if (me && me.id === r.linked.id) { toast("You're already signed in."); return goIn(to); }
+      if (!me) return portalEnter({ pass }, to);
+      return modal(`<h2>Switch accounts?</h2><p>This device is signed in as <b>@${esc(me.username)}</b>. Your portal goes with <b>@${esc(r.linked.username)}</b>.</p>${me.portal ? "" : `<p class="small">If @${esc(me.username)} is really yours, you can connect your portal to it instead.</p>`}<button class="btn primary block" id="psw">Switch to @${esc(r.linked.username)}</button><button class="btn ghost block" data-close style="margin-top:8px">Stay as @${esc(me.username)}</button>${me.portal ? "" : `<button class="btn ghost block" id="pmv" style="margin-top:8px">Connect my portal to @${esc(me.username)}</button>`}`, (bg, close) => { $("#psw", bg).onclick = async () => { try { await portalEnter({ pass }, to); close(); } catch (e) { toast(e.message); } }; if ($("#pmv", bg)) $("#pmv", bg).onclick = () => { close(); portalMove(pass, r, me); }; });
     }
     const first = (r.name || "").split(" ")[0], here = me && !me.portal ? me : null, known = !!(here || r.match);
     const have = `<details class="card tips"><summary><b>${known ? "I have a different fitness account" : "I already have a fitness account"}</b></summary><div class="in"><p class="small" style="margin-top:0">Sign in one last time and we'll connect it. You'll keep all your history.</p>
@@ -7036,16 +7045,35 @@
         if (how === "login") { o.username = $("#pu", bg).value.trim(); o.password = $("#ppw", bg).value; if (!o.username || !o.password) return toast("Enter your username and password."); }
         if (how === "new") { o.display = $("#pdn", bg).value.trim(); o.email = !!($("#pem", bg) && $("#pem", bg).checked); o.adult = $("#pad", bg).checked; if (!o.adult) return toast("Please confirm you're 18 or older."); }
         b.disabled = true;
+        try { await portalEnter(o, to); close(); } catch (e) { toast(e.message); b.disabled = false; }
+      });
+    });
+  }
+  // They connected the wrong fitness account, or tapped I'm new here when they already had one.
+  function portalMove(pass, r, me) {
+    const here = me && !me.portal && me.id !== r.linked.id ? me : null, match = r.match && !(here && here.username === r.match.username) ? r.match : null;
+    modal(`<h2>Use a different account</h2><p>Your portal sign in opens <b>@${esc(r.linked.username)}</b> right now. Pick the account it should open instead.</p>
+      ${here ? `<button class="btn primary block" data-pm="here" style="margin-bottom:10px">Use @${esc(here.username)}, on this device</button>` : ""}
+      ${match ? `<button class="btn ${here ? "" : "primary "}block" data-pm="match" style="margin-bottom:10px">Use @${esc(match.username)}, same email as my portal</button>` : ""}
+      <div class="card tight"><b class="small">${here || match ? "Or sign in to another one" : "Sign in to the right one"}</b>
+        <label class="field" style="margin-top:8px"><span>Username</span><input type="text" id="mu" maxlength="24" autocapitalize="none" autocomplete="username"></label><label class="field"><span>Password</span><input type="password" id="mpw" autocomplete="current-password"></label>
+        <button class="btn ${here || match ? "" : "primary "}block" data-pm="login">Use this account</button></div>
+      <p class="tiny muted">Anything you logged in @${esc(r.linked.username)} stays there. It doesn't move over. Don't remember your password? Ask your church admin to switch it for you.</p>
+      <button class="btn ghost block" data-close>Keep @${esc(r.linked.username)}</button>`, (bg, close) => {
+      $$("[data-pm]", bg).forEach(b => b.onclick = async () => {
+        const o = { pass, how: b.dataset.pm, move: 1 };
+        if (o.how === "login") { o.username = $("#mu", bg).value.trim(); o.password = $("#mpw", bg).value; if (!o.username || !o.password) return toast("Enter your username and password."); }
+        b.disabled = true;
         try { await portalEnter(o); close(); } catch (e) { toast(e.message); b.disabled = false; }
       });
     });
   }
-  async function portalEnter(o) {
+  async function portalEnter(o, to) {
     const old = S.community.token, same = signedAs();
     const r = await api("portal_go", o);
     // Same person, same device: keep everything as it is and just use the new sign in.
-    if (same && same.id === r.user.id) { S.community.token = r.token; S.community.user = r.user; save(false); fetch(API + "?a=logout", { method: "POST", headers: { "Content-Type": "application/json", "X-Token": old }, body: "{}" }).catch(() => {}); toast("Connected. Your portal sign in works here now."); return go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : "#/today"); }
-    await finishLinkSignin(r);
+    if (same && same.id === r.user.id) { S.community.token = r.token; S.community.user = r.user; save(false); fetch(API + "?a=logout", { method: "POST", headers: { "Content-Type": "application/json", "X-Token": old }, body: "{}" }).catch(() => {}); toast("Connected. Your portal sign in works here now."); return goIn(to); }
+    await finishLinkSignin(r, to);
   }
   // The home screen app keeps its own sign in, so it can't see the portal. A code from the portal bridges the two.
   function portalHelp() {
@@ -7085,7 +7113,7 @@
       app.innerHTML = `${header("Your account", "Signed in", { back: setupDone ? "#/settings" : "#/welcome", noGear: true })}
         <div class="card glow"><div class="row"><div class="avatar" style="background:${colorFor(c.user.username)}">${esc(c.user.display[0] || "?").toUpperCase()}</div><div class="grow"><b>${esc(c.user.display)}</b><div class="small muted">@${esc(c.user.username)}</div></div></div>
           <p class="small" style="margin:12px 0 0">Your plan, workouts, and weigh ins are saved to this account. ${c.user.nopass ? "On another phone or computer, come in through the church portal and everything shows up there too." : "Sign in with the same username and password on your phone or computer and everything shows up there too."}</p>
-          ${c.user.portal ? `<p class="small" style="margin:8px 0 0">${I.check} Connected to your church portal sign in.</p>` : ""}
+          ${c.user.portal ? `<p class="small" style="margin:8px 0 0">${I.check} Connected to your church portal sign in. <a href="/portal/fitness">Not the right account?</a></p>` : ""}
           <p class="tiny muted" style="margin:8px 0 0" id="synced">${S.syncedAt ? "Last synced " + ago(S.syncedAt / 1000) : "Not synced yet"}</p></div>
         <button class="btn primary block" id="snow">Sync now</button>
         <details class="card tips" style="margin-top:14px"><summary><b>${c.user.nopass ? "Add a password (optional)" : "Change password"}</b></summary><div class="in">
@@ -7186,11 +7214,11 @@
     try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
     setTimeout(() => linkLogin(lt), 500);
   }
-  const pp = /^#\/portal\/([a-f0-9]{48})$/.exec(location.hash);
+  const pp = /^#\/portal\/([a-f0-9]{48})(?:\/(switch|challenges))?$/.exec(location.hash);
   if (pp) {
     // Out of the address bar right away, so a one time pass doesn't sit in the history.
     try { history.replaceState(null, "", location.pathname + "#/today"); } catch (e) {}
-    setTimeout(() => portalArrive(pp[1]), 400);
+    setTimeout(() => portalArrive(pp[1], pp[2]), 400);
   }
   if (launch.has("nt") || launch.has("nb")) {
     const nt = launch.get("nt") || "", nb = launch.get("nb") || "";
