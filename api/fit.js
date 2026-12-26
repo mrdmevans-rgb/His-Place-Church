@@ -168,8 +168,10 @@ export default async function handler(req, res) {
   }
   if (req.method !== 'POST') return json(res, 405, { error: 'Use POST' })
 
+  // Everyone on the church wifi shares one address, so a signed in person is counted on their own.
+  // Limits for people who aren't signed in yet have to leave room for a whole room signing up at once.
   async function throttle(bucket, max, windowSec) {
-    const key = `${bucket}:${ip}`
+    const key = `${bucket}:${authed ? 'u' + authed.id : ip}`
     const since = new Date(Date.now() - windowSec * 1000).toISOString()
     const { count } = await db.from('fit_attempts').select('key', { count: 'exact', head: true }).eq('key', key).gte('created_at', since)
     if ((count || 0) >= max) throw new Fail('Too many tries. Please wait a few minutes and try again.', 429)
@@ -633,13 +635,13 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     if (GROUP_ACTIONS.has(a)) approved(await auth())
     switch (a) {
       case 'invite_info': {
-        await throttle('invite', 60, 3600)
+        await throttle('invite', 200, 3600)
         const name = clean(b.username, 24).toLowerCase().replace(/^@/, '')
         const o = /^[a-z0-9_]{3,24}$/.test(name) ? await run(db.from('fit_users').select('display').eq('username', name).eq('status', 'approved').eq('suspended', false).maybeSingle()) : null
         return json(res, 200, { display: o ? o.display : null })
       }
       case 'register': {
-        await throttle('reg', 5, 3600)
+        await throttle('reg', 80, 3600)
         const username = clean(b.username, 24).toLowerCase()
         const pass = String(b.password || '')
         let display = clean(b.display, 40)
@@ -692,8 +694,9 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         return json(res, 200, { ok: true })
       }
       case 'login': {
-        await throttle('login', 10, 900)
-        const u = await run(db.from('fit_users').select(COLS).eq('username', clean(b.username, 24).toLowerCase()).maybeSingle())
+        const name = clean(b.username, 24).toLowerCase()
+        await throttle('login', 150, 900); await throttle('login:' + name, 10, 900)
+        const u = await run(db.from('fit_users').select(COLS).eq('username', name).maybeSingle())
         if (!u || !(await checkPassword(b.password || '', u.pass))) throw new Fail('That username and password do not match.', 401)
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u) })
       }
@@ -1516,7 +1519,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       }
       case 'forgot': {
         // Always answers the same way, so nobody can use it to find out who has an account.
-        await throttle('forgot', 5, 3600)
+        await throttle('forgot', 40, 3600)
         const who = clean(b.who, 200).toLowerCase()
         if (!who) throw new Fail('Enter your username or email.')
         const q = db.from('fit_users').select('id, username, display, email')
@@ -1537,7 +1540,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         return json(res, 200, { ok: true })
       }
       case 'link_check': {
-        await throttle('link', 30, 900)
+        await throttle('link', 100, 900)
         const row = await findLink(b.token)
         if (!row) throw new Fail('This sign-in link has expired or was already used. Ask for a new one.', 410)
         const who = await run(db.from('fit_users').select('username, display').eq('id', row.user_id).maybeSingle())
@@ -1545,7 +1548,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         return json(res, 200, { username: who.username, display: who.display })
       }
       case 'link_signin': {
-        await throttle('link', 30, 900)
+        await throttle('link', 100, 900)
         const row = b.token ? await findLink(b.token) : await findByCode(b.username, b.code)
         if (!row) throw new Fail(b.token ? 'This sign-in link has expired or was already used. Ask for a new one.' : 'That username and code do not match, or the code has expired.', 401)
         const next = String(b.new_password || '')
@@ -1699,7 +1702,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       // ---------- Member stories ----------
       case 'stories': {
         // Public: anyone can read approved stories, even before signing up.
-        await throttle('stories', 60, 60)
+        await throttle('stories', 300, 60)
         const rows = await run(db.from('fit_testimonies').select('id, user_id, body, lost, show_name, approved_at').eq('status', 'approved').order('approved_at', { ascending: false }).limit(parseInt(b.limit, 10) === 1 ? 1 : 60))
         const who = await names(rows.filter((r) => r.show_name).map((r) => r.user_id))
         return json(res, 200, { stories: rows.map((r) => ({ id: r.id, body: r.body, lost: r.lost || null, name: r.show_name ? who[r.user_id]?.display || '' : '', created: unix(r.approved_at) })) })
