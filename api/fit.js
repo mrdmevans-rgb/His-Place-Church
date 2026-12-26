@@ -17,7 +17,10 @@ import '../public/fit/js/coach.js'
 const Coach = globalThis.Coach
 
 const scrypt = promisify(scryptCb)
-const COLS = 'id, username, pass, display, share_workouts, share_progress, status, is_admin, suspended, push_prefs, tz'
+const COLS = 'id, username, pass, display, share_workouts, share_progress, status, is_admin, suspended, push_prefs, tz, portal_id'
+const PORTAL_ROLES = ['admin', 'pastor', 'leader', 'member']
+// Accounts made from the church portal start without a password of their own.
+const hasPass = (u) => String(u.pass || '').startsWith('scrypt$')
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
 class Fail extends Error { constructor(msg, status = 400) { super(msg); this.status = status } }
@@ -200,7 +203,7 @@ export default async function handler(req, res) {
     return t
   }
 
-  const publicUser = (u) => ({ id: u.id, username: u.username, display: u.display, share_workouts: u.share_workouts ? 1 : 0, share_progress: u.share_progress ? 1 : 0, status: u.status, admin: u.is_admin ? 1 : 0, suspended: u.suspended ? 1 : 0 })
+  const publicUser = (u) => ({ id: u.id, username: u.username, display: u.display, share_workouts: u.share_workouts ? 1 : 0, share_progress: u.share_progress ? 1 : 0, status: u.status, admin: u.is_admin ? 1 : 0, suspended: u.suspended ? 1 : 0, portal: u.portal_id ? 1 : 0, nopass: hasPass(u) ? 0 : 1 })
 
   async function memberOf(gid, uid) {
     const m = await run(db.from('fit_members').select('weekly_goal, fit_groups(*)').eq('group_id', gid).eq('user_id', uid).maybeSingle())
@@ -601,6 +604,28 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     if (!hit) { for (const r of rows) await db.from('fit_login_links').update({ tries: r.tries + 1 }).eq('id', r.id); return null }
     return hit
   }
+  const PASS_OLD = 'That took a little too long. Go back to the church portal and tap Fitness app again.'
+  async function findPass(pass) {
+    if (!/^[a-f0-9]{48}$/.test(String(pass || ''))) throw new Fail(PASS_OLD, 410)
+    const row = await run(db.from('fit_portal_passes').select('token, portal_id, name, email, used, expires_at').eq('token', sha(String(pass))).maybeSingle())
+    if (!row || row.used || new Date(row.expires_at) < new Date()) throw new Fail(PASS_OLD, 410)
+    return row
+  }
+  // A fitness account with the same email as their confirmed portal email, not yet tied to anyone.
+  async function emailMatch(p) {
+    if (!p.email) return null
+    const u = await run(db.from('fit_users').select(COLS).eq('email', p.email).maybeSingle())
+    return u && !u.portal_id ? u : null
+  }
+  async function freeName(name) {
+    let base = String(name || '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 19)
+    if (base.length < 3) base = 'member'
+    for (let i = 0; i < 40; i++) {
+      const n = i ? base + randomInt(2, i < 10 ? 100 : 99999) : base
+      if (!(await run(db.from('fit_users').select('id').eq('username', n).maybeSingle()))) return n
+    }
+    throw new Fail('Please try again.', 500)
+  }
   const emailOk = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(e)
 
   // ---------- Activity log for the admin dashboard ----------
@@ -737,14 +762,14 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       }
       case 'delete_me': {
         const u = await auth()
-        if (!(await checkPassword(b.password || '', u.pass))) throw new Fail('Password does not match.', 403)
+        if (hasPass(u) ? !(await checkPassword(b.password || '', u.pass)) : clean(b.password, 24).toLowerCase().replace(/^@/, '') !== u.username) throw new Fail(hasPass(u) ? 'Password does not match.' : 'That username does not match.', 403)
         await removeUser(u.id)
         return json(res, 200, { ok: true })
       }
       case 'change_password': {
         const u = await auth(); await throttle('pwchange', 10, 3600)
         const next = String(b.new_password || '')
-        if (!(await checkPassword(b.password || '', u.pass))) throw new Fail('Your current password does not match.', 403)
+        if (hasPass(u) && !(await checkPassword(b.password || '', u.pass))) throw new Fail('Your current password does not match.', 403)
         if (next.length < 8 || next.length > 200) throw new Fail('New passwords need at least 8 characters.')
         await run(db.from('fit_users').update({ pass: await hashPassword(next) }).eq('id', u.id))
         // Sign out every other device, but keep this one signed in.
@@ -1560,6 +1585,76 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         }
         const u = await run(db.from('fit_users').select(COLS).eq('id', row.user_id).single())
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u), changed: next ? 1 : 0 })
+      }
+      // ---------- Church portal members come in with their portal sign in ----------
+      // The portal asks for a pass here with its own sign in. The pass goes to the fitness app, which trades it for a
+      // fitness sign in. It works once and only for five minutes.
+      case 'portal_pass': {
+        const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
+        if (!bearer) throw new Fail('Please sign in to the portal again.', 401)
+        const { data, error } = await db.auth.getUser(bearer)
+        if (error || !data?.user) throw new Fail('Please sign in to the portal again.', 401)
+        const pid = data.user.id
+        const me = await run(db.from('profiles').select('id, full_name, role, active').eq('id', pid).maybeSingle())
+        if (!me || !me.active || !PORTAL_ROLES.includes(me.role)) throw new Fail('This is for members of the church portal.', 403)
+        const mine = await run(db.from('fit_users').select('id, username, display').eq('portal_id', pid).maybeSingle())
+        const linked = mine ? { username: mine.username, display: mine.display } : null
+        if (b.want === 'status') return json(res, 200, { linked })
+        await throttle('portal:' + pid, 30, 3600)
+        if (b.want === 'code') {
+          if (!mine) throw new Fail('Open the fitness app from here first, so your account gets connected.')
+          return json(res, 200, { username: mine.username, code: (await makeLink(mine.id, 'portal', 1)).code })
+        }
+        // Login IDs like john.smith aren't real addresses, and an unconfirmed address proves nothing.
+        const mail = String(data.user.email || '').toLowerCase()
+        const email = data.user.email_confirmed_at && emailOk(mail) && !mail.endsWith('@login.hpcchurch.church') ? mail : null
+        const pass = randomBytes(24).toString('hex')
+        await run(db.from('fit_portal_passes').insert({ token: sha(pass), portal_id: pid, name: clean(me.full_name, 80), email, used: false, expires_at: new Date(Date.now() + 5 * 6e4).toISOString() }))
+        if (Math.random() < 0.05) await db.from('fit_portal_passes').delete().lt('expires_at', new Date(Date.now() - 864e5).toISOString())
+        return json(res, 200, { pass, linked })
+      }
+      case 'portal_check': {
+        await throttle('link', 100, 900)
+        const p = await findPass(b.pass)
+        const mine = await run(db.from('fit_users').select('id, username, display').eq('portal_id', p.portal_id).maybeSingle())
+        if (mine) return json(res, 200, { linked: mine })
+        const match = await emailMatch(p)
+        return json(res, 200, { linked: null, name: p.name, email: p.email ? 1 : 0, match: match ? { username: match.username, display: match.display } : null })
+      }
+      case 'portal_go': {
+        await throttle('link', 100, 900)
+        const p = await findPass(b.pass)
+        // Marks the pass used. If two taps race, only one gets through.
+        const claim = async () => { if (!(await run(db.from('fit_portal_passes').update({ used: true }).eq('token', p.token).eq('used', false).select('token'))).length) throw new Fail(PASS_OLD, 410) }
+        const enter = async (id) => { const u = await run(db.from('fit_users').select(COLS).eq('id', id).single()); return json(res, 200, { token: await newToken(u.id), user: publicUser(u) }) }
+        const mine = await run(db.from('fit_users').select('id').eq('portal_id', p.portal_id).maybeSingle())
+        if (mine) { await claim(); return enter(mine.id) }
+        if (b.how === 'new') {
+          if (!b.adult) throw new Fail('The app is for adults 18 and older.')
+          const display = clean(b.display, 40) || p.name.split(' ')[0] || 'Member'
+          const email = b.email && p.email && !(await run(db.from('fit_users').select('id').eq('email', p.email).maybeSingle())) ? p.email : null
+          const username = await freeName(p.name)
+          await claim()
+          const u = await run(db.from('fit_users').insert({ username, pass: 'portal', display, status: 'approved', portal_id: p.portal_id, signup_note: 'Church portal member', ...(email ? { email } : {}) }).select('id').single())
+          return enter(u.id)
+        }
+        // Connecting an account they already have. They prove it's theirs by being signed in, by its password, or by its email.
+        let u = null
+        if (b.how === 'here') u = await auth()
+        else if (b.how === 'match') u = await emailMatch(p)
+        else if (b.how === 'login') {
+          const name = clean(b.username, 24).toLowerCase().replace(/^@/, '')
+          await throttle('login:' + name, 10, 900)
+          u = await run(db.from('fit_users').select(COLS).eq('username', name).maybeSingle())
+          if (!u || !(await checkPassword(b.password || '', u.pass))) throw new Fail('That username and password do not match.', 401)
+        }
+        if (!u) throw new Fail('Pick how you want to get in.')
+        if (u.portal_id) throw new Fail("That fitness account is already connected to somebody else's portal sign in.")
+        await claim()
+        await run(db.from('fit_users').update({ portal_id: p.portal_id }).eq('id', u.id).is('portal_id', null))
+        // The church already knows them, so nobody has to approve them twice.
+        await run(db.from('fit_users').update({ status: 'approved' }).eq('id', u.id).eq('status', 'pending'))
+        return enter(u.id)
       }
       case 'my_email': {
         const u = await auth()

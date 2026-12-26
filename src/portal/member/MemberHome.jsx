@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Sparkles, BookOpen, Heart, MessageCircleQuestion, CalendarHeart, HandHelping, Users, BookMarked, Soup, X } from 'lucide-react'
+import { Sparkles, BookOpen, Heart, MessageCircleQuestion, CalendarHeart, HandHelping, Users, BookMarked, Soup, X, Dumbbell } from 'lucide-react'
 import { supabase, friendlyError, isLoginId } from '../supabase'
 import { Badge, Empty, Notice, PageHead, fmtDate, fmtDateTime, today, useMe, usePeople, usePortal } from '../ui'
 import { Celebrations } from './Community'
@@ -52,6 +52,7 @@ const TILES = [
   ['/portal/care', 'Care calendar', Soup],
   ['/portal/help', 'Help board', HandHelping],
   ['/portal/directory', 'Directory', Users],
+  ['/portal/fitness', 'Fitness app', Dumbbell],
 ]
 
 // Remembers a small "not now" on this device only. Never blocks the page if storage is off.
