@@ -7,6 +7,7 @@ import { Celebrations } from './Community'
 import { PassageLinks, gatewayUrl } from './shared'
 import DailyQuestion from './Trivia'
 import ForYou from './ForYou'
+import FitChallenge from './FitChallenge'
 import { MemoryVerseCard, SermonFollowup } from './Grow'
 import { InviteNudge, NewMembers, PrayForOne, PrayerListAsk } from './Together'
 
@@ -129,6 +130,7 @@ export default function MemberHome() {
       {d?.answered.length > 0 && <Notice tone="success">The pastor has answered your question. <Link to="/portal/ask">Read the answer</Link></Notice>}
       <PrayerListAsk />
       {d && !d.prayedThisWeek && (me.profile.pray_listed || me.profile.pray_asked_at) && <WeeklyPrayAsk />}
+      <FitChallenge />
       {d && !d.startedDevo && <DevotionalsCard />}
       <ForYou />
       <NewMembers />
