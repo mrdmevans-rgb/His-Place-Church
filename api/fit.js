@@ -489,6 +489,10 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
   // Bible journeys a challenge can follow. Every 20 active minutes moves the church one mile.
   const JOURNEYS = { emmaus: 7, jericho: 15, bethlehem: 90, damascus: 135 }
   const MIN_PER_MILE = 20
+  // A challenge can go up with no date while people say they're in. Until an admin starts it, it sits on this far off
+  // date, and the gap between its start and end keeps how many days it'll run.
+  const HOLD = '2099-01-01'
+  const runDays = (v) => Math.max(7, Math.min(366, parseInt(v, 10) || 30))
   const isoDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null)
   // What one person added to a challenge, worked out from their own synced log between the two dates.
   function contribution(c, d) {
@@ -518,6 +522,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       let total = 0, mine = 0
       who.forEach((id) => { const v = byId[id] ? contribution(c, byId[id]) : 0; total += v; if (id === uid) mine = v })
       return { id: c.id, title: c.title, body: c.body, metric: c.metric, goal: c.goal, start: c.start_date, end: c.end_date, journey: JOURNEYS[c.journey] ? c.journey : null,
+        waiting: c.start_date === HOLD ? 1 : 0, days: daysBetween(c.start_date, c.end_date) + 1,
         people: who.length, total: Math.round(total * 10) / 10, mine: Math.round(mine * 10) / 10, joined: who.includes(uid) ? 1 : 0 }
     })
   }
@@ -560,20 +565,25 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         body = end ? `${c.title} starts now. Every ${MIN_PER_MILE} active minutes moves us a mile, and we've got ${miles} to go.` : `${c.title} starts now. What you log from here on counts toward the church total.`
       }
       if (!kind || !(await claim(c.id, kind))) continue
-      const ids = (await run(db.from('fit_challenge_members').select('user_id').eq('challenge_id', c.id))).map((m) => m.user_id)
-      const people = ids.length ? await run(db.from('fit_users').select('id, display, email, tz, push_prefs').in('id', ids).eq('status', 'approved').eq('suspended', false)) : []
-      if (!people.length) continue
-      // If notifications have trouble, the emails still go out.
-      try { sent += await pushTo(people.map((x) => x.id), { title, body, url: '/fit/#/challenges', tag: `challenge${c.id}` }, 'church') } catch (e) { console.error('challenge push:', e?.message || e) }
-      // People who joined but have no device with reminders on hear by email, unless they turned emails or church news off.
-      if (!process.env.RESEND_API_KEY) continue
-      const onPhone = new Set((await run(db.from('fit_push').select('user_id').in('user_id', people.map((x) => x.id)))).map((x) => x.user_id))
-      const mail = people.filter((x) => !onPhone.has(x.id) && x.email && prefsOf(x).mail && prefsOf(x).church)
-      if (!mail.length) continue
-      try { await sendEmails(mail.map((x) => coachEmail(x, title, body, 'challenge'))) } catch (e) { console.error('challenge email:', e?.message || e); continue }
-      // Counts as today's email, so the coach doesn't send another one on top of it.
-      for (const x of mail) await db.from('fit_push_log').insert({ user_id: x.id, kind: 'challenge', day: localNow(x.tz).iso })
+      sent += await tellJoined(c, title, body)
     }
+    return sent
+  }
+  async function tellJoined(c, title, body) {
+    let sent = 0
+    const ids = (await run(db.from('fit_challenge_members').select('user_id').eq('challenge_id', c.id))).map((m) => m.user_id)
+    const people = ids.length ? await run(db.from('fit_users').select('id, display, email, tz, push_prefs').in('id', ids).eq('status', 'approved').eq('suspended', false)) : []
+    if (!people.length) return 0
+    // If notifications have trouble, the emails still go out.
+    try { sent += await pushTo(people.map((x) => x.id), { title, body, url: '/fit/#/challenges', tag: `challenge${c.id}` }, 'church') } catch (e) { console.error('challenge push:', e?.message || e) }
+    // People who joined but have no device with reminders on hear by email, unless they turned emails or church news off.
+    if (!process.env.RESEND_API_KEY) return sent
+    const onPhone = new Set((await run(db.from('fit_push').select('user_id').in('user_id', people.map((x) => x.id)))).map((x) => x.user_id))
+    const mail = people.filter((x) => !onPhone.has(x.id) && x.email && prefsOf(x).mail && prefsOf(x).church)
+    if (!mail.length) return sent
+    try { await sendEmails(mail.map((x) => coachEmail(x, title, body, 'challenge'))) } catch (e) { console.error('challenge email:', e?.message || e); return sent }
+    // Counts as today's email, so the coach doesn't send another one on top of it.
+    for (const x of mail) await db.from('fit_push_log').insert({ user_id: x.id, kind: 'challenge', day: localNow(x.tz).iso })
     return sent
   }
 
@@ -1292,7 +1302,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             const today = localNow(t.tz).iso
             const ch = (await run(db.from('fit_challenges').select('title, start_date').gte('end_date', today).order('start_date', { ascending: true }).limit(1)))[0]
             const when = ch && new Date(ch.start_date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
-            const more = !ch ? '' : ch.start_date > today ? ` We've also got a church challenge coming up called ${ch.title}. It starts ${when}, and you can join from your Today screen.` : ` We're in the middle of a church challenge called ${ch.title}, and there's still time to join from your Today screen.`
+            const more = !ch ? '' : ch.start_date === HOLD ? ` We're also getting people together for a church challenge called ${ch.title}. You can say you're in from your Today screen.` : ch.start_date > today ? ` We've also got a church challenge coming up called ${ch.title}. It starts ${when}, and you can join from your Today screen.` : ` We're in the middle of a church challenge called ${ch.title}, and there's still time to join from your Today screen.`
             mailedTo = (await sendEmails([coachEmail(t, "You're in", `Hi ${t.display}. Your Renewed Strength account has been approved, so partners, the forum, groups, and church challenges are open to you now.${more} We're glad you're here.`, 'approved')])).sent || 0
           } catch (e) { console.error('approval email:', e?.message || e) }
         }
@@ -1422,14 +1432,27 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const u = await auth(); approved(u)
         const today = localNow(u.tz).iso, since = addDays(today, -21)
         const list = await run(db.from('fit_challenges').select('*').gte('end_date', since).order('start_date', { ascending: false }).limit(12))
-        return json(res, 200, { today, admin: u.is_admin ? 1 : 0, challenges: await challengeTotals(list, u.id) })
+        const out = await challengeTotals(list, u.id)
+        if (u.is_admin && out.some((c) => c.waiting)) {
+          const w = Object.fromEntries((await run(db.from('fit_config').select('key, value').in('key', out.filter((c) => c.waiting).map((c) => `chwant:${c.id}`)))).map((r) => [r.key, parseInt(r.value, 10) || 0]))
+          out.forEach((c) => { if (c.waiting) c.want = w[`chwant:${c.id}`] || 0 })
+        }
+        return json(res, 200, { today, admin: u.is_admin ? 1 : 0, challenges: out })
       }
       case 'challenge_join': {
         const u = await auth(); approved(u); const id = parseInt(b.id, 10)
-        const c = await run(db.from('fit_challenges').select('id, end_date').eq('id', id).maybeSingle())
+        const c = await run(db.from('fit_challenges').select('id, title, end_date, start_date, created_by').eq('id', id).maybeSingle())
         if (!c) throw new Fail('That challenge was not found.', 404)
         if (c.end_date < localNow(u.tz).iso) throw new Fail('That challenge has already ended.')
         await run(db.from('fit_challenge_members').upsert({ challenge_id: id, user_id: u.id }, { onConflict: 'challenge_id,user_id', ignoreDuplicates: true }))
+        if (c.start_date === HOLD && c.created_by) {
+          try {
+            const w = await run(db.from('fit_config').select('value').eq('key', `chwant:${id}`).maybeSingle()), want = parseInt(w?.value, 10) || 0
+            const { count } = await db.from('fit_challenge_members').select('user_id', { count: 'exact', head: true }).eq('challenge_id', id)
+            // Once, when they reach the number the admin asked for.
+            if (want && count >= want && !(await db.from('fit_config').insert({ key: `chnote:${id}:want`, value: String(count) })).error) await pushTo([c.created_by], { title: `${count} people are in`, body: `${c.title} is ready when you are. Tap to pick a start date.`, url: '/fit/#/challenges', tag: 'challenge' + id }, 'admin')
+          } catch (e) { console.error('challenge want:', e?.message || e) }
+        }
         return json(res, 200, { ok: true })
       }
       case 'challenge_leave': {
@@ -1441,21 +1464,51 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const u = await auth(); admin(u)
         const journey = JOURNEYS[b.journey] ? b.journey : null
         const title = clean(b.title, 80), body = clean(b.body, 1000), metric = journey ? 'minutes' : METRICS.includes(b.metric) ? b.metric : null
-        const start = isoDay(b.start), end = isoDay(b.end), goal = journey ? JOURNEYS[journey] * MIN_PER_MILE : Math.max(0, Math.min(10000000, parseInt(b.goal, 10) || 0))
+        const wait = !!b.waiting, start = wait ? HOLD : isoDay(b.start), end = wait ? addDays(HOLD, runDays(b.days) - 1) : isoDay(b.end), goal = journey ? JOURNEYS[journey] * MIN_PER_MILE : Math.max(0, Math.min(10000000, parseInt(b.goal, 10) || 0))
         if (!title) throw new Fail('Give the challenge a name.')
         if (!metric) throw new Fail('Pick what the challenge counts.')
         if (!start || !end || end < start) throw new Fail('Pick a start date and an end date on or after it.')
+        if (!wait && start >= HOLD) throw new Fail('Pick a closer start date.')
         if (daysBetween(start, end) > 366) throw new Fail('Keep challenges to a year or less.')
         const row = { title, body, metric, goal, start_date: start, end_date: end, journey }
+        const want = Math.max(0, Math.min(5000, parseInt(b.want, 10) || 0))
+        const saveWant = async (id) => { if (wait) await run(db.from('fit_config').upsert({ key: `chwant:${id}`, value: String(want) }, { onConflict: 'key' })) }
         if (b.id) {
+          const old = await run(db.from('fit_challenges').select('start_date').eq('id', parseInt(b.id, 10)).maybeSingle())
+          if (!old) throw new Fail('That challenge was not found.', 404)
+          // Someone else may have started it while this form was open. Saving the form must not stop it or start it.
+          if ((old.start_date === HOLD) !== wait) throw new Fail('This challenge just changed. Close this and open it again.', 409)
+          await saveWant(parseInt(b.id, 10))
           await run(db.from('fit_challenges').update(row).eq('id', parseInt(b.id, 10)))
           return json(res, 200, { ok: true, id: parseInt(b.id, 10) })
         }
         const c = await run(db.from('fit_challenges').insert({ ...row, created_by: u.id }).select('id').single())
         await run(db.from('fit_challenge_members').insert({ challenge_id: c.id, user_id: u.id }))
+        await saveWant(c.id)
         const everyone = (await run(db.from('fit_users').select('id').eq('status', 'approved').eq('suspended', false).neq('id', u.id).limit(5000))).map((r) => r.id)
-        await pushTo(everyone, { title: 'New church challenge', body: `${title}. Join in and add your part to the church total.`, url: '/fit/#/challenges', tag: 'challenge' + c.id }, 'church').catch(() => {})
+        await pushTo(everyone, { title: wait ? 'Are you in?' : 'New church challenge', body: wait ? `${title}. We'll start this church challenge once enough of us are in. Tap to say you're in.` : `${title}. Join in and add your part to the church total.`, url: '/fit/#/challenges', tag: 'challenge' + c.id }, 'church').catch(() => {})
         return json(res, 200, { ok: true, id: c.id })
+      }
+      // Enough people are in, so set the date and let everybody know.
+      case 'admin_challenge_start': {
+        const u = await auth(); admin(u); const id = parseInt(b.id, 10), today = localNow().iso, start = isoDay(b.start)
+        if (!start || start < today || daysBetween(today, start) > 60) throw new Fail('Pick a start date from today to two months out.')
+        const row = { start_date: start, end_date: addDays(start, runDays(b.days) - 1) }
+        // Only the first tap starts it, so nobody hears about it twice.
+        const c = (await run(db.from('fit_challenges').update(row).eq('id', id).eq('start_date', HOLD).select('*')))[0]
+        if (!c) throw new Fail('That challenge has already started.', 409)
+        const day = new Date(start + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
+        const when = start === today ? 'today' : start === addDays(today, 1) ? 'tomorrow' : day
+        const ids = (await run(db.from('fit_challenge_members').select('user_id').eq('challenge_id', id))).map((m) => m.user_id)
+        const rest = (await run(db.from('fit_users').select('id').eq('status', 'approved').eq('suspended', false).limit(5000))).map((r) => r.id).filter((x) => x !== u.id && !ids.includes(x))
+        const url = '/fit/#/challenges', tag = 'challenge' + id
+        await pushTo(rest, { title: `${c.title} starts ${when}`, body: "There's still time to join. Tap to jump in.", url, tag }, 'church').catch(() => {})
+        if (start === today) {
+          // They're hearing it now, so the morning note doesn't need to say it again.
+          await db.from('fit_config').insert({ key: `chnote:${id}:start`, value: today })
+          await tellJoined(c, "Today's the day", `${c.title} starts now. What you log from today on counts toward the church total.`)
+        } else await pushTo(ids.filter((x) => x !== u.id), { title: `We start ${when}`, body: `${c.title} is on. Thanks for saying you're in.`, url, tag }, 'church').catch(() => {})
+        return json(res, 200, { ok: true, start, end: row.end_date })
       }
       case 'admin_challenge_delete': {
         const u = await auth(); admin(u)
@@ -1659,7 +1712,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const c = (await challengeTotals(list, mine ? mine.id : 0))[0]
         if (!c) return json(res, 200, { challenge: null })
         const share = c.people >= 3
-        return json(res, 200, { today: day, challenge: { id: c.id, title: c.title, metric: c.metric, goal: c.goal, start: c.start, end: c.end, journey: c.journey, joined: c.joined, people: share ? c.people : null, total: share ? c.total : null } })
+        return json(res, 200, { today: day, challenge: { id: c.id, title: c.title, metric: c.metric, goal: c.goal, start: c.start, end: c.end, waiting: c.waiting, journey: c.journey, joined: c.joined, people: share ? c.people : null, total: share ? c.total : null } })
       }
       case 'portal_check': {
         await throttle('link', 100, 900)
