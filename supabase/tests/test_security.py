@@ -771,6 +771,38 @@ check('members cannot read the reminder log', lambda: sql("select count(*) from 
 check('members cannot write the reminder log', lambda: sql("insert into public.portal_push_log (user_id, kind, day) values (%s, 'reading', current_date)", (MEM,), as_user=MEM), 'denied')
 sql("update public.profiles set remind_hour = null, notify_replies = true where id = %s", (MEM,))
 
+# ---------------- direct messages (0045) ----------------
+DM = lambda frm, to, body='Hi there': sql("insert into public.direct_messages (recipient, body) values (%s, %s) returning id", (to, body), as_user=frm)
+check('a member cannot start a conversation', lambda: DM(MEM, WORSHIP), 'denied')
+check('a leader can message a member', lambda: DM(WORSHIP, MEM, 'Checking in on you'), lambda r: len(r) == 1)
+check('the member can reply to that leader', lambda: DM(MEM, WORSHIP, 'Thank you!'), lambda r: len(r) == 1)
+check('but not to a different leader', lambda: DM(MEM, KIDS), 'denied')
+check('a member cannot message another member', lambda: DM(MEM, MEM2), 'denied')
+check('an applicant cannot send messages', lambda: DM(APPL, WORSHIP), 'denied')
+check('an inactive leader cannot send messages', lambda: DM(GONE, MEM), 'denied')
+check('nobody can message an inactive account', lambda: DM(WORSHIP, OFF), 'denied')
+check('nobody can message an applicant', lambda: DM(WORSHIP, APPL), 'denied')
+check('nobody can message themselves', lambda: DM(WORSHIP, WORSHIP), 'denied')
+check('blank messages are refused', lambda: DM(WORSHIP, MEM, '   '), 'denied')
+check('a sender cannot be faked', lambda: sql("insert into public.direct_messages (sender, recipient, body) values (%s, %s, 'x') returning sender", (PASTOR, MEM), as_user=WORSHIP),
+      lambda r: r == [(WORSHIP,)])
+check('signed-out visitors cannot send', lambda: sql("insert into public.direct_messages (sender, recipient, body) values (%s, %s, 'x')", (WORSHIP, MEM), anon=True), 'denied')
+check('signed-out visitors see no messages', lambda: sql("select count(*) from public.direct_messages", anon=True), 'denied')
+check('the member sees their conversation', lambda: sql("select count(*) from public.direct_messages", as_user=MEM), lambda r: r[0][0] == 3)
+check('the leader sees the same conversation', lambda: sql("select count(*) from public.direct_messages", as_user=WORSHIP), lambda r: r[0][0] == 3)
+check('another member sees none of it', lambda: sql("select count(*) from public.direct_messages", as_user=MEM2), lambda r: r[0][0] == 0)
+check('another leader sees none of it', lambda: sql("select count(*) from public.direct_messages", as_user=KIDS), lambda r: r[0][0] == 0)
+check('a pastor sees none of it', lambda: sql("select count(*) from public.direct_messages", as_user=PASTOR), lambda r: r[0][0] == 0)
+check('an admin sees none of it', lambda: sql("select count(*) from public.direct_messages", as_user=ADMIN), lambda r: r[0][0] == 0)
+check('the sender cannot edit a sent message', lambda: sql("update public.direct_messages set body = 'changed' where sender = %s", (WORSHIP,), as_user=WORSHIP), 'denied')
+check('the recipient cannot edit it either', lambda: sql("update public.direct_messages set body = 'changed' where recipient = %s", (MEM,), as_user=MEM), 'denied')
+check('the sender cannot mark their own message read', lambda: sql("update public.direct_messages set read_at = now() where sender = %s", (WORSHIP,), as_user=WORSHIP), 'denied')
+check('the recipient can mark it read', lambda: sql("update public.direct_messages set read_at = now() where recipient = %s and read_at is null", (MEM,), as_user=MEM), lambda n: n >= 1)
+check('the recipient cannot unmark it', lambda: sql("update public.direct_messages set read_at = null where recipient = %s", (MEM,), as_user=MEM), 'denied')
+check('people cannot set the email flag', lambda: sql("update public.direct_messages set emailed_at = now() where recipient = %s", (MEM,), as_user=MEM), 'denied')
+check('nobody can delete a message', lambda: sql("delete from public.direct_messages", as_user=WORSHIP), 'denied')
+check('message emails are on by default', lambda: sql("select direct_messages from public.email_prefs where profile_id = %s", (MEM,), as_user=MEM), lambda r: r in ([], [(True,)]))
+
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail else ''))

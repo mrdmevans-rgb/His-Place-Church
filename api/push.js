@@ -4,6 +4,7 @@
 //   POST ?a=unsubscribe + sign-in        -> forget this device { endpoint }
 //   POST ?a=test        + sign-in        -> send a test notification to my devices
 //   POST ?a=reply       + sign-in        -> after I reply on Read together, tell the person I replied to { id }
+//   POST ?a=message     + sign-in        -> after I send a portal message, tell the person on their phone { id }
 //   POST ?a=tick                         -> called once an hour (migration 0042, with GitHub Actions as a backup)
 //                                           and sends today's reading to people whose chosen hour has come
 // Nobody gets the same reminder twice in a day, and nobody is reminded about a day they already checked off.
@@ -112,6 +113,23 @@ async function reply(db, me, id) {
   return { sent: await sendTo(db, [them.id], { title: `${first} replied to you on Read together`, body: text, url: '/portal/read', tag: `reply-${c.parent_id}` }) }
 }
 
+// A phone heads-up for a new portal message. Only the sender's name, never the message,
+// since phones show notifications on the lock screen.
+async function message(db, me, id) {
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw new Fail('Missing message.')
+  const m = await run(db.from('direct_messages').select('id, sender, recipient, read_at, created_at').eq('id', id).maybeSingle())
+  if (!m || m.sender !== me.id || m.read_at) return { sent: 0 }
+  if (Date.now() - new Date(m.created_at).getTime() > 15 * 60 * 1000) return { sent: 0 }
+  const them = await run(db.from('profiles').select('id, active').eq('id', m.recipient).maybeSingle())
+  if (!them?.active) return { sent: 0 }
+  // One notification per sender per half hour is plenty while two people are chatting.
+  const slot = Math.floor(Date.now() / (30 * 60 * 1000))
+  const claimed = await run(db.from('portal_push_log').upsert({ user_id: them.id, kind: `dm:${me.id}:${slot}`, day: easternNow().date }, { onConflict: 'user_id,kind,day', ignoreDuplicates: true }).select('user_id'))
+  if (!claimed.length) return { sent: 0 }
+  const from = me.full_name || 'A church leader'
+  return { sent: await sendTo(db, [them.id], { title: `${from} sent you a message`, body: 'Open the portal to read it and reply.', url: `/portal/messages?with=${me.id}`, tag: `dm-${me.id}` }) }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Use POST.' })
   const a = new URL(req.url, 'http://x').searchParams.get('a')
@@ -134,6 +152,7 @@ export default async function handler(req, res) {
       await run(db.from('portal_push').delete().eq('user_id', me.id).eq('endpoint', String(b.endpoint || '')))
       return json(res, 200, { ok: true })
     }
+    if (a === 'message') return json(res, 200, await message(db, me, b.id))
     if (a === 'test') {
       const sent = await sendTo(db, [me.id], { title: 'Notifications are on', body: "This is what a reminder from His Place looks like. You can change or turn them off anytime in My account.", url: '/portal/account#reminders', tag: 'test' })
       return json(res, 200, { sent })

@@ -3,10 +3,10 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from
 import {
   Dumbbell, LayoutDashboard, Megaphone, ClipboardList, Heart, FolderOpen, CalendarDays, ListOrdered, Users, Music,
   Wrench, Baby, FileWarning, ShieldCheck, UserCog, LogOut, Menu, X, KeyRound,
-  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Mountain, Flower2, Quote, Compass, ListChecks, Languages,
+  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Mountain, Flower2, Quote, Compass, ListChecks, Languages, Mail,
 } from 'lucide-react'
 import { supabase, portalConfigured, friendlyError, roleLabel, toAccountEmail, pendingJoinCount } from './supabase'
-import { PortalContext, Notice, useMe } from './ui'
+import { PortalContext, Notice, useMe, usePeople } from './ui'
 import { usePortalAppTags } from './install'
 import './portal.css'
 import Dashboard from './pages/Dashboard'
@@ -23,6 +23,7 @@ import MemberHome, { ConductGate, Moderation } from './member/MemberHome'
 import Library, { SeriesPage, LessonPage } from './member/Library'
 import LibraryManage from './member/LibraryManage'
 import AskPastor from './member/AskPastor'
+import Messages, { MESSAGES_READ } from './member/Messages'
 import { MemberPrayer, Directory, Care, HelpBoard, Gatherings, Reading } from './member/Community'
 import { SermonNotes } from './member/Sermon'
 import Praise from './member/Praise'
@@ -41,6 +42,7 @@ const LadiesDevotional = lazy(() => import('./member/LadiesDevotional'))
 const NAV = [
   { group: 'Members', show: (m) => m.isMember },
   { to: '/portal/home', label: 'Member home', icon: Home, show: (m) => m.isMember },
+  { to: '/portal/messages', label: 'Messages', icon: Mail, show: (m) => m.isMember },
   { to: '/portal/read', label: 'Read together', icon: BookMarked, show: (m) => m.isMember },
   { to: '/portal/fitness', label: 'Fitness app', icon: Dumbbell, show: (m) => m.isMember },
   // Everything else for members sits under three short headings that open and close.
@@ -292,6 +294,7 @@ export function SetPassword({ onDone }) {
 
 function Layout() {
   const me = useMe()
+  const { people } = usePeople()
   const [open, setOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
@@ -300,6 +303,18 @@ function Layout() {
   // Count people waiting to join so admins see it right away.
   const [joinWaiting, setJoinWaiting] = useState(0)
   useEffect(() => { if (me.isAdmin) pendingJoinCount().then(setJoinWaiting) }, [me.isAdmin, location.pathname, location.search])
+  // Unread messages: a count in the menu and a note at the top of every page until they're read.
+  const [unread, setUnread] = useState([])
+  useEffect(() => {
+    if (!me.isMember) return undefined
+    const check = () => supabase.from('direct_messages').select('sender').eq('recipient', me.profile.id).is('read_at', null).limit(200)
+      .then(({ data }) => setUnread(data || []))
+    check()
+    const t = setInterval(check, 60000)
+    window.addEventListener(MESSAGES_READ, check)
+    return () => { clearInterval(t); window.removeEventListener(MESSAGES_READ, check) }
+  }, [me.isMember, me.profile.id, location.pathname])
+  const unreadFrom = [...new Set(unread.map((u) => u.sender))]
   const items = NAV.filter((n) => n.show(me))
   // Pray, Grow, and Connect open and close. The one holding the page you're on starts open.
   const UNDER_ICONS = { Pray: HeartHandshake, Grow: Sprout, Connect: UsersRound }
@@ -310,6 +325,7 @@ function Layout() {
     <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)} className={({ isActive }) => `p-nav${under ? ' p-nav-sub' : ''}${isActive ? ' active' : ''}`}>
       <Icon size={17} aria-hidden="true" /> {label}
       {to === '/portal/admin' && joinWaiting > 0 && <span className="p-nav-count" aria-label={`${joinWaiting} waiting to join`}>{joinWaiting}</span>}
+      {to === '/portal/messages' && unread.length > 0 && <span className="p-nav-count" aria-label={`${unread.length} unread`}>{unread.length}</span>}
     </NavLink>
   )
   const navTree = []
@@ -353,11 +369,20 @@ function Layout() {
       {open && <div className="p-scrim" onClick={() => setOpen(false)} />}
       <div className="p-main">
         <header className="p-top">
-          <button className="p-menu-btn" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} />{joinWaiting > 0 && <span className="p-menu-dot" aria-hidden="true" />}</button>
+          <button className="p-menu-btn" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} />{(joinWaiting > 0 || unread.length > 0) && <span className="p-menu-dot" aria-hidden="true" />}</button>
           <span className="p-top-title">{portalName}</span>
         </header>
         <main className={`p-content${me.profile.text_size && me.profile.text_size !== 'normal' ? ` p-text-${me.profile.text_size}` : ''}`} id="main">
           <ConductGate>
+          {unread.length > 0 && location.pathname !== '/portal/messages' && (
+            <div className="m-dm-banner" role="status">
+              <Mail size={20} aria-hidden="true" />
+              <p>{unreadFrom.length === 1
+                ? `${people[unreadFrom[0]]?.full_name || 'A church leader'} sent you ${unread.length === 1 ? 'a message' : `${unread.length} messages`}.`
+                : `You have ${unread.length} new messages.`}</p>
+              <Link className="button button-primary" to={unreadFrom.length === 1 ? `/portal/messages?with=${unreadFrom[0]}` : '/portal/messages'}>{unread.length === 1 ? 'Read it' : 'Read them'}</Link>
+            </div>
+          )}
           <Routes>
             <Route index element={me.isStaff ? <Dashboard /> : <Navigate to={home} replace />} />
             {me.isMember && (
@@ -385,6 +410,7 @@ function Layout() {
                 <Route path="discipleship/:n" element={<MyDiscipleship />} />
                 <Route path="pray" element={<MemberPrayer />} />
                 <Route path="ask" element={<AskPastor />} />
+                <Route path="messages" element={<Messages />} />
                 <Route path="gatherings" element={<Gatherings />} />
                 <Route path="care" element={<Care />} />
                 <Route path="help" element={<HelpBoard />} />
