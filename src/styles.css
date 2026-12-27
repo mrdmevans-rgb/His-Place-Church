@@ -460,6 +460,19 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--oxblood); outli
 
 /* ---------- Added: home ---------- */
 .hero-home { background-position: center 35%; }
+/* Phones: the text used to cover the whole photo and the crop showed only chair backs.
+   Show the photo as a band across the top, shifted right so the pulpit and the screen stay in view, with the text below it. */
+@media (max-width: 700px) {
+  .hero-home {
+    background-color: #2B2420;
+    background-size: auto 300px;
+    background-position: 82% top;
+    background-repeat: no-repeat;
+    padding-top: 250px;
+    min-height: 0;
+  }
+  .hero-home::after { background: linear-gradient(180deg, rgba(43,36,32,0) 0px, rgba(43,36,32,0) 170px, #2B2420 300px, #2B2420 100%); }
+}
 .section-sub { max-width: 620px; margin-top: 10px; }
 .section-alt { background: var(--paper-light); border-top: 1px solid var(--stone-border); border-bottom: 1px solid var(--stone-border); }
 .welcome-video-row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 40px; align-items: center; }
@@ -597,6 +610,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--oxblood); outli
   box-shadow: 0 6px 20px rgba(43,36,32,0.28); cursor: pointer;
 }
 .chat-launcher:hover { background: var(--oxblood-dark); }
+.chat-launcher.compact { padding: 0; width: 52px; height: 52px; justify-content: center; opacity: 0.94; }
+.chat-launcher.compact .chat-launcher-text { display: none; }
 .chat-panel {
   position: fixed; right: 20px; bottom: 20px; z-index: 160; width: 390px; height: min(640px, calc(100vh - 40px));
   background: var(--paper-light); border: 1px solid var(--stone-border); border-radius: 16px; box-shadow: 0 12px 40px rgba(43,36,32,0.3);
@@ -809,3 +824,20 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--oxblood); outli
 .special-banner svg { color: var(--oxblood); vertical-align: -3px; margin-right: 4px; }
 .special-banner a { margin-left: 6px; white-space: nowrap; }
 .special-banner a { color: var(--oxblood); font-weight: 700; }
+
+/* ---------- Jump to menu on long pages ---------- */
+.jump-menu {
+  position: fixed; left: 0; right: 0; z-index: 35;
+  background: var(--paper-light); border-bottom: 1px solid var(--stone-border);
+  box-shadow: 0 4px 14px rgba(43,36,32,0.08);
+  transform: translateY(-110%); opacity: 0; pointer-events: none;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.jump-menu.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
+.jump-menu-inner { display: flex; align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 8px; }
+.jump-menu label { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--oxblood); white-space: nowrap; }
+.jump-menu select {
+  flex: 1; max-width: 360px; font: inherit; font-size: 16px; color: var(--ink);
+  padding: 8px 12px; border: 1px solid var(--stone-border); border-radius: 10px; background: #fff;
+}
+@media (prefers-reduced-motion: reduce) { .jump-menu { transition: none; } }

@@ -506,6 +506,51 @@ function openEmail(subject, lines) {
   window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`
 }
 
+// A small "Jump to" menu that stays under the header on long pages, once someone has scrolled past the top.
+function JumpMenu({ items, showAfter = 500 }) {
+  const [show, setShow] = useState(false)
+  const [top, setTop] = useState(0)
+  useEffect(() => {
+    const check = () => {
+      const header = document.querySelector('.site-header')
+      setTop(header ? header.offsetHeight : 0)
+      setShow(window.scrollY > showAfter)
+    }
+    check()
+    window.addEventListener('scroll', check, { passive: true })
+    window.addEventListener('resize', check)
+    return () => {
+      window.removeEventListener('scroll', check)
+      window.removeEventListener('resize', check)
+    }
+  }, [showAfter])
+  const go = (e) => {
+    const id = e.target.value
+    e.target.value = ''
+    if (id === 'page-top') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    const el = id && document.getElementById(id)
+    if (!el) return
+    const header = document.querySelector('.site-header')
+    const offset = (header ? header.offsetHeight : 0) + 56
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: 'smooth' })
+  }
+  return (
+    <div className={show ? 'jump-menu show' : 'jump-menu'} style={{ top }} aria-hidden={!show}>
+      <div className="container jump-menu-inner">
+        <label htmlFor="jump-select">Jump to</label>
+        <select id="jump-select" defaultValue="" onChange={go} tabIndex={show ? 0 : -1}>
+          <option value="" disabled>Pick a section</option>
+          {items.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          <option value="page-top">Back to the top</option>
+        </select>
+      </div>
+    </div>
+  )
+}
+
 function ShellCard({ children, className = '' }) {
   return <div className={`card ${className}`.trim()}>{children}</div>
 }
@@ -1753,6 +1798,10 @@ function KnowJesusPage() {
   const [kjError, setKjError] = useState('')
   const approved = useApproved()
   const afterDecision = useAfterDecision()
+  const toc = [
+    ['good-news', 'The good news'], ['pray', 'A prayer'], ['new-life', 'New life'],
+    ['next-steps', 'Your next steps'], ['talk', "Not sure yet? Let's talk"],
+  ]
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -1786,7 +1835,8 @@ function KnowJesusPage() {
 
   return (
     <>
-      <section className="hero-photo know-hero" style={{ backgroundImage: `url(${photo('listening-together').wide})`, minHeight: 420 }}>
+      <JumpMenu items={toc} showAfter={450} />
+      <section id="page-top" className="hero-photo know-hero" style={{ backgroundImage: `url(${photo('listening-together').wide})`, minHeight: 420 }}>
         <div className="hero-photo-inner container">
           <div className="hero-eyebrow">{k.title}</div>
           <h1>{k.headline}</h1>
@@ -1794,7 +1844,7 @@ function KnowJesusPage() {
         </div>
       </section>
 
-      <section className="section">
+      <section id="good-news" className="section">
         <div className="container know-steps">
           {k.steps.map((step, i) => (
             <article className="know-step" key={step.heading}>
@@ -1811,7 +1861,7 @@ function KnowJesusPage() {
         </div>
       </section>
 
-      <section className="section section-alt">
+      <section id="pray" className="section section-alt">
         <div className="container know-narrow">
           <div className="section-label">Prayer</div>
           <h2>{k.prayer.heading}</h2>
@@ -1820,7 +1870,7 @@ function KnowJesusPage() {
         </div>
       </section>
 
-      <section className="section">
+      <section id="new-life" className="section">
         <div className="container stack-lg">
           <div className="know-narrow">
             <div className="section-label">New life</div>
@@ -1836,7 +1886,7 @@ function KnowJesusPage() {
             ))}
           </div>
 
-          <div className="know-narrow">
+          <div className="know-narrow" id="next-steps">
             <div className="section-label">Growing in faith</div>
             <h2>{k.nextSteps.heading}</h2>
           </div>
@@ -2046,7 +2096,8 @@ function StudyPage() {
   ]
   return (
     <>
-      <section className="section page-section">
+      <JumpMenu items={toc} showAfter={700} />
+      <section id="page-top" className="section page-section">
         <div className="container stack-lg">
           <div className="section-intro" style={{ marginBottom: 0 }}>
             <div className="section-label">{s.title}</div>
