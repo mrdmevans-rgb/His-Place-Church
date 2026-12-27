@@ -5761,7 +5761,7 @@
     $("#inpart").onclick = () => { done(); go("#/partners"); };
     loadChallenges().then(r => {
       const box = $("#inch"), c = r.challenges.filter(x => x.end >= r.today && !x.joined).sort((a, b) => a.start < b.start ? -1 : 1)[0]; if (!box || !c) return;
-      box.innerHTML = `<p class="small"><b>${esc(c.title)}</b> ${c.start > r.today ? `starts ${fmtDate(c.start)}` : "is going on right now"}, and we'd love to have you.</p><button class="btn primary block" id="injoin" style="margin-bottom:10px">Join the challenge</button>`;
+      box.innerHTML = `<p class="small"><b>${esc(c.title)}</b> ${c.waiting ? "starts once enough of us are in" : c.start > r.today ? `starts ${fmtDate(c.start)}` : "is going on right now"}, and we'd love to have you.</p><button class="btn primary block" id="injoin" style="margin-bottom:10px">${c.waiting ? "I'm in" : "Join the challenge"}</button>`;
       $("#injoin").onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await api("challenge_join", { id: c.id }); c.joined = 1; c.people++; confetti(); box.innerHTML = `<div class="small cdin" style="margin:0 0 12px">${I.check}<span>You joined ${esc(c.title)}.</span></div>`; challengesToday(); joinedAsk(); } catch (x) { b.disabled = false; toast(x.message); } };
     }).catch(() => { /* the card still works without it */ });
   }
@@ -5918,6 +5918,7 @@
     });
   }
   function challengeCard(c, today, compact) {
+    if (c.waiting) return waitingCard(c);
     const pct = c.goal ? Math.min(100, Math.round(c.total / c.goal * 100)) : 0, upcoming = c.start > today, ended = c.end < today;
     const left = Math.round((new Date(c.end + "T12:00:00") - new Date(today + "T12:00:00")) / 864e5);
     return `<div class="card challenge${c.joined ? " joined" : ""}"><div class="row between"><span class="pill ${ended ? "" : upcoming ? "gold" : "green"}">${ended ? "Ended" : upcoming ? "Starts " + fmtDate(c.start) : left === 0 ? "Last day" : left + " day" + (left > 1 ? "s" : "") + " left"}</span><span class="tiny muted">${fmtDate(c.start)} to ${fmtDate(c.end)}</span></div>
@@ -5927,6 +5928,29 @@
       <div class="row between small" style="margin-top:8px"><span class="muted">${c.people} ${c.people === 1 ? "person" : "people"} in</span>${c.joined ? `<span>Your part: <b>${JOURNEYS[c.journey] ? fmtN(Math.round(c.mine / MIN_PER_MILE * 10) / 10) + " miles" : fmtN(c.mine)}</b></span>` : ""}</div>
       ${compact ? "" : `<div class="row" style="margin-top:10px">${ended ? "" : c.joined ? `<button class="btn small ghost grow" data-chleave="${c.id}">Leave</button>` : `<button class="btn small primary grow" data-chjoin="${c.id}">Join in</button>`}${S.community.user && S.community.user.admin ? `<button class="btn small ghost" data-ched="${c.id}">Edit</button><button class="btn small ghost danger" data-chdel="${c.id}">Delete</button>` : ""}</div>`}</div>`;
   }
+  // Up with no date yet. People say they're in, and an admin starts it when there's enough of them.
+  function waitingCard(c) {
+    const J = JOURNEYS[c.journey], adm = S.community.user && S.community.user.admin;
+    return `<div class="card challenge${c.joined ? " joined" : ""}"><div class="row between"><span class="pill gold">Who's in?</span><span class="tiny muted">${c.days} days once we start</span></div>
+      <h3 style="margin-top:10px">${esc(c.title)}</h3>${c.body ? `<p class="small">${esc(c.body)}</p>` : ""}
+      <p class="small">${J ? `${esc(J.from)} to ${esc(J.to)}, ${J.miles} miles together as a church. ` : ""}We'll start once enough of us are in.</p>
+      <div class="chtotal"><b>${c.people}</b><span>${c.people === 1 ? "person is in" : "people are in"}${adm && c.want ? `. You wanted ${c.want}.` : ""}</span></div>
+      ${c.joined ? `<div class="small cdin">${I.check}<span>You're in. We'll show the start date here and on your Today screen.</span></div>` : ""}
+      ${adm ? `<button class="btn primary block" data-chstart="${c.id}" style="margin-top:12px">Pick a start date</button>` : ""}
+      <div class="row" style="margin-top:10px">${c.joined ? `<button class="btn small ghost grow" data-chleave="${c.id}">Never mind</button>` : `<button class="btn small ${adm ? "" : "primary "}grow" data-chjoin="${c.id}">I'm in</button>`}${adm ? `<button class="btn small ghost" data-ched="${c.id}">Edit</button><button class="btn small ghost danger" data-chdel="${c.id}">Delete</button>` : ""}</div></div>`;
+  }
+  function startForm(c, today) {
+    const next = new Date(today + "T12:00:00"); next.setDate(next.getDate() + 1);
+    modal(`<h2>Start ${esc(c.title)}</h2><p class="small muted">${c.people} ${c.people === 1 ? "person is" : "people are"} in. Others can still join after it starts.</p>
+      <div class="twocol"><label class="field"><span>First day</span><input type="date" id="sts" min="${today}" value="${isoOf(next)}"></label><label class="field"><span>How many days</span><input type="number" id="std" min="7" max="366" inputmode="numeric" value="${c.days}"></label></div>
+      <p class="small" id="ste"></p>
+      <button class="btn primary block" id="stgo">Start it and tell everyone</button><p class="tiny muted" style="margin:8px 0 0">Everyone with reminders on hears about it as soon as you tap this.</p>`, (bg, close) => {
+      const show = () => { const v = $("#sts", bg).value, n = Number($("#std", bg).value); if (!v || !(n >= 7)) return $("#ste", bg).textContent = ""; const e = new Date(v + "T12:00:00"); e.setDate(e.getDate() + n - 1); $("#ste", bg).textContent = `The last day is ${fmtDate(isoOf(e))}.`; };
+      $("#sts", bg).onchange = $("#std", bg).oninput = show; show();
+      $("#stgo", bg).onclick = async e => { const b = e.currentTarget, start = $("#sts", bg).value, days = Number($("#std", bg).value); if (!start) return toast("Pick a start date."); if (!(days >= 7 && days <= 366)) return toast("Pick 7 to 366 days."); b.disabled = true;
+        try { await api("admin_challenge_start", { id: c.id, start, days }); close(); chCache = null; confetti(); toast(start === today ? "It's on. Everyone with reminders on just heard." : `It's set for ${fmtDate(start)}. Everyone with reminders on just heard.`); routes.challenges(); } catch (x) { b.disabled = false; toast(x.message); } };
+    });
+  }
   function challengeForm(c = {}) {
     const t = todayISO(), month = isoOf(new Date(Date.now() + 30 * 864e5));
     modal(`<h2>${c.id ? "Edit challenge" : "Start a church challenge"}</h2><p class="small muted">Everyone who joins adds to one church total. Nobody's own numbers are shown to anyone else.</p>
@@ -5935,13 +5959,17 @@
       <p class="tiny muted" id="chjn">Every ${MIN_PER_MILE} active minutes anyone logs moves the whole church one mile down the road, with stops from Scripture along the way.</p>
       <div id="chplain"><label class="field"><span>What it counts</span><select id="chm">${Object.entries(METRIC).map(([k, v]) => `<option value="${k}" ${c.metric === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select></label>
       <label class="field"><span>Church goal (optional)</span><input type="number" id="chg" min="0" inputmode="numeric" value="${c.goal || ""}" placeholder="1000"></label></div>
-      <div class="twocol"><label class="field"><span>Starts</span><input type="date" id="chs" value="${c.start || t}"></label><label class="field"><span>Ends</span><input type="date" id="che" value="${c.end || month}"></label></div>
+      ${c.id ? "" : `<label class="field"><span>When does it start?</span><select id="chw"><option value="1">When enough people are in</option><option value="">On a date I pick now</option></select></label>`}
+      <div id="chdates"><div class="twocol"><label class="field"><span>Starts</span><input type="date" id="chs" value="${c.waiting ? t : c.start || t}"></label><label class="field"><span>Ends</span><input type="date" id="che" value="${c.waiting ? month : c.end || month}"></label></div></div>
+      <div id="chwait"><div class="twocol"><label class="field"><span>How many days</span><input type="number" id="chdays" min="7" max="366" inputmode="numeric" value="${c.waiting ? c.days : 30}"></label><label class="field"><span>Tell me when this many are in</span><input type="number" id="chwant" min="0" max="5000" inputmode="numeric" value="${c.waiting ? c.want || "" : 10}"></label></div><p class="tiny muted">People can say they're in right away. You'll get a notification at that number if your reminders are on, and you can start any time you want, even before then.</p></div>
       <label class="field"><span>A few words to rally people (optional)</span><textarea id="chb" maxlength="1000" rows="3">${esc(c.body || "")}</textarea></label>
       <p class="tiny muted">Pounds lost counts each person's change from their last weigh in before the start to their latest one before the end. Only the total shows.</p>
       <button class="btn primary block" id="chsave">${c.id ? "Save changes" : "Start it and tell everyone"}</button>`, (bg, close) => {
       const jSync = () => { const j = JOURNEYS[$("#chj", bg).value]; $("#chplain", bg).hidden = !!j; $("#chjn", bg).hidden = !j; if (j && !$("#cht", bg).value.trim()) $("#cht", bg).value = j.name; };
       $("#chj", bg).onchange = jSync; jSync();
-      $("#chsave", bg).onclick = async () => { try { await api("admin_challenge_save", { id: c.id, journey: $("#chj", bg).value, title: $("#cht", bg).value, metric: $("#chm", bg).value, goal: $("#chg", bg).value, start: $("#chs", bg).value, end: $("#che", bg).value, body: $("#chb", bg).value }); close(); toast(c.id ? "Saved." : "It's live. Everyone with reminders on just heard about it."); routes.challenges(); } catch (e) { toast(e.message); } };
+      const wait = () => c.id ? !!c.waiting : !!$("#chw", bg).value, wSync = () => { $("#chdates", bg).hidden = wait(); $("#chwait", bg).hidden = !wait(); if (!c.id) $("#chsave", bg).textContent = wait() ? "Ask who's in" : "Start it and tell everyone"; };
+      if ($("#chw", bg)) $("#chw", bg).onchange = wSync; wSync();
+      $("#chsave", bg).onclick = async () => { try { await api("admin_challenge_save", { id: c.id, journey: $("#chj", bg).value, title: $("#cht", bg).value, metric: $("#chm", bg).value, goal: $("#chg", bg).value, start: $("#chs", bg).value, end: $("#che", bg).value, body: $("#chb", bg).value, waiting: wait() ? 1 : 0, days: $("#chdays", bg).value, want: $("#chwant", bg).value }); close(); chCache = null; toast(c.id ? "Saved." : wait() ? "It's up. Everyone with reminders on just got asked." : "It's live. Everyone with reminders on just heard about it."); routes.challenges(); } catch (e) { toast(e.message); } };
     });
   }
   routes.challenges = async () => {
@@ -5951,12 +5979,13 @@
     app.innerHTML = `${header("Challenges", "Stronger together")}${commTabs("challenges")}${walkLink}
       ${r.admin ? `<button class="btn primary block" id="chnew" style="margin-bottom:14px">${I.plus} Start a church challenge</button>` : ""}
       ${live.length ? live.map(c => challengeCard(c, r.today)).join("") : `<div class="card"><h3>No challenge running right now</h3><p class="small muted" style="margin:0">${r.admin ? "When the church is ready, start one here. Everyone who joins adds to one shared total." : "When the church starts one, it'll show up here and you'll get a heads up if reminders are on."}</p></div>`}
-      ${live.length && !S.mile && strengthCount() < 3 ? `<button class="card tight gtrow" data-gt="mile" style="--hue:var(--h-green)"><span class="pic">${I.walk}</span><span class="grow"><b>New to this?</b><span class="tiny muted">Start with short, easy walks. Every minute counts.</span></span><i class="chev"></i></button>` : ""}
+      ${live.some(c => !c.waiting) && !S.mile && strengthCount() < 3 ? `<button class="card tight gtrow" data-gt="mile" style="--hue:var(--h-green)"><span class="pic">${I.walk}</span><span class="grow"><b>New to this?</b><span class="tiny muted">Start with short, easy walks. Every minute counts.</span></span><i class="chev"></i></button>` : ""}
       ${past.length ? `<p class="lbl">Recently finished</p>${past.map(c => challengeCard(c, r.today)).join("")}` : ""}
       <p class="tiny muted">Challenges count what you log in the app between the start and end dates. Only the church total and your own part show. Nobody sees anyone else's numbers.</p>`;
     if ($("#chnew")) $("#chnew").onclick = () => challengeForm();
-    $$("[data-chjoin]").forEach(b => b.onclick = async () => { try { await api("challenge_join", { id: b.dataset.chjoin }); chCache = null; confetti(); routes.challenges(); if (!(await joinedAsk())) toast("You're in. Everything you log counts toward the church total."); } catch (e) { toast(e.message); } });
+    $$("[data-chjoin]").forEach(b => b.onclick = async () => { try { await api("challenge_join", { id: b.dataset.chjoin }); chCache = null; confetti(); routes.challenges(); const w = r.challenges.some(c => String(c.id) === b.dataset.chjoin && c.waiting); if (!(await joinedAsk())) toast(w ? "You're in. Watch for the start date." : "You're in. Everything you log counts toward the church total."); } catch (e) { toast(e.message); } });
     $$("[data-chleave]").forEach(b => b.onclick = async () => { if (!confirm("Leave this challenge?")) return; try { await api("challenge_leave", { id: b.dataset.chleave }); chCache = null; routes.challenges(); } catch (e) { toast(e.message); } });
+    $$("[data-chstart]").forEach(b => b.onclick = () => startForm(r.challenges.find(c => String(c.id) === b.dataset.chstart), r.today));
     $$("[data-ched]").forEach(b => b.onclick = () => challengeForm(r.challenges.find(c => String(c.id) === b.dataset.ched)));
     $$("[data-chdel]").forEach(b => b.onclick = async () => { if (!confirm("Delete this challenge for everyone?")) return; try { await api("admin_challenge_delete", { id: b.dataset.chdel }); chCache = null; routes.challenges(); } catch (e) { toast(e.message); } });
     placeJourneys(app);
@@ -6031,6 +6060,8 @@
   const daysTo = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
   // A challenge that hasn't started yet: how many days are left, and a way to join early.
   function countdownCard(c, today) {
+    if (c.waiting) return `<div class="card cdown"><a class="row" href="#/challenges"><span class="cdn"><b>${c.people}</b><span>in</span></span><span class="grow"><b>${esc(c.title)}</b><span class="small muted" style="display:block">We'll start this church challenge once enough of us are in.</span></span><i class="chev"></i></a>
+      ${c.joined ? `<div class="small cdin">${I.check}<span>You're in. Know somebody who'd do this with you?</span></div>` : `<div class="row" style="gap:8px;margin-top:12px"><button class="btn small primary grow" id="cdjoin">I'm in</button><button class="btn small ghost grow" id="cdno">Not this time</button></div>`}</div>`;
     const n = daysTo(today, c.start), J = JOURNEYS[c.journey], day = new Date(c.start + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
     return `<div class="card cdown"><a class="row" href="#/challenges"><span class="cdn"><b>${n}</b><span>${n === 1 ? "day" : "days"}</span></span><span class="grow"><b>${esc(c.title)}</b><span class="small muted" style="display:block">${n === 1 ? "Starts tomorrow" : `Starts ${day}`}${J ? `. ${J.miles} miles together as a church` : ""}.</span></span><i class="chev"></i></a>
       ${c.joined ? `<div class="small cdin">${I.check}<span>You're in${c.people > 1 ? `, along with ${c.people - 1} ${c.people === 2 ? "other person" : "other people"}` : ""}.</span></div>`
@@ -6041,12 +6072,12 @@
     try {
       const r = await loadChallenges(), live = r.challenges.filter(c => c.end >= r.today && c.start <= r.today);
       if (!$("#ctoday")) return;
-      const soon = r.challenges.filter(c => c.start > r.today && daysTo(r.today, c.start) <= 21 && (c.joined || S.settings.chSkip !== c.id)).sort((a, b) => a.start < b.start ? -1 : 1)[0];
+      const soon = r.challenges.filter(c => c.start > r.today && (c.waiting || daysTo(r.today, c.start) <= 21) && (c.joined || S.settings.chSkip !== c.id)).sort((a, b) => a.start < b.start ? -1 : 1)[0];
       const next = soon ? countdownCard(soon, r.today) : "", mine = live.find(c => c.joined), c = mine || live[0];
       box.innerHTML = next + (!c ? "" : mine ? `<a href="#/challenges" style="display:block;text-decoration:none;color:inherit">${challengeCard(c, r.today, true)}</a>`
         : `<a class="banner info small" style="display:block;text-decoration:none;color:inherit" href="#/challenges"><b>${esc(c.title)}</b> is running at church. ${c.people} ${c.people === 1 ? "person is" : "people are"} in. Tap to join.</a>`);
       placeJourneys(box);
-      if ($("#cdjoin")) $("#cdjoin").onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await api("challenge_join", { id: soon.id }); if (!soon.joined) { soon.joined = 1; soon.people++; } confetti(); challengesToday(); if (!(await joinedAsk())) toast(`You're in. It starts ${fmtDate(soon.start)}.`); } catch (x) { b.disabled = false; toast(x.message); } };
+      if ($("#cdjoin")) $("#cdjoin").onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await api("challenge_join", { id: soon.id }); if (!soon.joined) { soon.joined = 1; soon.people++; } confetti(); challengesToday(); if (!(await joinedAsk())) toast(soon.waiting ? "You're in. Watch for the start date." : `You're in. It starts ${fmtDate(soon.start)}.`); } catch (x) { b.disabled = false; toast(x.message); } };
       if ($("#cdno")) $("#cdno").onclick = () => { S.settings.chSkip = soon.id; save(); challengesToday(); };
     } catch (e) { /* quiet on Today */ }
   }
@@ -6866,7 +6897,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 98</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 99</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
