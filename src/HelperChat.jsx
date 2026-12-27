@@ -205,6 +205,15 @@ export default function HelperChat({ phone, email, serviceTime, address }) {
   const [open, setOpen] = useState(false)
   const [log, setLog] = useState([{ who: 'bot', node: 'start' }])
   const [input, setInput] = useState('')
+  const [compact, setCompact] = useState(false)
+
+  // On phones the full "Need help?" pill sat on top of page text, so phones get a round chat icon instead.
+  useEffect(() => {
+    const check = () => setCompact(window.innerWidth <= 700)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
   const lastRef = useRef(null)
   const panelRef = useRef(null)
   const buttonRef = useRef(null)
@@ -248,9 +257,9 @@ export default function HelperChat({ phone, email, serviceTime, address }) {
   return (
     <>
       {!open && (
-        <button ref={buttonRef} type="button" className="chat-launcher" onClick={() => setOpen(true)} aria-haspopup="dialog">
-          <MessageCircle size={20} aria-hidden="true" />
-          <span>Need help?</span>
+        <button ref={buttonRef} type="button" className={compact ? 'chat-launcher compact' : 'chat-launcher'} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label="Need help?">
+          <MessageCircle size={compact ? 22 : 20} aria-hidden="true" />
+          <span className="chat-launcher-text">Need help?</span>
         </button>
       )}
 
