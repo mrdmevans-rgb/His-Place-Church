@@ -9,6 +9,7 @@
 //   POST { kind: 'decision' }                -> tell pastors someone said yes to Jesus
 //   POST { kind: 'prayed', id } + sign-in    -> tell a website prayer requester we prayed for them
 //   POST { kind: 'paired', id } + sign-in    -> tell a member and their Walk With Me mentor they've been paired
+//   POST { kind: 'message', id } + sign-in   -> tell someone a portal message is waiting (called by the sender)
 // Each item is emailed once. Until RESEND_API_KEY is set in Vercel, this quietly does nothing.
 import { button, db as getDb, esc, json, layout, readBody, realEmail, sendEmails, site, unsubscribeLinks } from './_email.js'
 import { REPLY_TO, hopeDue } from './_hope.js'
@@ -227,6 +228,53 @@ async function paired(db, req, res, id) {
   }
 }
 
+// A short heads-up that a message is waiting. The message itself stays in the portal.
+// If the same person already got a heads-up from this sender in the last half hour
+// and hasn't read it yet, one email is enough.
+async function directMessage(db, req, res, id) {
+  const me = await signedIn(db, req)
+  if (!me) return json(res, 401, { error: 'Please sign in.' })
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return json(res, 400, { error: 'Missing message.' })
+  const now = new Date().toISOString()
+  const { data: m } = await db.from('direct_messages').update({ emailed_at: now })
+    .eq('id', id).eq('sender', me.id).is('emailed_at', null).is('read_at', null)
+    .gte('created_at', new Date(Date.now() - 15 * 60000).toISOString()).select('id, recipient').maybeSingle()
+  if (!m) return json(res, 200, { sent: false, reason: 'Already sent, or already read.' })
+  const { count: recent } = await db.from('direct_messages').select('id', { count: 'exact', head: true })
+    .eq('sender', me.id).eq('recipient', m.recipient).is('read_at', null).neq('id', m.id)
+    .gte('emailed_at', new Date(Date.now() - 30 * 60000).toISOString())
+  if (recent) return json(res, 200, { sent: false, reason: 'They were just told about a message from you.' })
+  const [{ data: person }, { data: sender }, { data: prefs }] = await Promise.all([
+    db.from('profiles').select('full_name, email, active, role').eq('id', m.recipient).single(),
+    db.from('profiles').select('full_name').eq('id', me.id).single(),
+    db.from('email_prefs').select('direct_messages, token').eq('profile_id', m.recipient).maybeSingle(),
+  ])
+  const wants = prefs ? prefs.direct_messages !== false : true
+  if (!person?.active || !realEmail(person.email) || !wants) return json(res, 200, { sent: false, reason: 'They have not chosen this email.' })
+  let tokenForLinks = prefs?.token
+  if (!tokenForLinks) {
+    const { data: created } = await db.from('email_prefs').insert({ profile_id: m.recipient }).select('token').single()
+    tokenForLinks = created?.token
+  }
+  const links = unsubscribeLinks(tokenForLinks)
+  const first = (person.full_name || '').split(' ')[0]
+  const from = sender?.full_name || 'A church leader'
+  const link = `${site()}/portal/messages?with=${me.id}`
+  const subject = `${from} sent you a message`
+  const html = layout('You have a new message', `<p>Hi${first ? ` ${esc(first)}` : ''},</p>
+    <p><strong>${esc(from)}</strong> sent you a private message in the His Place portal. Sign in to read it and reply.</p>
+    ${button(link, 'Read your message')}
+    <p style="color:#8C8171;font-size:13px">Only the two of you can see this conversation. We don't put the message in the email, so it stays private.</p>`, links.footer)
+  const text = `Hi${first ? ` ${first}` : ''},\n\n${from} sent you a private message in the His Place portal. Sign in to read it and reply:\n${link}\n\nUnsubscribe: ${links.unsub}`
+  try {
+    const out = await sendEmails([{ to: [person.email], subject, headers: links.headers, html, text }])
+    if (out.skipped) return json(res, 200, { sent: false, reason: out.skipped })
+    return json(res, 200, { sent: true })
+  } catch (e) {
+    return json(res, 502, { sent: false, error: e.message })
+  }
+}
+
 async function pastorsWanting(db, pref, includeLeaders = false) {
   const { data: people } = await db.from('profiles').select('id, full_name, email').eq('active', true).in('role', includeLeaders ? ['admin', 'pastor', 'leader'] : ['admin', 'pastor'])
   const list = (people || []).filter((p) => realEmail(p.email))
@@ -311,6 +359,7 @@ export default async function handler(req, res) {
   if (body.kind === 'decision') return decisions(db, res)
   if (body.kind === 'prayed') return prayedFor(db, req, res, String(body.id || ''))
   if (body.kind === 'paired') return paired(db, req, res, String(body.id || ''))
+  if (body.kind === 'message') return directMessage(db, req, res, String(body.id || ''))
   if (body.kind === 'hope') { try { return json(res, 200, await hopeDue(db, { onlyNew: true })) } catch (e) { return json(res, 502, { error: e.message }) } }
   if (['question', 'prayer', 'report'].includes(body.kind)) return pastorAlert(db, req, res, body.kind, String(body.id || ''))
   return joinRequests(db, res)

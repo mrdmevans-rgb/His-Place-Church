@@ -68,3 +68,8 @@ export const sendTest = () => api('test')
 export function tellReply(id) {
   api('reply', { id }).catch(() => { /* a reminder never blocks posting */ })
 }
+
+// After sending a portal message: a phone heads-up for the person, if they turned notifications on.
+export function tellMessage(id) {
+  api('message', { id }).catch(() => { /* a heads-up never blocks sending */ })
+}
