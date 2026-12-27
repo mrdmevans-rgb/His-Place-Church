@@ -21,6 +21,8 @@ export const TEAMS = [
   ['children', "Children's ministry"],
   ['safety', 'Safety team'],
   ['outreach', 'Outreach'],
+  ['womens', "Women's ministry"],
+  ['mens', "Men's ministry"],
 ]
 export const teamLabel = (t) => (TEAMS.find(([id]) => id === t) || [t, t])[1]
 

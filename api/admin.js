@@ -9,7 +9,7 @@ import { createClient } from '@supabase/supabase-js'
 import { button, esc, layout, sendEmails } from './_email.js'
 
 const ROLES = ['admin', 'pastor', 'leader', 'member', 'applicant']
-const TEAMS = ['worship', 'sound', 'media', 'children', 'safety', 'outreach']
+const TEAMS = ['worship', 'sound', 'media', 'children', 'safety', 'outreach', 'womens', 'mens']
 // People without an email get a login ID like john.smith, stored behind the
 // scenes as john.smith@login.hpcchurch.church. That address never receives mail.
 const LOGIN_DOMAIN = 'login.hpcchurch.church'

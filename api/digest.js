@@ -18,7 +18,7 @@ import { MEMBER_ROLES, alertAdmins, button, db as getDb, esc, json, layout, real
 const TZ = 'America/New_York'
 const STAFF_ROLES = ['admin', 'pastor', 'leader']
 // Same names as TEAMS in src/portal/supabase.js.
-const TEAM_LABEL = { worship: 'the worship team', sound: 'the sound team', media: 'the camera and media team', children: "children's ministry", safety: 'the safety team', outreach: 'the outreach team' }
+const TEAM_LABEL = { worship: 'the worship team', sound: 'the sound team', media: 'the camera and media team', children: "children's ministry", safety: 'the safety team', outreach: 'the outreach team', womens: "women's ministry", mens: "men's ministry" }
 const localDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 const weekday = (d = new Date()) => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long' }).format(d)
 const when = (iso) => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
