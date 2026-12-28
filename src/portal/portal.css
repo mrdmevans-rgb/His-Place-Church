@@ -632,3 +632,9 @@
 /* Only the first suggestion that applies shows. The rest wait their turn. */
 .m-one-at-a-time > * + * { display: none; }
 .m-home-sub { font-size: 1.1rem; margin: 26px 0 10px; padding-top: 18px; border-top: 1px solid var(--stone-border); color: var(--ink); }
+
+/* Website bios on narrow phones: nothing may push the card wider than the screen. */
+.p-bio-row > *, .p-bio-review > * { min-width: 0; }
+.p-bio-review .p-pre { overflow-wrap: anywhere; }
+.p-bio-review .p-inline-form label { flex: 1 1 200px; min-width: 0; }
+.p-bio-section { width: 190px; max-width: 100%; min-width: 0; flex: 1 1 auto; }
