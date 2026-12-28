@@ -15,6 +15,7 @@ import {
   Menu,
   X,
   PlayCircle,
+  Play,
   Phone,
   Radio,
   CalendarPlus,
@@ -173,12 +174,26 @@ function Photo({ name, className, style, sizes = '(max-width: 700px) 100vw, 600p
 /* ------------------------------------------------------------------
    Navigation
 ------------------------------------------------------------------- */
+// Six items across the top. Each heading opens a short list; tapping the heading itself
+// goes to its main page. Phones show every page in one list.
 const navItems = [
+  { to: '/', label: 'Home' },
+  { to: '/visit', label: 'Visit', menuLabel: 'Plan Your Visit', children: [{ to: '/kids', label: 'His Kids' }] },
+  { to: '/know-jesus', label: 'Know Jesus', menuLabel: 'Know Jesus', children: [{ to: '/questions', label: 'Honest Questions' }, { to: '/next-steps', label: 'Next Steps' }, { to: '/words', label: 'Church Words' }] },
+  { to: '/sermons', label: 'Watch', menuLabel: 'Sermons', children: [{ to: '/photos', label: 'Photos' }] },
+  { to: '/study', label: 'Grow', menuLabel: 'Study the Bible', children: [{ to: '/groups', label: 'Groups' }, { to: '/prayer', label: 'Prayer' }] },
+  { to: '/about', label: 'About', menuLabel: 'About Us', children: [{ to: '/team', label: 'Meet the Team' }, { to: '/faith', label: 'Statement of Faith' }, { to: '/serve', label: 'Serve With Us' }, { to: '/resources', label: 'Find Help' }] },
+]
+
+const footerItems = [
   { to: '/', label: 'Home' },
   { to: '/visit', label: 'Plan Your Visit' },
   { to: '/know-jesus', label: 'Know Jesus' },
-  { to: '/questions', label: 'Honest Questions', mobileOnly: true }, // the desktop menu is full; it's in the footer there
-  { to: '/about', label: 'About', children: [{ to: '/team', label: 'Meet the Team' }] },
+  { to: '/questions', label: 'Honest Questions' },
+  { to: '/words', label: 'Church Words' },
+  { to: '/next-steps', label: 'Next Steps' },
+  { to: '/faith', label: 'Statement of Faith' },
+  { to: '/about', label: 'About' },
   { to: '/sermons', label: 'Sermons' },
   { to: '/kids', label: 'His Kids' },
   { to: '/groups', label: 'Groups' },
@@ -186,21 +201,11 @@ const navItems = [
   { to: '/photos', label: 'Photos' },
   { to: '/prayer', label: 'Prayer' },
   { to: '/resources', label: 'Find Help' },
-]
-
-const footerItems = [
-  ...navItems.slice(0, 4),
-  { to: '/words', label: 'Church Words' },
-  { to: '/next-steps', label: 'Next Steps' },
-  { to: '/faith', label: 'Statement of Faith' },
-  ...navItems.slice(4),
   { to: '/announcements', label: 'Announcements' },
   { to: '/serve', label: 'Serve With Us' },
   { to: '/team', label: 'Meet the Team' },
 ]
 
-// A menu item with a small dropdown (About > Meet the Team). Opens on hover, on keyboard focus,
-// or by tapping the arrow. Closes when you move away, press Escape, or go to a page.
 function NavDropdown({ item }) {
   const [open, setOpen] = useState(false)
   const location = useLocation()
@@ -214,7 +219,7 @@ function NavDropdown({ item }) {
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       <div className="nav-dd-menu">
-        {item.children.map((c) => <NavLink key={c.to} to={c.to} className={({ isActive }) => `nav-dd-link ${isActive ? 'active' : ''}`.trim()}>{c.label}</NavLink>)}
+        {[...(item.menuLabel ? [{ to: item.to, label: item.menuLabel }] : []), ...item.children].map((c) => <NavLink key={c.to} to={c.to} className={({ isActive }) => `nav-dd-link ${isActive ? 'active' : ''}`.trim()}>{c.label}</NavLink>)}
       </div>
     </div>
   )
@@ -671,6 +676,39 @@ function useEvents() {
   return withPortal(useSheetData(EVENTS_SHEET_URL, fallbackEvents, mapEventRow), usePortalPublic('public_events', mapPortalEvent))
 }
 
+// Sermons: the Google Sheet if it has the newest message with a video, otherwise the newest
+// uploads straight from the church's YouTube channel (see api/youtube.js).
+const sheetDate = (v) => {
+  const m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/)
+  if (m) return new Date(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[1]) - 1, Number(m[2]))
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+function useSermons() {
+  const sheet = useSheetData(SERMONS_URL, fallbackSermons, mapSermonRow, { newestFirst: true })
+  const [yt, setYt] = useState(null)
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/youtube').then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelled && d?.videos?.length) setYt(d.videos) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+  if (!yt) return sheet
+  const top = sheet.status === 'loaded' ? sheet.data[0] : null
+  const topDate = top && getYouTubeId(top.youtube) ? sheetDate(top.date) : null
+  const ytDate = new Date(yt[0].published)
+  if (topDate && topDate.getTime() >= ytDate.getTime() - 2 * 86400000) return sheet
+  return {
+    status: 'loaded',
+    data: yt.map((v) => ({
+      id: `yt-${v.id}`,
+      title: v.title,
+      youtube: `https://www.youtube.com/watch?v=${v.id}`,
+      date: new Date(v.published).toLocaleDateString('en-US', { timeZone: 'America/New_York' }),
+      speaker: 'Pastor Dave Evans',
+    })),
+  }
+}
+
 function SheetStatusNote({ status, emptyLabel }) {
   if (status === 'loading') return <p className="events-helper-text">Loading...</p>
   if (status === 'error') {
@@ -702,7 +740,7 @@ function NavBar() {
         </Link>
 
         <nav className="nav-desktop" aria-label="Main navigation">
-          {navItems.filter((item) => !item.mobileOnly).map((item) => (item.children ? <NavDropdown key={item.to} item={item} /> : (
+          {navItems.map((item) => (item.children ? <NavDropdown key={item.to} item={item} /> : (
             <NavLink
               key={item.to}
               to={item.to}
@@ -737,7 +775,7 @@ function NavBar() {
                 end={item.to === '/'}
                 className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`.trim()}
               >
-                {item.label}
+                {item.menuLabel || item.label}
               </NavLink>,
               ...(item.children || []).map((c) => (
                 <NavLink key={c.to} to={c.to} className={({ isActive }) => `mobile-nav-link mobile-nav-sub ${isActive ? 'active' : ''}`.trim()}>
@@ -757,11 +795,24 @@ function NavBar() {
 
 function SermonVideo({ sermon }) {
   const id = getYouTubeId(sermon.youtube)
+  // The sermon's own thumbnail with a play button; the player loads when someone taps it.
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => { setPlaying(false) }, [id])
   if (!id) return null
+  if (!playing) {
+    return (
+      <div className="video-frame">
+        <button type="button" className="video-cover" onClick={() => setPlaying(true)} aria-label={`Play the sermon: ${sermon.title}`}>
+          <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" />
+          <span className="video-cover-play"><Play size={30} aria-hidden="true" /></span>
+        </button>
+      </div>
+    )
+  }
   return (
     <div className="video-frame">
       <iframe
-        src={`https://www.youtube-nocookie.com/embed/${id}`}
+        src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1`}
         title={`Sermon: ${sermon.title}`}
         loading="lazy"
         allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -812,8 +863,11 @@ function FeaturedSermon({ sermon }) {
 }
 
 function WelcomeVideo() {
+  // A photo with a play button until someone taps it, so the page doesn't wait on the video player.
+  const [playing, setPlaying] = useState(false)
   if (!WELCOME_VIDEO) return null
   const id = getYouTubeId(WELCOME_VIDEO)
+  const cover = photo('preaching-open-arms')
   return (
     <section className="section-tight home-band">
       <div className="container welcome-video-row">
@@ -826,9 +880,15 @@ function WelcomeVideo() {
           </Link>
         </div>
         <div className="video-frame">
-          {/facebook\.com/.test(WELCOME_VIDEO) ? (
+          {!playing ? (
+            <button type="button" className="video-cover" onClick={() => setPlaying(true)} aria-label="Play the welcome video from Pastor Dave">
+              <img src={cover.src} srcSet={cover.srcSet} sizes="(max-width: 800px) 100vw, 560px" alt="" loading="lazy" decoding="async" />
+              <span className="video-cover-play"><Play size={30} aria-hidden="true" /></span>
+              <span className="video-cover-label">Watch Pastor Dave's welcome</span>
+            </button>
+          ) : /facebook\.com/.test(WELCOME_VIDEO) ? (
             <iframe
-              src={`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(WELCOME_VIDEO)}&show_text=false&width=560&t=0`}
+              src={`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(WELCOME_VIDEO)}&show_text=false&width=560&t=0&autoplay=true`}
               title="A welcome from Pastor Dave"
               loading="lazy"
               scrolling="no"
@@ -837,14 +897,14 @@ function WelcomeVideo() {
             />
           ) : id ? (
             <iframe
-              src={`https://www.youtube-nocookie.com/embed/${id}`}
+              src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1`}
               title="A welcome from Pastor Dave"
               loading="lazy"
               allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
             />
           ) : (
-            <video src={WELCOME_VIDEO} controls playsInline preload="metadata" poster={photo('sunday-full-room').wide} />
+            <video src={WELCOME_VIDEO} controls autoPlay playsInline preload="metadata" poster={cover.wide} />
           )}
         </div>
       </div>
@@ -863,9 +923,7 @@ function HomePage() {
   })
 
   const { data: announcements, status: announcementsStatus } = useAnnouncements()
-  const { data: sermons, status: sermonsStatus } = useSheetData(SERMONS_URL, fallbackSermons, mapSermonRow, {
-    newestFirst: true,
-  })
+  const { data: sermons, status: sermonsStatus } = useSermons()
   const [latest, ...recent] = sermons
 
   return (
@@ -966,6 +1024,15 @@ function HomePage() {
               Plan your first visit <ChevronRight size={16} />
             </Link>
           </div>
+        </div>
+      </section>
+
+      <section className="verse-band" aria-label="A verse to carry with you" style={{ backgroundImage: `url(${photo('worship-together').wide})` }}>
+        <div className="container verse-band-inner">
+          <blockquote>
+            <p>&ldquo;Come to Me, all who are weary and heavy-laden, and I will give you rest.&rdquo;</p>
+            <cite>Matthew 11:28</cite>
+          </blockquote>
         </div>
       </section>
 
@@ -2304,7 +2371,7 @@ function AnnouncementsPage() {
 
 function SermonsPage() {
   useDocumentHead({ title: 'Sermons', description: 'Watch and revisit recent messages from Pastor Dave Evans and His Place Community Church.' })
-  const { data: sermons, status } = useSheetData(SERMONS_URL, fallbackSermons, mapSermonRow, { newestFirst: true })
+  const { data: sermons, status } = useSermons()
   const [latest, ...rest] = sermons
 
   return (

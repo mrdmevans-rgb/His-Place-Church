@@ -872,3 +872,22 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--oxblood); outli
   .fact-item:last-child { border-bottom: none; }
   .section-tight.home-band { padding: 40px 0; }
 }
+
+/* ---------- Welcome video cover ---------- */
+.video-cover { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer; background: var(--ink); overflow: hidden; border-radius: inherit; }
+.video-cover img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; display: block; transition: transform .4s ease; }
+.video-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(43,36,32,0) 40%, rgba(43,36,32,.65) 100%); }
+.video-cover:hover img, .video-cover:focus-visible img { transform: scale(1.03); }
+.video-cover-play { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 72px; height: 72px; border-radius: 50%; background: var(--oxblood); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.video-cover-play svg { margin-left: 4px; fill: currentColor; }
+.video-cover-label { position: absolute; z-index: 1; left: 18px; bottom: 14px; color: #fff; font-weight: 600; font-size: 15px; }
+.video-cover:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* ---------- Verse photo band ---------- */
+.verse-band { position: relative; background-size: cover; background-position: center 40%; color: #fff; }
+.verse-band::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(43,36,32,.88) 0%, rgba(43,36,32,.72) 55%, rgba(43,36,32,.55) 100%); }
+.verse-band-inner { position: relative; padding: 88px 24px; }
+.verse-band blockquote { margin: 0; max-width: 760px; }
+.verse-band p { font-family: 'Source Serif 4', serif; font-size: clamp(26px, 3.4vw, 40px); line-height: 1.25; margin: 0 0 14px; color: #fff; }
+.verse-band cite { font-style: normal; letter-spacing: .1em; text-transform: uppercase; font-size: 13px; color: #E7C98A; }
+@media (max-width: 700px) { .verse-band-inner { padding: 64px 24px; } }
