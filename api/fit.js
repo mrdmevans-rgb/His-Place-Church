@@ -88,6 +88,9 @@ function dayStartUtc(iso, tz) {
   return new Date(guess - (Date.parse(l.iso + 'T00:00:00Z') + l.hour * 3600e3 - guess)).toISOString()
 }
 const mondayOf = (iso, dow) => addDays(iso, -((dow + 6) % 7))
+// Days between personal notes from an admin to the same person.
+const NOTE_WAIT = 7
+const niceDay = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
 const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5)
 
 // What a partner sees: this week's count, goal, last workout, streak, and pounds lost only if they chose to share it.
@@ -1795,9 +1798,12 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         if (!id || body.length < 2) throw new Fail('Write a short note first.')
         const t = await run(db.from('fit_users').select('id, display, email, push_prefs').eq('id', id).maybeSingle())
         if (!t) throw new Fail('That member was not found.', 404)
-        const day = new Date().toISOString().slice(0, 10)
+        // One personal note a week each, no matter which admin sends it, so nobody gets bombarded by mistake.
+        const day = localNow(u.tz).iso, tooSoon = (d) => `They got a note on ${niceDay(d)}. You can send another on ${niceDay(addDays(d, NOTE_WAIT))}.`
+        const last = (await run(db.from('fit_push_log').select('day').eq('user_id', id).eq('kind', 'checkin').order('day', { ascending: false }).limit(1)))[0]?.day
+        if (last && day < addDays(last, NOTE_WAIT)) throw new Fail(tooSoon(last), 409)
         const { error } = await db.from('fit_push_log').insert({ user_id: id, kind: 'checkin', day })
-        if (error) throw new Fail('You already sent them a note today. Give it a day.')
+        if (error) throw new Fail(tooSoon(day), 409)
         let via = null
         try {
           if (await pushTo([id], { title: `A note from ${u.display}`, body, url: '/fit/#/today', tag: 'checkin' }, 'admin')) via = 'push'
@@ -1807,7 +1813,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           await db.from('fit_push_log').delete().eq('user_id', id).eq('kind', 'checkin').eq('day', day)
           throw new Fail("There's no way to reach them yet. They don't have reminders turned on or an email saved.")
         }
-        return json(res, 200, { ok: true, via })
+        return json(res, 200, { ok: true, via, noted: day, again: addDays(day, NOTE_WAIT) })
       }
       case 'set_email': {
         const u = await auth(); await throttle('setemail', 10, 3600)
@@ -1870,6 +1876,11 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         ])
         const pushSet = new Set(pushRows.map((r) => r.user_id))
         quiet.forEach((q) => { q.push = pushSet.has(q.id) ? 1 : 0 })
+        // Who got a personal note lately, and when it's fine to send the next one.
+        if (quiet.length) {
+          const sent = await run(db.from('fit_push_log').select('user_id, day').eq('kind', 'checkin').in('user_id', quiet.map((q) => q.id)).gt('day', addDays(today, -NOTE_WAIT)).order('day'))
+          for (const s of sent) { const q = quiet.find((x) => x.id === s.user_id); if (q) { q.noted = s.day; q.again = addDays(s.day, NOTE_WAIT) } }
+        }
         return json(res, 200, {
           days, start, today, tracking,
           people: {
