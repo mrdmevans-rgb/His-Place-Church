@@ -91,6 +91,36 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
    Optional: add a caption below using the file name (without .jpg).
 ------------------------------------------------------------------- */
 const photoCaptions = {
+  'worship-arms-open': 'Worship on a Sunday morning',
+  'worship-how-great-thou-art': 'Singing How Great Thou Art',
+  'sermon-on-the-mount': 'Preaching through the Sermon on the Mount',
+  'foster-care-shopping': 'Christmas shopping for kids in foster care',
+  'his-kids-i-love-god': 'I love God, written at His Kids',
+  'worship-open-arms': 'Worshiping with open arms',
+  'preaching-with-conviction': 'Preaching the Word with conviction',
+  'teaching-the-beatitudes': 'Teaching through the Beatitudes',
+  'praying-for-one-another': 'Praying for one another',
+  'worship-side-by-side': 'Side by side in worship',
+  'his-kids-and-leaders': 'His Kids with their leaders',
+  'his-kids-craft-time': 'Craft time at His Kids',
+  'his-kids-big-grin': 'Big grins at His Kids',
+  'around-the-table': 'Gathered around the table',
+  'serving-behind-the-scenes': 'Serving behind the scenes',
+  'worship-hand-lifted': 'Lifting a hand in praise',
+  'word-study': 'Digging into the original Greek',
+  'his-kids-hideout': 'Friends at His Kids',
+  'his-kids-at-the-table': 'Learning together at His Kids',
+  'worship-shoulder-to-shoulder': 'Shoulder to shoulder in worship',
+  'lamp-in-the-room': 'The lamp\'s first assignment is the room you\'re in',
+  'praying-hand-on-back': 'A hand on the back and a prayer',
+  'his-kids-say-hi': 'Hello from under the table',
+  'his-kids-buddies': 'Buddies at His Kids',
+  'his-kids-building-blocks': 'Building blocks with the little ones',
+  'his-kids-crew': 'The His Kids crew',
+  'foster-care-checkout': 'Checking out with carts full of gifts',
+  'foster-care-gifts': 'Gifts for kids in foster care',
+  'foster-care-full-cart': 'Every cart full',
+  'running-the-slides': 'Running the slides on Sunday',
   'sunday-full-room': 'A full room on a Sunday morning',
   'worship-hands-raised': 'Lifting our hands in worship',
   'worship-eyes-closed': 'Singing to Jesus with everything we have',
@@ -923,6 +953,31 @@ function FeaturedSermon({ sermon }) {
   )
 }
 
+// A short letter from Pastor Dave, built from his own bio and approved for the home page.
+const WELCOME_LETTER = [
+  "I'm really glad you found us.",
+  "Maybe you've been away from church for a long time. Maybe you've never been. Maybe you're just tired and looking for something real. Whatever brought you here, you're welcome.",
+  "We're a teaching church. Every Sunday we open the Bible and walk through it together, so you can understand what God is actually saying and how it fits your everyday life. Our hope is simple: that you'd grow in your understanding of the Word, and that it would draw you closer to Jesus Christ Himself. Knowing the Bible better should lead to knowing Him better.",
+  "We also worship, pray for each other, and try our best to love people the way Jesus loves us. We're a family that walks through life together, the good weeks and the hard ones.",
+  "You don't have to clean up your past, dress a certain way, or have all the answers first. Come as you are. We're all on a journey, and we all need God's grace.",
+  "I'd love to shake your hand this Sunday at 11:00. Come find me and say hello.",
+]
+function WelcomeLetter() {
+  return (
+    <section className="section-tight">
+      <div className="container">
+        <article className="letter">
+          <div className="section-label">A note from our pastor</div>
+          <p className="letter-hello">Hey friend,</p>
+          {WELCOME_LETTER.map((t) => <p key={t.slice(0, 24)}>{t}</p>)}
+          <p className="letter-close">There's a place for you at His Place.</p>
+          <p className="letter-sign" aria-label="Pastor Dave">Pastor Dave</p>
+        </article>
+      </div>
+    </section>
+  )
+}
+
 function WelcomeVideo() {
   // A photo with a play button until someone taps it, so the page doesn't wait on the video player.
   const [playing, setPlaying] = useState(false)
@@ -1165,6 +1220,7 @@ function HomePage() {
       </section>
 
       <WelcomeVideo />
+      <WelcomeLetter />
 
       <section className="section-tight">
         <div className="container two-col">
@@ -1615,6 +1671,38 @@ function PlanVisitForm() {
   )
 }
 
+// Our story in six short chapters, told with real photos from Sundays and outreach.
+const STORY = [
+  { title: 'We worship', text: "Sunday mornings start with worship. Hands raised or hands in pockets, everyone's welcome to sing.", photos: ['worship-how-great-thou-art', 'worship-arms-open', 'worship-open-arms'] },
+  { title: 'We open the Bible', text: "Every message is taught straight from Scripture. Lately that's meant walking through the Sermon on the Mount, sometimes right down to the original Greek.", photos: ['sermon-on-the-mount', 'teaching-the-beatitudes', 'word-study'] },
+  { title: 'We pray for one another', text: "Nobody here has to carry their burdens alone. You'll see people sit down beside someone, put a hand on a shoulder, and pray.", photos: ['praying-for-one-another', 'worship-shoulder-to-shoulder'] },
+  { title: 'We make room for kids', text: 'His Kids is a safe, happy place where kids learn about Jesus, make crafts, and make friends.', photos: ['his-kids-i-love-god', 'his-kids-say-hi', 'his-kids-and-leaders'] },
+  { title: 'We serve our neighbors', text: 'Faith shows up in what we do. This Christmas we filled carts with gifts for kids in foster care.', photos: ['foster-care-checkout', 'foster-care-shopping', 'foster-care-gifts'] },
+  { title: 'We do life together', text: "Church is more than an hour on Sunday. We gather around tables, serve behind the scenes, and walk through life as a family.", photos: ['around-the-table', 'serving-behind-the-scenes'] },
+]
+function OurStory() {
+  return (
+    <div className="story">
+      <div className="section-intro">
+        <div className="section-label">Our story in pictures</div>
+        <h2>This is His Place.</h2>
+      </div>
+      {STORY.map((ch, i) => (
+        <div className={`story-row${i % 2 ? ' flip' : ''}`} key={ch.title}>
+          <div className="story-text">
+            <span className="story-num">{String(i + 1).padStart(2, '0')}</span>
+            <h3>{ch.title}</h3>
+            <p>{ch.text}</p>
+          </div>
+          <div className={`story-photos n${ch.photos.length}`}>
+            {ch.photos.map((name) => <Photo key={name} name={name} sizes="(max-width: 800px) 50vw, 360px" />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function AboutPage() {
   useDocumentHead({
     title: 'About Us',
@@ -1671,6 +1759,7 @@ function AboutPage() {
             <ShellCard key={title}><h3>{title}</h3><p>{text}</p></ShellCard>
           ))}
         </div>
+        <OurStory />
 
         <ShellCard className="cta-card">
           <div>
