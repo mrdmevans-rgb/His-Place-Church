@@ -4,6 +4,7 @@ import {
   Dumbbell, LayoutDashboard, Megaphone, ClipboardList, Heart, FolderOpen, CalendarDays, ListOrdered, Users, Music,
   Wrench, Baby, FileWarning, ShieldCheck, UserCog, LogOut, Menu, X, KeyRound,
   Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Mountain, Flower2, Quote, Compass, ListChecks, Languages, Mail, Sunrise,
+  Image as ImageIcon,
 } from 'lucide-react'
 import { supabase, portalConfigured, friendlyError, roleLabel, toAccountEmail, pendingJoinCount } from './supabase'
 import { PortalContext, Notice, useMe, usePeople } from './ui'
@@ -13,6 +14,7 @@ import Dashboard from './pages/Dashboard'
 import Requests from './pages/Requests'
 import Prayer from './pages/Prayer'
 import Documents from './pages/Documents'
+import SitePhotos from './pages/SitePhotos'
 import Carry from './pages/Carry'
 import Admin from './pages/Admin'
 import Services from './pages/Services'
@@ -80,6 +82,7 @@ const NAV = [
   { to: '/portal/announcements', label: 'Announcements', icon: Megaphone, show: (m) => m.isStaff, under: 'Plan and share' },
   { to: '/portal/calendar', label: 'Calendar', icon: CalendarDays, show: (m) => m.isStaff, under: 'Plan and share' },
   { to: '/portal/documents', label: 'Documents', icon: FolderOpen, show: (m) => m.isStaff, under: 'Plan and share' },
+  { to: '/portal/site-photos', label: 'Website photos', icon: ImageIcon, show: (m) => m.isStaff, under: 'Plan and share' },
   { to: '/portal/content-review', label: 'Content to review', icon: FileCheck, show: (m) => m.isStaff, under: 'Plan and share' },
   { to: '/portal/library-manage', label: 'Manage library', icon: LibraryIcon, show: (m) => m.isPastoral, under: 'Plan and share' },
   { to: '/portal/kids', label: 'Kids clearances', icon: Baby, show: (m) => m.isPastoral || m.onTeam('children'), under: 'Safety' },
@@ -438,6 +441,7 @@ function Layout() {
                 <Route path="requests" element={<Requests />} />
                 <Route path="prayer" element={<Prayer />} />
                 <Route path="documents" element={<Documents />} />
+                <Route path="site-photos" element={<SitePhotos />} />
                 <Route path="calendar" element={<Calendar />} />
                 <Route path="services" element={<Services />} />
                 <Route path="schedule" element={<Schedule />} />

@@ -638,3 +638,14 @@
 .p-bio-review .p-pre { overflow-wrap: anywhere; }
 .p-bio-review .p-inline-form label { flex: 1 1 200px; min-width: 0; }
 .p-bio-section { width: 190px; max-width: 100%; min-width: 0; flex: 1 1 auto; }
+
+/* Website photos */
+.p-sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
+.p-sp-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.p-sp-item img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.p-sp-item input, .p-sp-body input { width: 100%; min-width: 0; }
+.p-sp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-bottom: 24px; }
+.p-sp-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.p-sp-card > img, .p-sp-ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #eee; display: block; }
+.p-sp-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.p-sp-body .p-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
