@@ -986,3 +986,11 @@ h2 { font-size: clamp(1.75rem, 3.6vw, 2.6rem); line-height: 1.12; letter-spacing
 .logo-intro.is-leaving { opacity: 0; visibility: hidden; }
 .logo-intro.is-leaving img { transform: scale(1.06); transition: transform .7s ease; }
 @keyframes intro-in { from { opacity: 0; transform: scale(.86); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* Header: the church name on its own, bigger (the full logo plays in the intro) */
+.brand { gap: 0; }
+.brand > div { display: flex; flex-direction: column; }
+.brand-top { font-size: 25px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; }
+.brand-bottom { font-size: 11.5px; letter-spacing: 0.24em; color: var(--oxblood); font-weight: 600; margin-top: 5px; }
+.brand:hover { text-decoration: none; }
+@media (max-width: 700px) { .brand-top { font-size: 23px; } .brand-bottom { font-size: 10.5px; letter-spacing: 0.2em; } }

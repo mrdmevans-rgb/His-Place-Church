@@ -728,7 +728,6 @@ function NavBar() {
     <header className="site-header">
       <div className="container nav-wrap">
         <Link to="/" className="brand" aria-label="His Place Community Church home">
-          <img src={logoHeaderSrc} alt="" className="brand-logo" width="58" height="58" />
           <div>
             <div className="brand-top">His Place</div>
             <div className="brand-bottom">Community Church</div>
