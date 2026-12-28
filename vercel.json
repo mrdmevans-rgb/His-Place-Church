@@ -21,6 +21,10 @@
       "destination": "/visit/index.html"
     },
     {
+      "source": "/near",
+      "destination": "/near/index.html"
+    },
+    {
       "source": "/about",
       "destination": "/about/index.html"
     },

@@ -188,6 +188,7 @@ const navItems = [
 const footerItems = [
   { to: '/', label: 'Home' },
   { to: '/visit', label: 'Plan Your Visit' },
+  { to: '/near', label: 'A Church Near You' },
   { to: '/know-jesus', label: 'Know Jesus' },
   { to: '/questions', label: 'Honest Questions' },
   { to: '/words', label: 'Church Words' },
@@ -1228,6 +1229,53 @@ function HomePage() {
         </div>
       </section>
     </>
+  )
+}
+
+// One honest page for people searching "church near me" from the towns around us.
+// Directions buttons open Google Maps from each town; no made-up drive times.
+const NEARBY_TOWNS = ['Amelia', 'Beechmont', 'Cherry Grove', 'Bethel']
+function ChurchNearPage() {
+  useDocumentHead({
+    title: 'A Church Near You in Amelia, Beechmont, Cherry Grove and Bethel',
+    description: 'Looking for a church near Amelia, Beechmont, Cherry Grove, Bethel, or along State Route 125? His Place Community Church meets Sundays at 11:00 AM. Come as you are.',
+  })
+  const fromTown = (t) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${t}, Ohio`)}&destination=${encodeURIComponent(CHURCH_ADDRESS)}`
+  return (
+    <section className="section page-section">
+      <div className="container stack-lg">
+        <div className="section-intro">
+          <div className="section-label">A church near you</div>
+          <h1>A church home for Amelia, Beechmont, Cherry Grove, Bethel, and the State Route 125 area.</h1>
+          <p>
+            His Place Community Church is a Bible based, Jesus following church on the east side of
+            Cincinnati. We meet every Sunday at 11:00 AM at {CHURCH_ADDRESS}. Come as you are.
+          </p>
+        </div>
+        <div className="near-grid">
+          {NEARBY_TOWNS.map((t) => (
+            <a key={t} className="near-town" href={fromTown(t)} target="_blank" rel="noopener noreferrer">
+              <MapPin size={18} aria-hidden="true" />
+              <span><strong>Coming from {t}?</strong><span className="near-sub">Get directions</span></span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+        <div className="two-col">
+          <ShellCard>
+            <h3>What a Sunday is like</h3>
+            <p>Worship, prayer, and a message taught straight from the Bible. Parking is on-site, and a greeter will be near the entrance to help you find your way in.</p>
+            <p><Link to="/visit">Plan your visit</Link></p>
+          </ShellCard>
+          <ShellCard>
+            <h3>Bringing kids?</h3>
+            <p>His Kids is a safe, happy place for your kids to meet Jesus while you worship.</p>
+            <p><Link to="/kids">Learn about His Kids</Link></p>
+          </ShellCard>
+        </div>
+        <p>Can't make it in person? We stream every Sunday at 11:00 AM on <a href={LIVESTREAM_URL} target="_blank" rel="noopener noreferrer">our Facebook page</a>, and every message goes up on <Link to="/sermons">our sermons page</Link>.</p>
+      </div>
+    </section>
   )
 }
 
@@ -2685,6 +2733,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/visit" element={<VisitPage />} />
+          <Route path="/near" element={<ChurchNearPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/faith" element={<FaithPage />} />
           <Route path="/kids" element={<KidsPage />} />
