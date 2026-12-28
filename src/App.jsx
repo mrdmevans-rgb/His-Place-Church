@@ -31,6 +31,8 @@ import { SITE_URL, useDocumentHead } from './head'
 import { CHURCH_ADDRESS, SUNDAY_SERVICE_TIME } from './churchInfo'
 import { ChurchWordsPage, HonestQuestionsPage, HopePage, HopeSignup, NextStepsPage, PrayerRequestForm, insertRow, notify as notifyApi, useAfterDecision, useApproved } from './seekers'
 import logoSrc from './assets/logo.jpg'
+import logoHeaderSrc from './assets/Logo.jpg?w=160&format=webp'
+import logoIntroSrc from './assets/Logo.jpg?w=720&quality=85&format=webp'
 import hisKidsLogoSrc from './assets/his-kids-logo.jpg?w=360&format=webp'
 import { knowJesus } from './knowJesusContent'
 import { study } from './studyContent'
@@ -726,7 +728,7 @@ function NavBar() {
     <header className="site-header">
       <div className="container nav-wrap">
         <Link to="/" className="brand" aria-label="His Place Community Church home">
-          <img src={logoSrc} alt="" className="brand-logo" width="42" height="42" />
+          <img src={logoHeaderSrc} alt="" className="brand-logo" width="58" height="58" />
           <div>
             <div className="brand-top">His Place</div>
             <div className="brand-bottom">Community Church</div>
@@ -943,6 +945,42 @@ function useReveal(key) {
     })
     return () => { io.disconnect(); els.forEach((el) => el.classList.remove('reveal', 'is-in')) }
   }, [key])
+}
+
+// The church logo full screen for a moment on someone's first visit to the home page,
+// then it fades away to the page. Once per browser session; tap or any key skips it.
+// Skipped for people whose phones ask for less motion, and for search engines.
+function LogoIntro() {
+  const [phase, setPhase] = useState(() => {
+    try {
+      if (window.location.pathname !== '/') return 'done'
+      if (sessionStorage.getItem('hp-intro-seen') === '1') return 'done'
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 'done'
+      if (/bot|crawl|spider|slurp|lighthouse|facebookexternalhit|preview/i.test(navigator.userAgent)) return 'done'
+      return 'show'
+    } catch { return 'done' }
+  })
+  useEffect(() => {
+    if (phase !== 'show') return undefined
+    try { sessionStorage.setItem('hp-intro-seen', '1') } catch { /* private mode */ }
+    document.documentElement.style.overflow = 'hidden'
+    const t1 = setTimeout(() => setPhase('leave'), 2000)
+    const skip = () => setPhase('leave')
+    window.addEventListener('keydown', skip)
+    return () => { clearTimeout(t1); window.removeEventListener('keydown', skip) }
+  }, [phase])
+  useEffect(() => {
+    if (phase !== 'leave') return undefined
+    document.documentElement.style.overflow = ''
+    const t = setTimeout(() => setPhase('done'), 700)
+    return () => clearTimeout(t)
+  }, [phase])
+  if (phase === 'done') return null
+  return (
+    <div className={`logo-intro${phase === 'leave' ? ' is-leaving' : ''}`} onClick={() => setPhase('leave')} role="presentation">
+      <img src={logoIntroSrc} alt="His Place Community Church" width="720" height="720" fetchpriority="high" />
+    </div>
+  )
 }
 
 // "New here?" pill that shows once someone scrolls past the top of a page.
@@ -2642,7 +2680,7 @@ function Footer() {
       <div className="container footer-grid">
         <div>
           <div className="footer-brand">
-            <img src={logoSrc} alt="" className="footer-logo" width="36" height="36" loading="lazy" />
+            <img src={logoHeaderSrc} alt="" className="footer-logo" width="56" height="56" loading="lazy" />
             <div>
               <div className="footer-title">His Place Community Church</div>
               <div className="footer-subtitle">A place to belong, believe, and grow.</div>
@@ -2757,6 +2795,7 @@ export default function App() {
       </main>
       <Footer />
       <NewHereButton />
+      <LogoIntro />
       <HelperChat phone={CHURCH_PHONE} email={CONTACT_EMAIL} serviceTime={SUNDAY_SERVICE_TIME} address={CHURCH_ADDRESS} />
     </div>
   )
