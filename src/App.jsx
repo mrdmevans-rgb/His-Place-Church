@@ -25,7 +25,7 @@ import {
   Star,
   Youtube,
 } from 'lucide-react'
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { SITE_URL, useDocumentHead } from './head'
 import { CHURCH_ADDRESS, SUNDAY_SERVICE_TIME } from './churchInfo'
@@ -913,7 +913,8 @@ function WelcomeVideo() {
 // A slow, endless strip of church photos. It stands still for people who prefer less motion.
 const STRIP_PHOTOS = ['worship-with-the-band', 'smiles-after-service', 'kids-table-grins', 'praying-over-one-another', 'fall-cookout', 'welcome-hug', 'toddlers-dancing', 'fellowship-chat', 'stone-wall-gathering', 'child-dedication-family']
 function PhotoStrip() {
-  const list = STRIP_PHOTOS.map(photo).filter((p) => p.src)
+  const fresh = usePortalPublic('public_site_photos', mapSitePhoto).slice(0, 6)
+  const list = [...fresh, ...STRIP_PHOTOS.map(photo).filter((p) => p.src)]
   if (list.length < 4) return null
   return (
     <section className="photo-strip" aria-label="Photos from life at His Place">
@@ -2554,14 +2555,25 @@ function SermonsPage() {
   )
 }
 
+// Photos leaders added in the portal and an admin approved (newest first).
+const mapSitePhoto = (r) => {
+  const url = `${PUBLIC_API}/storage/v1/object/public/site-photos/${r.path}`
+  return { key: `site-${r.id}`, src: url, wide: url, width: r.width || undefined, height: r.height || undefined, alt: r.caption || 'Life at His Place' }
+}
+function useAllPhotos() {
+  const extra = usePortalPublic('public_site_photos', mapSitePhoto)
+  return useMemo(() => [...extra, ...photos], [extra])
+}
+
 function PhotosPage() {
   useDocumentHead({ title: 'Photos', description: 'Photos of worship, prayer, kids ministry, and life together at His Place Community Church.' })
   const [active, setActive] = useState(null)
+  const photos = useAllPhotos()
 
   const close = useCallback(() => setActive(null), [])
   const step = useCallback(
     (dir) => setActive((i) => (i === null ? i : (i + dir + photos.length) % photos.length)),
-    []
+    [photos.length]
   )
 
   useEffect(() => {

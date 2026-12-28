@@ -803,6 +803,41 @@ check('people cannot set the email flag', lambda: sql("update public.direct_mess
 check('nobody can delete a message', lambda: sql("delete from public.direct_messages", as_user=WORSHIP), 'denied')
 check('message emails are on by default', lambda: sql("select direct_messages from public.email_prefs where profile_id = %s", (MEM,), as_user=MEM), lambda r: r in ([], [(True,)]))
 
+
+# ---------------- website photos (0046) ----------------
+wp = lambda who: f"{who}/test-{uuid.uuid4().hex[:8]}.jpg"
+P1 = wp(WORSHIP)
+check('a leader can add a website photo in their own folder', lambda: sql("insert into public.site_photos (path, caption) values (%s, 'Worship')", (P1,), as_user=WORSHIP), 'ok')
+check('it starts pending in the holding bucket', lambda: sql("select status, bucket, uploaded_by from public.site_photos where path = %s", (P1,)), lambda r: r == [('pending', 'site-photos-pending', WORSHIP)])
+check('a leader cannot slip in an approved photo', lambda: sql("insert into public.site_photos (path, status, bucket) values (%s, 'approved', 'site-photos')", (wp(WORSHIP),), as_user=WORSHIP) and sql("select count(*) from public.site_photos where uploaded_by = %s and status = 'approved'", (WORSHIP,)), lambda r: r[0][0] == 0)
+check("a leader cannot use someone else's folder", lambda: sql("insert into public.site_photos (path) values (%s)", (wp(KIDS),), as_user=WORSHIP), 'denied')
+check('a member cannot add a website photo', lambda: sql("insert into public.site_photos (path) values (%s)", (wp(MEM),), as_user=MEM), 'denied')
+check('an applicant cannot add a website photo', lambda: sql("insert into public.site_photos (path) values (%s)", (wp(APPL),), as_user=APPL), 'denied')
+check('anon cannot read the photo table', lambda: sql("select count(*) from public.site_photos", anon=True), 'denied')
+check('a member cannot read the photo table', lambda: sql("select count(*) from public.site_photos", as_user=MEM), lambda r: r[0][0] == 0)
+check('another leader can see pending photos', lambda: sql("select count(*) from public.site_photos where path = %s", (P1,), as_user=KIDS), lambda r: r[0][0] == 1)
+check('a leader cannot approve', lambda: sql("update public.site_photos set status = 'approved', bucket = 'site-photos' where path = %s", (P1,), as_user=WORSHIP), 'denied')
+check('a pastor cannot approve', lambda: sql("update public.site_photos set status = 'approved', bucket = 'site-photos' where path = %s", (P1,), as_user=PASTOR), 'denied')
+check('pending photos are not on the public list', lambda: sql("select count(*) from public.public_site_photos() where path = %s", (P1,), anon=True), lambda r: r[0][0] == 0)
+check('approved needs the public bucket', lambda: sql("update public.site_photos set status = 'approved' where path = %s", (P1,), as_user=ADMIN), 'denied')
+check('an admin can approve', lambda: sql("update public.site_photos set status = 'approved', bucket = 'site-photos' where path = %s", (P1,), as_user=ADMIN), lambda n: n == 1)
+check('approval records who and when', lambda: sql("select reviewed_by is not null and reviewed_at is not null, uploaded_by from public.site_photos where path = %s", (P1,)), lambda r: r == [(True, WORSHIP)])
+check('approved photos are on the public list', lambda: sql("select caption from public.public_site_photos() where path = %s", (P1,), anon=True), lambda r: r == [('Worship',)])
+check('the uploader cannot delete once approved', lambda: sql("delete from public.site_photos where path = %s", (P1,), as_user=WORSHIP), 'denied')
+P2 = wp(KIDS)
+sql("insert into public.site_photos (path) values (%s)", (P2,), as_user=KIDS)
+check('another leader cannot delete my pending photo', lambda: sql("delete from public.site_photos where path = %s", (P2,), as_user=WORSHIP), 'denied')
+check('the uploader can delete their own pending photo', lambda: sql("delete from public.site_photos where path = %s", (P2,), as_user=KIDS), lambda n: n == 1)
+check('an admin can hide an approved photo', lambda: sql("update public.site_photos set status = 'hidden' where path = %s", (P1,), as_user=ADMIN), lambda n: n == 1)
+check('hidden photos leave the public list', lambda: sql("select count(*) from public.public_site_photos() where path = %s", (P1,), anon=True), lambda r: r[0][0] == 0)
+check('a leader can put a file in their own holding folder', lambda: sql("insert into storage.objects (bucket_id, name) values ('site-photos-pending', %s)", (wp(WORSHIP),), as_user=WORSHIP), 'ok')
+check("a leader cannot put a file in someone else's holding folder", lambda: sql("insert into storage.objects (bucket_id, name) values ('site-photos-pending', %s)", (wp(KIDS),), as_user=WORSHIP), 'denied')
+check('a member cannot put a file in the holding bucket', lambda: sql("insert into storage.objects (bucket_id, name) values ('site-photos-pending', %s)", (wp(MEM),), as_user=MEM), 'denied')
+check('anon cannot see the holding bucket', lambda: sql("select count(*) from storage.objects where bucket_id = 'site-photos-pending'", anon=True), lambda r: r[0][0] == 0)
+check('a member cannot see the holding bucket', lambda: sql("select count(*) from storage.objects where bucket_id = 'site-photos-pending'", as_user=MEM), lambda r: r[0][0] == 0)
+check('a leader cannot write to the public photo bucket', lambda: sql("insert into storage.objects (bucket_id, name) values ('site-photos', 'x/y.jpg')", as_user=WORSHIP), 'denied')
+check('an admin can write to the public photo bucket', lambda: sql("insert into storage.objects (bucket_id, name) values ('site-photos', %s)", (f"{uuid.uuid4().hex}.jpg",), as_user=ADMIN), 'ok')
+
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail else ''))
