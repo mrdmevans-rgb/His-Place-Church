@@ -320,8 +320,8 @@ function Bios() {
                     {b.section && <div className="p-meta">Section: <strong>{b.section}</strong></div>}
                     <p className="p-pre">{b.bio}</p>
                     <div className="p-inline-form">
-                      <label>Section <input list="bio-sections" key={b.section} defaultValue={b.section} placeholder="None" style={{ width: 190 }} onBlur={(e) => setSection(b, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} aria-label={`Section for ${b.display_name}`} /></label>
-                      <input placeholder="Note to the leader (optional)" value={notes[b.profile_id] ?? b.review_note} onChange={(e) => setNotes({ ...notes, [b.profile_id]: e.target.value })} aria-label="Note" />
+                      <label>Section <input list="bio-sections" key={b.section} defaultValue={b.section} placeholder="None" className="p-bio-section" onBlur={(e) => setSection(b, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} aria-label={`Section for ${b.display_name}`} /></label>
+                      <input placeholder="Note to the leader" value={notes[b.profile_id] ?? b.review_note} onChange={(e) => setNotes({ ...notes, [b.profile_id]: e.target.value })} aria-label="Note" />
                     </div>
                     <div className="p-row-actions">
                       <button className="button button-secondary" onClick={() => { setEditing(b.profile_id); setMsg('') }}>Edit</button>
