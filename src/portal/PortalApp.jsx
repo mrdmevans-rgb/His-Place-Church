@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from
 import {
   Dumbbell, LayoutDashboard, Megaphone, ClipboardList, Heart, FolderOpen, CalendarDays, ListOrdered, Users, Music,
   Wrench, Baby, FileWarning, ShieldCheck, UserCog, LogOut, Menu, X, KeyRound,
-  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Mountain, Flower2, Quote, Compass, ListChecks, Languages, Mail,
+  Home, BookOpen, BookMarked, HeartHandshake, MessageCircleQuestion, CalendarHeart, Soup, HandHelping, Contact, Library as LibraryIcon, Flag, NotebookPen, Sprout, Sparkles, UserPlus, Footprints, FileCheck, Send, UsersRound, ChevronDown, PenLine, Map as MapIcon, Mountain, Flower2, Quote, Compass, ListChecks, Languages, Mail, Sunrise,
 } from 'lucide-react'
 import { supabase, portalConfigured, friendlyError, roleLabel, toAccountEmail, pendingJoinCount } from './supabase'
 import { PortalContext, Notice, useMe, usePeople } from './ui'
@@ -45,23 +45,23 @@ const NAV = [
   { to: '/portal/messages', label: 'Messages', icon: Mail, show: (m) => m.isMember },
   { to: '/portal/read', label: 'Read together', icon: BookMarked, show: (m) => m.isMember },
   { to: '/portal/fitness', label: 'Fitness app', icon: Dumbbell, show: (m) => m.isMember },
-  // Everything else for members sits under three short headings that open and close.
+  // Everything else sits under short headings that open and close, so the menu starts out short.
   { to: '/portal/pray', label: 'Prayer wall', icon: HeartHandshake, show: (m) => m.isMember, under: 'Pray' },
   { to: '/portal/praise', label: 'Praise reports', icon: Sparkles, show: (m) => m.isMember, under: 'Pray' },
-  { to: '/portal/study', label: 'Bible study library', icon: BookOpen, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/journal', label: 'My study journal', icon: PenLine, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/bible', label: 'The Bible at a glance', icon: MapIcon, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/verses', label: 'Verse of the week', icon: Quote, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/notes', label: 'Sermon notes', icon: NotebookPen, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/discipleship', label: 'Discipleship', icon: Sprout, show: (m) => m.isMember && m.hasDiscipleship, under: 'Grow' },
-  { to: '/portal/walk-with-me', label: 'Walk With Me', icon: Footprints, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/ask', label: 'Ask the Pastor', icon: MessageCircleQuestion, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/couples', label: 'Couples devotional', icon: Heart, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/men', label: 'Devotional for men', icon: Mountain, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/ladies', label: 'Devotional for ladies', icon: Flower2, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/words', label: 'Bible words', icon: Languages, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/toolkit', label: 'Bible study toolkit', icon: Compass, show: (m) => m.isMember, under: 'Grow' },
-  { to: '/portal/bible-check', label: 'Bible check', icon: ListChecks, show: (m) => m.isMember, under: 'Grow' },
+  { to: '/portal/ask', label: 'Ask the Pastor', icon: MessageCircleQuestion, show: (m) => m.isMember, under: 'Pray' },
+  { to: '/portal/study', label: 'Bible study library', icon: BookOpen, show: (m) => m.isMember, under: 'Study' },
+  { to: '/portal/journal', label: 'My study journal', icon: PenLine, show: (m) => m.isMember, under: 'Study' },
+  { to: '/portal/notes', label: 'Sermon notes', icon: NotebookPen, show: (m) => m.isMember, under: 'Study' },
+  { to: '/portal/discipleship', label: 'Discipleship', icon: Sprout, show: (m) => m.isMember && m.hasDiscipleship, under: 'Study' },
+  { to: '/portal/walk-with-me', label: 'Walk With Me', icon: Footprints, show: (m) => m.isMember, under: 'Study' },
+  { to: '/portal/toolkit', label: 'Bible study toolkit', icon: Compass, show: (m) => m.isMember, under: 'Study' },
+  { to: '/portal/bible', label: 'The Bible at a glance', icon: MapIcon, show: (m) => m.isMember, under: 'Study' },
+  { to: '/portal/words', label: 'Bible words', icon: Languages, show: (m) => m.isMember, under: 'Study' },
+  { to: '/portal/bible-check', label: 'Bible check', icon: ListChecks, show: (m) => m.isMember, under: 'Study' },
+  { to: '/portal/verses', label: 'Verse of the week', icon: Quote, show: (m) => m.isMember, under: 'Devotionals' },
+  { to: '/portal/couples', label: 'For couples', icon: Heart, show: (m) => m.isMember, under: 'Devotionals' },
+  { to: '/portal/men', label: 'For men', icon: Mountain, show: (m) => m.isMember, under: 'Devotionals' },
+  { to: '/portal/ladies', label: 'For ladies', icon: Flower2, show: (m) => m.isMember, under: 'Devotionals' },
   { to: '/portal/gatherings', label: 'Gatherings', icon: CalendarHeart, show: (m) => m.isMember, under: 'Connect' },
   { to: '/portal/care', label: 'Care calendar', icon: Soup, show: (m) => m.isMember, under: 'Connect' },
   { to: '/portal/help', label: 'Help board', icon: HandHelping, show: (m) => m.isMember, under: 'Connect' },
@@ -69,22 +69,22 @@ const NAV = [
   { to: '/portal/invite', label: 'Invite someone', icon: Send, show: (m) => m.isMember, under: 'Connect' },
   { group: 'Leaders', show: (m) => m.isStaff },
   { to: '/portal', label: 'Leader dashboard', icon: LayoutDashboard, show: (m) => m.isStaff, end: true },
-  { to: '/portal/visitors', label: 'Visitors', icon: UserPlus, show: (m) => m.isStaff },
-  { to: '/portal/content-review', label: 'Content to review', icon: FileCheck, show: (m) => m.isStaff },
-  { to: '/portal/announcements', label: 'Announcements', icon: Megaphone, show: (m) => m.isStaff },
-  { to: '/portal/requests', label: 'Requests', icon: ClipboardList, show: (m) => m.isStaff },
-  { to: '/portal/prayer', label: 'Leader prayer', icon: Heart, show: (m) => m.isStaff },
-  { to: '/portal/documents', label: 'Documents', icon: FolderOpen, show: (m) => m.isStaff },
-  { to: '/portal/calendar', label: 'Calendar', icon: CalendarDays, show: (m) => m.isStaff },
-  { to: '/portal/services', label: 'Sunday run sheets', icon: ListOrdered, show: (m) => m.isStaff },
-  { to: '/portal/schedule', label: 'Volunteer schedule', icon: Users, show: (m) => m.isStaff },
-  { to: '/portal/songs', label: 'Song library', icon: Music, show: (m) => m.isStaff },
-  { to: '/portal/equipment', label: 'Equipment issues', icon: Wrench, show: (m) => m.isStaff },
-  { to: '/portal/kids', label: "Kids clearances", icon: Baby, show: (m) => m.isPastoral || m.onTeam('children') },
-  { to: '/portal/incidents', label: 'Incident reports', icon: FileWarning, show: (m) => m.isStaff },
-  { to: '/portal/discipleship-leaders', label: 'Discipleship paths', icon: Sprout, show: (m) => m.isStaff },
-  { to: '/portal/library-manage', label: 'Manage library', icon: LibraryIcon, show: (m) => m.isPastoral },
-  { to: '/portal/reports', label: 'Reported posts', icon: Flag, show: (m) => m.isPastoral },
+  { to: '/portal/visitors', label: 'Visitors', icon: UserPlus, show: (m) => m.isStaff, under: 'People' },
+  { to: '/portal/requests', label: 'Requests', icon: ClipboardList, show: (m) => m.isStaff, under: 'People' },
+  { to: '/portal/prayer', label: 'Leader prayer', icon: Heart, show: (m) => m.isStaff, under: 'People' },
+  { to: '/portal/discipleship-leaders', label: 'Discipleship paths', icon: Sprout, show: (m) => m.isStaff, under: 'People' },
+  { to: '/portal/services', label: 'Sunday run sheets', icon: ListOrdered, show: (m) => m.isStaff, under: 'Sundays' },
+  { to: '/portal/schedule', label: 'Volunteer schedule', icon: Users, show: (m) => m.isStaff, under: 'Sundays' },
+  { to: '/portal/songs', label: 'Song library', icon: Music, show: (m) => m.isStaff, under: 'Sundays' },
+  { to: '/portal/equipment', label: 'Equipment issues', icon: Wrench, show: (m) => m.isStaff, under: 'Sundays' },
+  { to: '/portal/announcements', label: 'Announcements', icon: Megaphone, show: (m) => m.isStaff, under: 'Plan and share' },
+  { to: '/portal/calendar', label: 'Calendar', icon: CalendarDays, show: (m) => m.isStaff, under: 'Plan and share' },
+  { to: '/portal/documents', label: 'Documents', icon: FolderOpen, show: (m) => m.isStaff, under: 'Plan and share' },
+  { to: '/portal/content-review', label: 'Content to review', icon: FileCheck, show: (m) => m.isStaff, under: 'Plan and share' },
+  { to: '/portal/library-manage', label: 'Manage library', icon: LibraryIcon, show: (m) => m.isPastoral, under: 'Plan and share' },
+  { to: '/portal/kids', label: 'Kids clearances', icon: Baby, show: (m) => m.isPastoral || m.onTeam('children'), under: 'Safety' },
+  { to: '/portal/incidents', label: 'Incident reports', icon: FileWarning, show: (m) => m.isStaff, under: 'Safety' },
+  { to: '/portal/reports', label: 'Reported posts', icon: Flag, show: (m) => m.isPastoral, under: 'Safety' },
   { to: '/portal/admin', label: 'Admin', icon: UserCog, show: (m) => m.isAdmin },
   { group: 'Account', show: (m) => !!m.role },
   { to: '/portal/safety', label: 'Safety team', icon: ShieldCheck, show: (m) => !!m.role },
@@ -316,9 +316,10 @@ function Layout() {
   }, [me.isMember, me.profile.id, location.pathname])
   const unreadFrom = [...new Set(unread.map((u) => u.sender))]
   const items = NAV.filter((n) => n.show(me))
-  // Pray, Grow, and Connect open and close. The one holding the page you're on starts open.
-  const UNDER_ICONS = { Pray: HeartHandshake, Grow: Sprout, Connect: UsersRound }
-  const hereUnder = items.find((n) => n.under && location.pathname.startsWith(n.to))?.under
+  // The headings open and close. The one holding the page you're on starts open.
+  const UNDER_ICONS = { Pray: HeartHandshake, Study: BookOpen, Devotionals: Sunrise, Connect: UsersRound, People: UserPlus, Sundays: ListOrdered, 'Plan and share': Megaphone, Safety: ShieldCheck }
+  const onPage = (to) => location.pathname === to || location.pathname.startsWith(`${to}/`)
+  const hereUnder = items.find((n) => n.under && onPage(n.to))?.under
   const [openUnder, setOpenUnder] = useState({})
   const isOpen = (u) => openUnder[u] ?? u === hereUnder
   const navLink = ({ to, label, icon: Icon, end, under }) => (

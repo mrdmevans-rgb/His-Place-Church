@@ -624,3 +624,11 @@
 .m-dm-person { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--stone-border); background: #fff; font: inherit; cursor: pointer; color: var(--ink); }
 .m-dm-person:hover, .m-dm-person:focus-visible { border-color: var(--oxblood); color: var(--oxblood); }
 @media (max-width: 700px) { .m-dm-msg { max-width: 92%; } .m-dm-list { max-height: none; overflow: visible; } }
+
+/* ---------- Calmer member home ---------- */
+.m-tiles-4 { grid-template-columns: repeat(4, 1fr); }
+.m-tiles-4 .m-tile { min-height: 0; }
+@media (max-width: 700px) { .m-tiles-4 { grid-template-columns: repeat(2, 1fr); } }
+/* Only the first suggestion that applies shows. The rest wait their turn. */
+.m-one-at-a-time > * + * { display: none; }
+.m-home-sub { font-size: 1.1rem; margin: 26px 0 10px; padding-top: 18px; border-top: 1px solid var(--stone-border); color: var(--ink); }
