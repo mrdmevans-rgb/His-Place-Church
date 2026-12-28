@@ -92,6 +92,10 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
 ------------------------------------------------------------------- */
 const photoCaptions = {
   'worship-arms-open': 'Worship on a Sunday morning',
+  'worship-how-great-thou-art': 'Singing How Great Thou Art',
+  'sermon-on-the-mount': 'Preaching through the Sermon on the Mount',
+  'foster-care-shopping': 'Christmas shopping for kids in foster care',
+  'his-kids-i-love-god': 'I love God, written at His Kids',
   'worship-open-arms': 'Worshiping with open arms',
   'preaching-with-conviction': 'Preaching the Word with conviction',
   'teaching-the-beatitudes': 'Teaching through the Beatitudes',
@@ -106,6 +110,17 @@ const photoCaptions = {
   'word-study': 'Digging into the original Greek',
   'his-kids-hideout': 'Friends at His Kids',
   'his-kids-at-the-table': 'Learning together at His Kids',
+  'worship-shoulder-to-shoulder': 'Shoulder to shoulder in worship',
+  'lamp-in-the-room': 'The lamp\'s first assignment is the room you\'re in',
+  'praying-hand-on-back': 'A hand on the back and a prayer',
+  'his-kids-say-hi': 'Hello from under the table',
+  'his-kids-buddies': 'Buddies at His Kids',
+  'his-kids-building-blocks': 'Building blocks with the little ones',
+  'his-kids-crew': 'The His Kids crew',
+  'foster-care-checkout': 'Checking out with carts full of gifts',
+  'foster-care-gifts': 'Gifts for kids in foster care',
+  'foster-care-full-cart': 'Every cart full',
+  'running-the-slides': 'Running the slides on Sunday',
   'sunday-full-room': 'A full room on a Sunday morning',
   'worship-hands-raised': 'Lifting our hands in worship',
   'worship-eyes-closed': 'Singing to Jesus with everything we have',
@@ -1630,12 +1645,13 @@ function PlanVisitForm() {
   )
 }
 
-// Our story in five short chapters, told with real photos from Sunday mornings.
+// Our story in six short chapters, told with real photos from Sundays and outreach.
 const STORY = [
-  { title: 'We worship', text: "Sunday mornings start with worship. Hands raised or hands in pockets, everyone's welcome to sing.", photos: ['worship-arms-open', 'worship-open-arms'] },
-  { title: 'We open the Bible', text: "Every message is taught straight from Scripture. Lately that's meant walking through the Beatitudes, sometimes right down to the original Greek.", photos: ['preaching-with-conviction', 'teaching-the-beatitudes', 'word-study'] },
-  { title: 'We pray for one another', text: "Nobody here has to carry their burdens alone. You'll see people sit down beside someone, put a hand on a shoulder, and pray.", photos: ['praying-for-one-another', 'worship-side-by-side'] },
-  { title: 'We make room for kids', text: 'His Kids is a safe, happy place where kids learn about Jesus, make crafts, and make friends.', photos: ['his-kids-and-leaders', 'his-kids-craft-time', 'his-kids-big-grin'] },
+  { title: 'We worship', text: "Sunday mornings start with worship. Hands raised or hands in pockets, everyone's welcome to sing.", photos: ['worship-how-great-thou-art', 'worship-arms-open', 'worship-open-arms'] },
+  { title: 'We open the Bible', text: "Every message is taught straight from Scripture. Lately that's meant walking through the Sermon on the Mount, sometimes right down to the original Greek.", photos: ['sermon-on-the-mount', 'teaching-the-beatitudes', 'word-study'] },
+  { title: 'We pray for one another', text: "Nobody here has to carry their burdens alone. You'll see people sit down beside someone, put a hand on a shoulder, and pray.", photos: ['praying-for-one-another', 'worship-shoulder-to-shoulder'] },
+  { title: 'We make room for kids', text: 'His Kids is a safe, happy place where kids learn about Jesus, make crafts, and make friends.', photos: ['his-kids-i-love-god', 'his-kids-say-hi', 'his-kids-and-leaders'] },
+  { title: 'We serve our neighbors', text: 'Faith shows up in what we do. This Christmas we filled carts with gifts for kids in foster care.', photos: ['foster-care-checkout', 'foster-care-shopping', 'foster-care-gifts'] },
   { title: 'We do life together', text: "Church is more than an hour on Sunday. We gather around tables, serve behind the scenes, and walk through life as a family.", photos: ['around-the-table', 'serving-behind-the-scenes'] },
 ]
 function OurStory() {
