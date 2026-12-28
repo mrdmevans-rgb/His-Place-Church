@@ -704,7 +704,7 @@ function useSermons() {
       title: v.title,
       youtube: `https://www.youtube.com/watch?v=${v.id}`,
       date: new Date(v.published).toLocaleDateString('en-US', { timeZone: 'America/New_York' }),
-      speaker: 'His Place Community Church',
+      speaker: 'Pastor Dave Evans',
     })),
   }
 }
