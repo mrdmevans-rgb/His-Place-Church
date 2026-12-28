@@ -298,6 +298,7 @@ export default function HelperChat({ phone, email, serviceTime, address }) {
                   {n.contact && (
                     <div className="chat-contact">
                       {phone && <a className="button button-primary" href={`tel:${phone.replace(/[^\d]/g, '')}`}>Call {phone}</a>}
+                      {phone && <a className="button button-secondary" href={`sms:+1${phone.replace(/\D/g, '')}`}>Text {phone}</a>}
                       <a className="button button-secondary" href={`mailto:${email}`}>Email {email}</a>
                     </div>
                   )}

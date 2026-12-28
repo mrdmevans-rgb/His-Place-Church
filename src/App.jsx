@@ -15,6 +15,7 @@ import {
   Menu,
   X,
   PlayCircle,
+  MessageSquare,
   Play,
   Phone,
   Radio,
@@ -229,6 +230,8 @@ function NavDropdown({ item }) {
 }
 
 const telHref = (phone) => `tel:${phone.replace(/[^\d+]/g, '')}`
+// Opens a new text message to the church on phones.
+const smsHref = (phone) => `sms:+1${phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')}`
 
 /* ------------------------------------------------------------------
    Fallback content (shown if the Google Sheet cannot be reached)
@@ -681,14 +684,23 @@ function useEvents() {
 
 // Sermons come from the Google Sheet. If it can't be reached, the newest uploads from the
 // church's YouTube channel (see api/youtube.js) fill in so the section is never empty.
-function useSermons() {
-  const sheet = useSheetData(SERMONS_URL, fallbackSermons, mapSermonRow, { newestFirst: true })
-  const [yt, setYt] = useState(null)
+// One request to /api/youtube per page load, shared by the sermons list and the clips row.
+let youtubeFeed = null
+function useYouTubeFeed() {
+  const [feed, setFeed] = useState(null)
   useEffect(() => {
     let cancelled = false
-    fetch('/api/youtube').then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelled && d?.videos?.length) setYt(d.videos) }).catch(() => {})
+    youtubeFeed = youtubeFeed || fetch('/api/youtube').then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    youtubeFeed.then((d) => { if (!cancelled && d) setFeed(d) })
     return () => { cancelled = true }
   }, [])
+  return feed
+}
+
+function useSermons() {
+  const sheet = useSheetData(SERMONS_URL, fallbackSermons, mapSermonRow, { newestFirst: true })
+  const feed = useYouTubeFeed()
+  const yt = feed?.videos?.length ? feed.videos : null
   // The spreadsheet is the source of truth. YouTube only fills in when the sheet can't be
   // reached, or has no sermon videos in it at all.
   if (!yt || sheet.status === 'loading') return sheet
@@ -703,6 +715,60 @@ function useSermons() {
       speaker: 'Pastor Dave Evans',
     })),
   }
+}
+
+// Short vertical clips posted as YouTube Shorts. Hidden until there are at least two.
+function SermonClips() {
+  const feed = useYouTubeFeed()
+  const clips = feed?.shorts || []
+  if (clips.length < 2) return null
+  return (
+    <div className="clips">
+      <h3 className="clips-title">One-minute clips</h3>
+      <div className="clips-row">
+        {clips.map((c) => (
+          <a key={c.id} className="clip" href={`https://www.youtube.com/shorts/${c.id}`} target="_blank" rel="noopener noreferrer">
+            <img src={`https://i.ytimg.com/vi/${c.id}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" />
+            <PlayCircle size={34} className="clip-play" aria-hidden="true" />
+            <span className="clip-name">{c.title}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// "Next service in 2 days, 4 hours" in the home hero. During the live window it says
+// we're live and links to the stream. Uses Eastern time no matter where the visitor is.
+function minutesToNextService() {
+  const { day, minutes } = easternNow()
+  const start = 11 * 60
+  let days = (7 - day) % 7
+  if (days === 0 && minutes >= start) days = 7
+  return days * 1440 + start - minutes
+}
+function ServiceCountdown() {
+  const live = useIsLive()
+  const [left, setLeft] = useState(minutesToNextService)
+  useEffect(() => {
+    const id = setInterval(() => setLeft(minutesToNextService()), 20 * 1000)
+    return () => clearInterval(id)
+  }, [])
+  if (live && LIVESTREAM_URL) {
+    return (
+      <a className="countdown is-live" href={LIVESTREAM_URL} target="_blank" rel="noopener noreferrer">
+        <span className="live-dot" aria-hidden="true" /> We're live now. Join us
+      </a>
+    )
+  }
+  const d = Math.floor(left / 1440), h = Math.floor((left % 1440) / 60), m = left % 60
+  const part = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+  const text = d > 0 ? `${part(d, 'day')}, ${part(h, 'hour')}` : h > 0 ? `${part(h, 'hour')}, ${part(m, 'minute')}` : part(Math.max(m, 1), 'minute')
+  return (
+    <div className="countdown" role="timer" aria-live="off">
+      <Clock size={15} aria-hidden="true" /> Next service in <strong>{text}</strong>
+    </div>
+  )
 }
 
 function SheetStatusNote({ status, emptyLabel }) {
@@ -1037,6 +1103,7 @@ function HomePage() {
               <Radio size={16} /> <span className="label-long">Watch Live Sundays</span><span className="label-short">Watch live</span>
             </a>
           </div>
+          <ServiceCountdown />
         </div>
       </section>
 
@@ -1191,6 +1258,7 @@ function HomePage() {
               ))}
             </div>
           )}
+          <SermonClips />
           <SheetStatusNote status={sermonsStatus} emptyLabel="Check back soon for the latest message." />
         </div>
       </section>
@@ -1389,6 +1457,11 @@ function VisitPage() {
                 {CHURCH_PHONE && (
                   <a className="button button-secondary" href={telHref(CHURCH_PHONE)}>
                     Call {CHURCH_PHONE}
+                  </a>
+                )}
+                {CHURCH_PHONE && (
+                  <a className="button button-secondary" href={smsHref(CHURCH_PHONE)}>
+                    <MessageSquare size={15} /> Text us
                   </a>
                 )}
                 <a className="button button-secondary" href={GOOGLE_PROFILE_URL} target="_blank" rel="noopener noreferrer">
@@ -2538,6 +2611,7 @@ function SermonsPage() {
           </a>
         </ShellCard>
         {latest && <FeaturedSermon sermon={latest} />}
+        <SermonClips />
         {rest.length > 0 && (
           <>
             <h2 style={{ margin: 0 }}>Recent messages</h2>
@@ -2710,6 +2784,11 @@ function Footer() {
             {CHURCH_PHONE && (
               <div className="footer-contact-item">
                 <Phone size={15} /> <a href={telHref(CHURCH_PHONE)}>{CHURCH_PHONE}</a>
+              </div>
+            )}
+            {CHURCH_PHONE && (
+              <div className="footer-contact-item">
+                <MessageSquare size={15} /> <a href={smsHref(CHURCH_PHONE)}>Text us at {CHURCH_PHONE}</a>
               </div>
             )}
             <div className="footer-contact-item">
