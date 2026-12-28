@@ -973,3 +973,16 @@ h2 { font-size: clamp(1.75rem, 3.6vw, 2.6rem); line-height: 1.12; letter-spacing
 .near-town > svg:first-child { color: var(--oxblood); flex: 0 0 auto; }
 .near-town > span { flex: 1; display: flex; flex-direction: column; }
 .near-sub { font-size: 13px; color: var(--oxblood); }
+
+/* Bigger logo in the header and footer (same design, just easier to see) */
+.brand-logo { width: 58px; height: 58px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.nav-wrap { height: 84px; }
+.footer-logo { width: 56px; height: 56px; }
+@media (max-width: 700px) { .brand-logo { width: 50px; height: 50px; } .nav-wrap { height: 72px; } }
+
+/* Full-screen logo on first visit, then it fades to the home page */
+.logo-intro { position: fixed; inset: 0; z-index: 1000; background: radial-gradient(circle at 50% 45%, #1a1d24 0%, #0b0c10 70%); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: opacity .7s ease, visibility .7s; }
+.logo-intro img { width: min(78vw, 72vh, 560px); height: auto; border-radius: 50%; -webkit-mask-image: radial-gradient(circle, #000 60%, transparent 71%); mask-image: radial-gradient(circle, #000 60%, transparent 71%); animation: intro-in 1.1s cubic-bezier(.2,.7,.2,1) both; }
+.logo-intro.is-leaving { opacity: 0; visibility: hidden; }
+.logo-intro.is-leaving img { transform: scale(1.06); transition: transform .7s ease; }
+@keyframes intro-in { from { opacity: 0; transform: scale(.86); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
