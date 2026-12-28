@@ -91,6 +91,21 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
    Optional: add a caption below using the file name (without .jpg).
 ------------------------------------------------------------------- */
 const photoCaptions = {
+  'worship-arms-open': 'Worship on a Sunday morning',
+  'worship-open-arms': 'Worshiping with open arms',
+  'preaching-with-conviction': 'Preaching the Word with conviction',
+  'teaching-the-beatitudes': 'Teaching through the Beatitudes',
+  'praying-for-one-another': 'Praying for one another',
+  'worship-side-by-side': 'Side by side in worship',
+  'his-kids-and-leaders': 'His Kids with their leaders',
+  'his-kids-craft-time': 'Craft time at His Kids',
+  'his-kids-big-grin': 'Big grins at His Kids',
+  'around-the-table': 'Gathered around the table',
+  'serving-behind-the-scenes': 'Serving behind the scenes',
+  'worship-hand-lifted': 'Lifting a hand in praise',
+  'word-study': 'Digging into the original Greek',
+  'his-kids-hideout': 'Friends at His Kids',
+  'his-kids-at-the-table': 'Learning together at His Kids',
   'sunday-full-room': 'A full room on a Sunday morning',
   'worship-hands-raised': 'Lifting our hands in worship',
   'worship-eyes-closed': 'Singing to Jesus with everything we have',
@@ -1615,6 +1630,37 @@ function PlanVisitForm() {
   )
 }
 
+// Our story in five short chapters, told with real photos from Sunday mornings.
+const STORY = [
+  { title: 'We worship', text: "Sunday mornings start with worship. Hands raised or hands in pockets, everyone's welcome to sing.", photos: ['worship-arms-open', 'worship-open-arms'] },
+  { title: 'We open the Bible', text: "Every message is taught straight from Scripture. Lately that's meant walking through the Beatitudes, sometimes right down to the original Greek.", photos: ['preaching-with-conviction', 'teaching-the-beatitudes', 'word-study'] },
+  { title: 'We pray for one another', text: "Nobody here has to carry their burdens alone. You'll see people sit down beside someone, put a hand on a shoulder, and pray.", photos: ['praying-for-one-another', 'worship-side-by-side'] },
+  { title: 'We make room for kids', text: 'His Kids is a safe, happy place where kids learn about Jesus, make crafts, and make friends.', photos: ['his-kids-and-leaders', 'his-kids-craft-time', 'his-kids-big-grin'] },
+  { title: 'We do life together', text: "Church is more than an hour on Sunday. We gather around tables, serve behind the scenes, and walk through life as a family.", photos: ['around-the-table', 'serving-behind-the-scenes'] },
+]
+function OurStory() {
+  return (
+    <div className="story">
+      <div className="section-intro">
+        <div className="section-label">Our story in pictures</div>
+        <h2>This is His Place.</h2>
+      </div>
+      {STORY.map((ch, i) => (
+        <div className={`story-row${i % 2 ? ' flip' : ''}`} key={ch.title}>
+          <div className="story-text">
+            <span className="story-num">{String(i + 1).padStart(2, '0')}</span>
+            <h3>{ch.title}</h3>
+            <p>{ch.text}</p>
+          </div>
+          <div className={`story-photos n${ch.photos.length}`}>
+            {ch.photos.map((name) => <Photo key={name} name={name} sizes="(max-width: 800px) 50vw, 360px" />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function AboutPage() {
   useDocumentHead({
     title: 'About Us',
@@ -1671,6 +1717,7 @@ function AboutPage() {
             <ShellCard key={title}><h3>{title}</h3><p>{text}</p></ShellCard>
           ))}
         </div>
+        <OurStory />
 
         <ShellCard className="cta-card">
           <div>
