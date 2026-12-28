@@ -123,7 +123,11 @@ const photoCaptions = {
   'his-kids-crew': 'The His Kids crew',
   'foster-care-checkout': 'Checking out with carts full of gifts',
   'foster-care-gifts': 'Gifts for kids in foster care',
-  'foster-care-full-cart': 'Every cart full',
+  'foster-care-team': 'The foster care shopping crew',
+  'foster-care-overflowing-cart': 'A cart overflowing with gifts',
+  'foster-care-toy-aisle': 'Filling carts in the toy aisle',
+  'foster-care-gifts-gathered': 'Every gift gathered together',
+  'his-kids-manger-craft': 'A manger craft from His Kids at Christmas',
   'running-the-slides': 'Running the slides on Sunday',
   'sunday-full-room': 'A full room on a Sunday morning',
   'worship-hands-raised': 'Lifting our hands in worship',
@@ -148,9 +152,7 @@ const photoCaptions = {
   'kids-fruit-of-the-spirit-craft': 'Learning the fruit of the Spirit',
   'kids-table-grins': 'Grins around the His Kids table',
   'back-to-school-prayer-circle': 'Praying together at the Back to School outreach',
-  'back-to-school-supplies': 'School supplies ready for families',
   'back-to-school-notebooks': 'Stacks of notebooks for the new school year',
-  'back-to-school-haircuts': 'Fresh haircuts for back to school',
   'fall-cookout': 'Sharing a meal together outside',
   'worship-together': 'Worshiping together on a Sunday morning',
   'worship-leader-singing': 'Leading the church in worship',
@@ -1277,13 +1279,14 @@ function HomePage() {
             <h2 style={{ margin: 0 }}>Church doesn't stop at the door.</h2>
             <p className="section-sub">
               Like this summer's Back to School outreach, where we prayed with families and
-              helped send kids back with notebooks, supplies, and fresh haircuts.
+              helped send kids back with notebooks and supplies, and this Christmas, when we
+              filled carts with gifts for kids in foster care.
             </p>
           </div>
           <div className="photo-strip">
             <Photo name="back-to-school-prayer-circle" sizes="(max-width: 600px) 50vw, 360px" />
             <Photo name="back-to-school-notebooks" sizes="(max-width: 600px) 50vw, 360px" />
-            <Photo name="back-to-school-haircuts" sizes="(max-width: 600px) 50vw, 360px" />
+            <Photo name="foster-care-checkout" sizes="(max-width: 600px) 50vw, 360px" />
           </div>
           <div className="hero-actions" style={{ marginTop: 0 }}>
             <Link to="/serve" className="button button-primary">
@@ -1681,7 +1684,7 @@ const STORY = [
   { title: 'We open the Bible', text: "Every message is taught straight from Scripture. Lately that's meant walking through the Sermon on the Mount, sometimes right down to the original Greek.", photos: ['sermon-on-the-mount', 'teaching-the-beatitudes', 'word-study'] },
   { title: 'We pray for one another', text: "Nobody here has to carry their burdens alone. You'll see people sit down beside someone, put a hand on a shoulder, and pray.", photos: ['praying-for-one-another', 'worship-shoulder-to-shoulder'] },
   { title: 'We make room for kids', text: 'His Kids is a safe, happy place where kids learn about Jesus, make crafts, and make friends.', photos: ['his-kids-i-love-god', 'his-kids-say-hi', 'his-kids-and-leaders'] },
-  { title: 'We serve our neighbors', text: 'Faith shows up in what we do. This Christmas we filled carts with gifts for kids in foster care.', photos: ['foster-care-checkout', 'foster-care-shopping', 'foster-care-gifts'] },
+  { title: 'We serve our neighbors', text: 'Faith shows up in what we do. This Christmas we filled carts with gifts for kids in foster care.', photos: ['foster-care-team', 'foster-care-checkout', 'foster-care-overflowing-cart', 'foster-care-gifts-gathered'] },
   { title: 'We do life together', text: "Church is more than an hour on Sunday. We gather around tables, serve behind the scenes, and walk through life as a family.", photos: ['around-the-table', 'serving-behind-the-scenes'] },
 ]
 function OurStory() {
@@ -2109,7 +2112,7 @@ function ServePage() {
             </p>
           </div>
           <div className="photo-strip two">
-            <Photo name="back-to-school-supplies" sizes="(max-width: 600px) 50vw, 360px" />
+            <Photo name="running-the-slides" sizes="(max-width: 600px) 50vw, 360px" />
             <Photo name="worship-with-the-band" sizes="(max-width: 600px) 50vw, 360px" />
           </div>
         </div>
