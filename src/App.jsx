@@ -19,6 +19,7 @@ import {
   Radio,
   CalendarPlus,
   Smile,
+  LogIn,
   Shield,
   Star,
   Youtube,
@@ -814,7 +815,7 @@ function WelcomeVideo() {
   if (!WELCOME_VIDEO) return null
   const id = getYouTubeId(WELCOME_VIDEO)
   return (
-    <section className="section-tight">
+    <section className="section-tight home-band">
       <div className="container welcome-video-row">
         <div>
           <div className="section-label">A welcome from Pastor Dave</div>
@@ -875,18 +876,19 @@ function HomePage() {
           <h1>A place to belong, believe, and grow in Christ.</h1>
           <p className="hero-sub">
             A welcoming church family rooted in Scripture, centered on Jesus, and passionate
-            about prayer, discipleship, and authentic community. Join us every Sunday at
-            11:00 AM at {CHURCH_ADDRESS}.
+            about prayer, discipleship, and authentic community.
+            {/* The time and address sit right below in the info strip, so phones skip them here. */}
+            <span className="hero-sub-extra"> Join us every Sunday at 11:00 AM at {CHURCH_ADDRESS}.</span>
           </p>
           <div className="hero-actions">
             <button className="button button-primary" onClick={() => navigate('/visit')}>
               Plan Your Visit <ChevronRight size={16} />
             </button>
             <button className="button button-light" onClick={() => navigate('/sermons')}>
-              Watch the Latest Sermon
+              <span className="label-long">Watch the Latest Sermon</span><span className="label-short">Latest sermon</span>
             </button>
             <a className="button button-light" href={LIVESTREAM_URL} target="_blank" rel="noopener noreferrer">
-              <Radio size={16} /> Watch Live Sundays
+              <Radio size={16} /> <span className="label-long">Watch Live Sundays</span><span className="label-short">Watch live</span>
             </a>
           </div>
         </div>
@@ -895,18 +897,27 @@ function HomePage() {
       <section className="fact-strip">
         <div className="container fact-strip-inner">
           <div className="fact-item">
-            <div className="fact-label">Sunday service</div>
-            <div className="fact-value">{SUNDAY_SERVICE_TIME}</div>
-          </div>
-          <div className="fact-item">
-            <div className="fact-label">Where to find us</div>
-            <div className="fact-value">
-              <a href={directionsUrl} target="_blank" rel="noreferrer" className="fact-link">{CHURCH_ADDRESS}</a>
+            <Clock className="fact-icon" size={20} aria-hidden="true" />
+            <div>
+              <div className="fact-label">Sunday service</div>
+              <div className="fact-value">{SUNDAY_SERVICE_TIME}</div>
             </div>
           </div>
           <div className="fact-item">
-            <div className="fact-label">What to expect</div>
-            <div className="fact-value">Come as you are</div>
+            <MapPin className="fact-icon" size={20} aria-hidden="true" />
+            <div>
+              <div className="fact-label">Where to find us</div>
+              <div className="fact-value">
+                <a href={directionsUrl} target="_blank" rel="noreferrer" className="fact-link">{CHURCH_ADDRESS}</a>
+              </div>
+            </div>
+          </div>
+          <div className="fact-item">
+            <Smile className="fact-icon" size={20} aria-hidden="true" />
+            <div>
+              <div className="fact-label">What to expect</div>
+              <div className="fact-value">Come as you are</div>
+            </div>
           </div>
         </div>
       </section>
@@ -958,7 +969,7 @@ function HomePage() {
         </div>
       </section>
 
-      <section className="section-tight">
+      <section className="section-tight home-band">
         <div className="container two-col reverse-on-mobile">
           <div>
             <img src={hisKidsLogoSrc} alt="His Kids" className="kids-logo-small" loading="lazy" />
@@ -1001,7 +1012,7 @@ function HomePage() {
 
       <hr className="divider" />
 
-      <section className="section">
+      <section className="section home-band">
         <div className="container stack-lg">
           <div className="events-heading-row">
             <div>
@@ -1127,9 +1138,9 @@ function VisitPage() {
 
       <section className="fact-strip">
         <div className="container fact-strip-inner">
-          <div className="fact-item"><div className="fact-label">Address</div><div className="fact-value">{CHURCH_ADDRESS}</div></div>
-          <div className="fact-item"><div className="fact-label">Service time</div><div className="fact-value">{SUNDAY_SERVICE_TIME}</div></div>
-          <div className="fact-item"><div className="fact-label">Dress code</div><div className="fact-value">Come as you are</div></div>
+          <div className="fact-item"><MapPin className="fact-icon" size={20} aria-hidden="true" /><div><div className="fact-label">Address</div><div className="fact-value">{CHURCH_ADDRESS}</div></div></div>
+          <div className="fact-item"><Clock className="fact-icon" size={20} aria-hidden="true" /><div><div className="fact-label">Service time</div><div className="fact-value">{SUNDAY_SERVICE_TIME}</div></div></div>
+          <div className="fact-item"><Smile className="fact-icon" size={20} aria-hidden="true" /><div><div className="fact-label">Dress code</div><div className="fact-value">Come as you are</div></div></div>
         </div>
       </section>
 
@@ -2509,11 +2520,10 @@ function Footer() {
           </div>
         </div>
       </div>
+      {/* One sign-in for everyone: members, leaders, and safety team applicants all use the portal. */}
       <div className="container footer-login">
-        <Link to="/portal" className="footer-login-link">Member login</Link>
-        <Link to="/join" className="footer-login-link">Request member access</Link>
-        <Link to="/portal" className="footer-login-link">Leader login</Link>
-        <Link to="/portal" className="footer-login-link">Safety team application login</Link>
+        <Link to="/portal" className="footer-login-link"><LogIn size={15} aria-hidden="true" /> Member and leader sign in</Link>
+        <Link to="/join" className="footer-login-link footer-login-quiet">New here? Request member access</Link>
       </div>
       <div className="container footer-bottom">
         © {new Date().getFullYear()} His Place Community Church

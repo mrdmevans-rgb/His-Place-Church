@@ -841,3 +841,34 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--oxblood); outli
   padding: 8px 12px; border: 1px solid var(--stone-border); border-radius: 10px; background: #fff;
 }
 @media (prefers-reduced-motion: reduce) { .jump-menu { transition: none; } }
+
+/* ---------- Home polish ---------- */
+/* Every other home section gets the lighter paper, so it's easy to see where one ends. */
+.home-band { background: var(--paper-light); border-top: 1px solid var(--stone-border); border-bottom: 1px solid var(--stone-border); }
+.section-tight.home-band { padding: 52px 0; }
+.label-short { display: none; }
+
+/* Info strip: a small icon beside each fact. */
+.fact-item { display: flex; align-items: flex-start; gap: 12px; }
+.fact-icon { color: var(--oxblood); flex: none; margin-top: 2px; }
+
+/* Footer: the long list of pages in two short columns, and one sign-in link. */
+.footer-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
+.footer-login-link::before { content: none; }
+.footer-login-link svg { color: #E7C98A; }
+.footer-login-quiet { color: rgba(255,255,255,0.65); font-weight: 400; }
+
+@media (max-width: 700px) {
+  /* Hero: shorter text and three even buttons. */
+  .hero-home .hero-sub-extra { display: none; }
+  .hero-home .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hero-home .hero-actions .button { width: 100%; justify-content: center; box-sizing: border-box; }
+  .hero-home .hero-actions .button-primary { grid-column: 1 / -1; }
+  .hero-home .label-long { display: none; }
+  .hero-home .label-short { display: inline; }
+  /* Info strip: stacked rows with a thin line between them, no stray side borders. */
+  .fact-strip-inner { flex-direction: column; }
+  .fact-item { min-width: 0; padding: 14px 24px; border-right: none; border-bottom: 1px solid var(--stone-border); }
+  .fact-item:last-child { border-bottom: none; }
+  .section-tight.home-band { padding: 40px 0; }
+}
