@@ -953,6 +953,31 @@ function FeaturedSermon({ sermon }) {
   )
 }
 
+// A short letter from Pastor Dave, built from his own bio and approved for the home page.
+const WELCOME_LETTER = [
+  "I'm really glad you found us.",
+  "Maybe you've been away from church for a long time. Maybe you've never been. Maybe you're just tired and looking for something real. Whatever brought you here, you're welcome.",
+  "We're a teaching church. Every Sunday we open the Bible and walk through it together, so you can understand what God is actually saying and how it fits your everyday life. Our hope is simple: that you'd grow in your understanding of the Word, and that it would draw you closer to Jesus Christ Himself. Knowing the Bible better should lead to knowing Him better.",
+  "We also worship, pray for each other, and try our best to love people the way Jesus loves us. We're a family that walks through life together, the good weeks and the hard ones.",
+  "You don't have to clean up your past, dress a certain way, or have all the answers first. Come as you are. We're all on a journey, and we all need God's grace.",
+  "I'd love to shake your hand this Sunday at 11:00. Come find me and say hello.",
+]
+function WelcomeLetter() {
+  return (
+    <section className="section-tight">
+      <div className="container">
+        <article className="letter">
+          <div className="section-label">A note from our pastor</div>
+          <p className="letter-hello">Hey friend,</p>
+          {WELCOME_LETTER.map((t) => <p key={t.slice(0, 24)}>{t}</p>)}
+          <p className="letter-close">There's a place for you at His Place.</p>
+          <p className="letter-sign" aria-label="Pastor Dave">Pastor Dave</p>
+        </article>
+      </div>
+    </section>
+  )
+}
+
 function WelcomeVideo() {
   // A photo with a play button until someone taps it, so the page doesn't wait on the video player.
   const [playing, setPlaying] = useState(false)
@@ -1195,6 +1220,7 @@ function HomePage() {
       </section>
 
       <WelcomeVideo />
+      <WelcomeLetter />
 
       <section className="section-tight">
         <div className="container two-col">
