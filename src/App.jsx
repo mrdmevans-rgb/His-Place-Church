@@ -676,14 +676,8 @@ function useEvents() {
   return withPortal(useSheetData(EVENTS_SHEET_URL, fallbackEvents, mapEventRow), usePortalPublic('public_events', mapPortalEvent))
 }
 
-// Sermons: the Google Sheet if it has the newest message with a video, otherwise the newest
-// uploads straight from the church's YouTube channel (see api/youtube.js).
-const sheetDate = (v) => {
-  const m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/)
-  if (m) return new Date(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[1]) - 1, Number(m[2]))
-  const d = new Date(v)
-  return Number.isNaN(d.getTime()) ? null : d
-}
+// Sermons come from the Google Sheet. If it can't be reached, the newest uploads from the
+// church's YouTube channel (see api/youtube.js) fill in so the section is never empty.
 function useSermons() {
   const sheet = useSheetData(SERMONS_URL, fallbackSermons, mapSermonRow, { newestFirst: true })
   const [yt, setYt] = useState(null)
@@ -692,11 +686,10 @@ function useSermons() {
     fetch('/api/youtube').then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelled && d?.videos?.length) setYt(d.videos) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
-  if (!yt) return sheet
-  const top = sheet.status === 'loaded' ? sheet.data[0] : null
-  const topDate = top && getYouTubeId(top.youtube) ? sheetDate(top.date) : null
-  const ytDate = new Date(yt[0].published)
-  if (topDate && topDate.getTime() >= ytDate.getTime() - 2 * 86400000) return sheet
+  // The spreadsheet is the source of truth. YouTube only fills in when the sheet can't be
+  // reached, or has no sermon videos in it at all.
+  if (!yt || sheet.status === 'loading') return sheet
+  if (sheet.status === 'loaded' && sheet.data.some((x) => getYouTubeId(x.youtube))) return sheet
   return {
     status: 'loaded',
     data: yt.map((v) => ({
