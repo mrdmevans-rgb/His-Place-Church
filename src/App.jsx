@@ -908,6 +908,63 @@ function WelcomeVideo() {
 /* ------------------------------------------------------------------
    Pages
 ------------------------------------------------------------------- */
+// A slow, endless strip of church photos. It stands still for people who prefer less motion.
+const STRIP_PHOTOS = ['worship-with-the-band', 'smiles-after-service', 'kids-table-grins', 'praying-over-one-another', 'fall-cookout', 'welcome-hug', 'toddlers-dancing', 'fellowship-chat', 'stone-wall-gathering', 'child-dedication-family']
+function PhotoStrip() {
+  const list = STRIP_PHOTOS.map(photo).filter((p) => p.src)
+  if (list.length < 4) return null
+  return (
+    <section className="photo-strip" aria-label="Photos from life at His Place">
+      <div className="photo-strip-track">
+        {[...list, ...list].map((p, i) => (
+          <Link to="/photos" key={i} className="photo-strip-item" tabIndex={i < list.length ? 0 : -1} aria-hidden={i >= list.length ? 'true' : undefined}>
+            <img src={p.src} srcSet={p.srcSet} sizes="300px" alt={i < list.length ? p.alt : ''} loading="lazy" decoding="async" />
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+// Sections fade up gently as they scroll into view. Skipped for anyone who prefers less motion.
+function useReveal(key) {
+  useEffect(() => {
+    if (String(key).startsWith('/portal')) return undefined
+    if (typeof IntersectionObserver === 'undefined') return undefined
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined
+    const els = [...document.querySelectorAll('main section:not(:first-child) > .container, main .verse-band blockquote')]
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target) } })
+    }, { rootMargin: '0px 0px -8% 0px' })
+    els.forEach((el) => {
+      if (el.getBoundingClientRect().top < window.innerHeight) return
+      el.classList.add('reveal'); io.observe(el)
+    })
+    return () => { io.disconnect(); els.forEach((el) => el.classList.remove('reveal', 'is-in')) }
+  }, [key])
+}
+
+// "New here?" pill that shows once someone scrolls past the top of a page.
+function NewHereButton() {
+  const { pathname } = useLocation()
+  const [show, setShow] = useState(false)
+  const [closed, setClosed] = useState(() => { try { return sessionStorage.getItem('hp-newhere-closed') === '1' } catch { return false } })
+  useEffect(() => {
+    const on = () => setShow(window.scrollY > 520)
+    on(); window.addEventListener('scroll', on, { passive: true })
+    return () => window.removeEventListener('scroll', on)
+  }, [])
+  if (closed || ['/visit', '/join'].includes(pathname)) return null
+  return (
+    <div className={`new-here${show ? ' is-shown' : ''}`} aria-hidden={show ? undefined : 'true'}>
+      <Link to="/visit" className="new-here-link" tabIndex={show ? 0 : -1}>
+        <span className="new-here-q">New here?</span> Plan your visit <ChevronRight size={16} aria-hidden="true" />
+      </Link>
+      <button type="button" className="new-here-close" tabIndex={show ? 0 : -1} aria-label="Hide this" onClick={() => { setClosed(true); try { sessionStorage.setItem('hp-newhere-closed', '1') } catch { /* private mode */ } }}><X size={14} /></button>
+    </div>
+  )
+}
+
 function HomePage() {
   const navigate = useNavigate()
   useDocumentHead({
@@ -935,10 +992,10 @@ function HomePage() {
             <button className="button button-primary" onClick={() => navigate('/visit')}>
               Plan Your Visit <ChevronRight size={16} />
             </button>
-            <button className="button button-light" onClick={() => navigate('/sermons')}>
+            <button className="button button-ghost-light" onClick={() => navigate('/sermons')}>
               <span className="label-long">Watch the Latest Sermon</span><span className="label-short">Latest sermon</span>
             </button>
-            <a className="button button-light" href={LIVESTREAM_URL} target="_blank" rel="noopener noreferrer">
+            <a className="button button-ghost-light" href={LIVESTREAM_URL} target="_blank" rel="noopener noreferrer">
               <Radio size={16} /> <span className="label-long">Watch Live Sundays</span><span className="label-short">Watch live</span>
             </a>
           </div>
@@ -1072,7 +1129,9 @@ function HomePage() {
 
       <hr className="divider" />
 
-      <section className="section home-band">
+      <PhotoStrip />
+
+      <section className="section home-dark">
         <div className="container stack-lg">
           <div className="events-heading-row">
             <div>
@@ -2595,6 +2654,7 @@ function Footer() {
 
 export default function App() {
   const location = useLocation()
+  useReveal(location.pathname)
 
   useEffect(() => {
     if (location.hash) {
@@ -2647,6 +2707,7 @@ export default function App() {
         </Routes>
       </main>
       <Footer />
+      <NewHereButton />
       <HelperChat phone={CHURCH_PHONE} email={CONTACT_EMAIL} serviceTime={SUNDAY_SERVICE_TIME} address={CHURCH_ADDRESS} />
     </div>
   )
