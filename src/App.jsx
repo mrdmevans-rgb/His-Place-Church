@@ -92,6 +92,8 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
 ------------------------------------------------------------------- */
 const photoCaptions = {
   'worship-hands-toward-heaven': 'Hands raised toward heaven',
+  'christmas-party-plate-game': 'Drawing with plates on our heads at the Christmas party',
+  'christmas-party-plate-on-head': 'Christmas party laughs',
   'worship-room-hands-raised': 'A whole room lifting their hands',
   'worship-arms-open': 'Worship on a Sunday morning',
   'worship-how-great-thou-art': 'Singing How Great Thou Art',
@@ -112,6 +114,11 @@ const photoCaptions = {
   'word-study': 'Digging into the original Greek',
   'his-kids-hideout': 'Friends at His Kids',
   'his-kids-at-the-table': 'Learning together at His Kids',
+  'christmas-party-long-table': 'One long table at the Christmas party',
+  'christmas-party-laughs': 'Plates on heads, all in good fun',
+  'christmas-party-concentrating': 'Concentrating hard on the plate game',
+  'christmas-party-cookies': 'Christmas cookies',
+  'christmas-party-little-one': 'The littlest guest at the Christmas party',
   'worship-arm-lifted-high': 'An arm lifted high in praise',
   'worship-open-hands': 'Open hands in worship',
   'worship-shoulder-to-shoulder': 'Shoulder to shoulder in worship',
@@ -1685,7 +1692,7 @@ const STORY = [
   { title: 'We pray for one another', text: "Nobody here has to carry their burdens alone. You'll see people sit down beside someone, put a hand on a shoulder, and pray.", photos: ['praying-for-one-another', 'worship-shoulder-to-shoulder'] },
   { title: 'We make room for kids', text: 'His Kids is a safe, happy place where kids learn about Jesus, make crafts, and make friends.', photos: ['his-kids-i-love-god', 'his-kids-say-hi', 'his-kids-and-leaders'] },
   { title: 'We serve our neighbors', text: 'Faith shows up in what we do. This Christmas we filled carts with gifts for kids in foster care.', photos: ['foster-care-team', 'foster-care-checkout', 'foster-care-overflowing-cart', 'foster-care-gifts-gathered'] },
-  { title: 'We do life together', text: "Church is more than an hour on Sunday. We gather around tables, serve behind the scenes, and walk through life as a family.", photos: ['around-the-table', 'serving-behind-the-scenes'] },
+  { title: 'We do life together', text: "Church is more than an hour on Sunday. We gather around tables, laugh together at the Christmas party, serve behind the scenes, and walk through life as a family.", photos: ['christmas-party-plate-game', 'christmas-party-plate-on-head', 'christmas-party-long-table', 'around-the-table'] },
 ]
 function OurStory() {
   return (
