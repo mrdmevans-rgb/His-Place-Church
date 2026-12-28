@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Sparkles, BookOpen, Heart, MessageCircleQuestion, CalendarHeart, HandHelping, Users, BookMarked, Soup, X, Dumbbell } from 'lucide-react'
+import { BookOpen, Heart, CalendarHeart, BookMarked, X } from 'lucide-react'
 import { supabase, friendlyError, isLoginId } from '../supabase'
 import { Badge, Empty, Notice, PageHead, fmtDate, fmtDateTime, today, useMe, usePeople, usePortal } from '../ui'
 import { Celebrations } from './Community'
@@ -43,17 +43,12 @@ export function ConductGate({ children }) {
   )
 }
 
+// Just the four places people go most. Everything else is one tap away in the menu.
 const TILES = [
-  ['/portal/study', 'Bible study library', BookOpen],
   ['/portal/read', 'Read together', BookMarked],
   ['/portal/pray', 'Prayer wall', Heart],
-  ['/portal/praise', 'Praise reports', Sparkles],
-  ['/portal/ask', 'Ask the Pastor', MessageCircleQuestion],
+  ['/portal/study', 'Bible study', BookOpen],
   ['/portal/gatherings', 'Gatherings', CalendarHeart],
-  ['/portal/care', 'Care calendar', Soup],
-  ['/portal/help', 'Help board', HandHelping],
-  ['/portal/directory', 'Directory', Users],
-  ['/portal/fitness', 'Fitness app', Dumbbell],
 ]
 
 // Remembers a small "not now" on this device only. Never blocks the page if storage is off.
@@ -125,19 +120,19 @@ export default function MemberHome() {
   return (
     <>
       <PageHead title={`Welcome${first ? `, ${first}` : ''}`} intro="Your His Place family, all week long." />
-      <div className="m-tiles">{TILES.map(([to, label, Icon]) => <Link key={to} to={to} className="m-tile"><Icon size={22} aria-hidden="true" /><span>{label}</span></Link>)}</div>
-      {d && !d.emailChosen && !isLoginId(me.profile.email) && <div className="p-card m-email-nudge"><strong>Get email updates?</strong> Choose emails for the weekly reading, new discussions, prayer needs, and more. <Link to="/portal/account#email-updates">Choose your emails</Link></div>}
+      <div className="m-tiles m-tiles-4">{TILES.map(([to, label, Icon]) => <Link key={to} to={to} className="m-tile"><Icon size={22} aria-hidden="true" /><span>{label}</span></Link>)}</div>
       {d?.answered.length > 0 && <Notice tone="success">The pastor has answered your question. <Link to="/portal/ask">Read the answer</Link></Notice>}
-      <PrayerListAsk />
-      {d && !d.prayedThisWeek && (me.profile.pray_listed || me.profile.pray_asked_at) && <WeeklyPrayAsk />}
-      <FitChallenge />
-      {d && !d.startedDevo && <DevotionalsCard />}
+      {/* Invitations and suggestions take turns: only the first one that applies shows (see .m-one-at-a-time).
+          Saying yes, no, or closing one brings up the next another day. */}
+      <div className="m-one-at-a-time">
+        {d && !d.emailChosen && !isLoginId(me.profile.email) && <div className="p-card m-email-nudge"><strong>Get email updates?</strong> Choose emails for the weekly reading, new discussions, prayer needs, and more. <Link to="/portal/account#email-updates">Choose your emails</Link></div>}
+        <PrayerListAsk />
+        {d && !d.prayedThisWeek && (me.profile.pray_listed || me.profile.pray_asked_at) && <WeeklyPrayAsk />}
+        <FitChallenge />
+        {d && !d.startedDevo && <DevotionalsCard />}
+        <InviteNudge />
+      </div>
       <ForYou />
-      <NewMembers />
-      <PrayForOne />
-      <SermonFollowup />
-      <MemoryVerseCard />
-      <DailyQuestion />
       {!d ? <p className="p-muted">Loading...</p> : <>
       <div className="p-dash-grid">
         <div className="p-card">
@@ -177,8 +172,13 @@ export default function MemberHome() {
         </div>
       )}
       </>}
+      <h2 className="m-home-sub">A few minutes for today</h2>
+      <PrayForOne />
+      <MemoryVerseCard />
+      <DailyQuestion />
+      <SermonFollowup />
+      <NewMembers />
       <Celebrations compact />
-      <InviteNudge />
     </>
   )
 }
