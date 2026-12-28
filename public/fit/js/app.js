@@ -5716,6 +5716,8 @@
       <svg viewBox="0 0 ${W} ${H + 2}" preserveAspectRatio="none" role="img" aria-label="${esc(label)} per day"><line x1="0" y1="${H + 1}" x2="${W}" y2="${H + 1}" stroke="var(--line)" stroke-width="1"/>${bars}</svg>
       <div class="row between tiny muted"><span>${fmt(series[0].day)}</span><span>${fmt(series[n - 1].day)}</span></div></div>`;
   }
+  // Takes the button's place for a week after a note goes out.
+  const notedTag = q => `<span class="tiny muted" style="text-align:right;max-width:150px">Note sent ${fmtDate(q.noted)}. You can send another ${fmtDate(q.again)}.</span>`;
   function checkIn(btn) {
     const id = Number(btn.dataset.checkin), full = btn.dataset.name || "", first = full.trim().split(/\s+/)[0] || "friend";
     const notes = Coach.checkins(first, true);
@@ -5727,7 +5729,7 @@
       $("#cksend", bg).onclick = async () => {
         const body = $("#ckbody", bg).value.trim(); if (body.length < 2) return toast("Write a short note first.");
         $("#cksend", bg).disabled = true;
-        try { const r = await api("admin_checkin", { id, body }); close(); toast(r.via === "push" ? "Sent. It'll pop up on their phone." : "Sent by email."); btn.disabled = true; btn.textContent = "Sent"; }
+        try { const r = await api("admin_checkin", { id, body }); close(); toast(r.via === "push" ? "Sent. It'll pop up on their phone." : "Sent by email."); btn.outerHTML = notedTag(r); }
         catch (e) { $("#cksend", bg).disabled = false; toast(e.message); }
       };
     });
@@ -5854,7 +5856,7 @@
         ${tile(r.community.comments, "group comments")}${tile(r.community.msgs, "partner messages")}${tile(r.community.joined, "challenge sign ups")}
         ${tile(r.community.stories, "stories shared")}${tile(r.install, "people viewed install steps")}</div></div>
       <div class="card"><h3>Haven't been on in 2 weeks (${r.quiet.length})</h3>
-        ${r.quiet.length ? `<p class="small muted" style="margin-top:-4px">A short note from you can mean a lot. Check in sends it as a notification, or by email if that's all they have.</p><ul class="list">${r.quiet.map(q => `<li class="row between" style="gap:10px"><div class="grow"><b class="small">${esc(q.display)}</b> <span class="tiny muted">@${esc(q.username)}</span><div class="tiny muted">Last on ${esc(ago(q.last_seen))}</div></div>${q.push || q.email ? `<button class="btn small" data-checkin="${q.id}" data-name="${esc(q.display)}">Check in</button>` : `<span class="tiny muted" style="text-align:right;max-width:120px">No reminders or email yet</span>`}</li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Everyone's been on in the last two weeks.</p>`}</div>
+        ${r.quiet.length ? `<p class="small muted" style="margin-top:-4px">A short note from you can mean a lot. Check in sends it as a notification, or by email if that's all they have. After you send one, there's a week's wait before the next.</p><ul class="list">${r.quiet.map(q => `<li class="row between" style="gap:10px"><div class="grow"><b class="small">${esc(q.display)}</b> <span class="tiny muted">@${esc(q.username)}</span><div class="tiny muted">Last on ${esc(ago(q.last_seen))}</div></div>${q.again ? notedTag(q) : q.push || q.email ? `<button class="btn small" data-checkin="${q.id}" data-name="${esc(q.display)}">Check in</button>` : `<span class="tiny muted" style="text-align:right;max-width:120px">No reminders or email yet</span>`}</li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Everyone's been on in the last two weeks.</p>`}</div>
       <p class="tiny muted">Counts are people and totals only. Nobody's weight, posts, or devotional reading is tracked by name here.</p>`;
     $$("[data-checkin]").forEach(b => b.onclick = () => checkIn(b));
     $$(".chart").forEach(c => { const tip = $(".ctip", c); $$(".bhit", c).forEach(g => { const show = () => { tip.textContent = g.dataset.tip; $$(".bhit.on", c).forEach(x => x.classList.remove("on")); g.classList.add("on"); }; g.addEventListener("mouseenter", show); g.addEventListener("click", show); }); });
@@ -6897,7 +6899,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 100</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 101</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
