@@ -91,6 +91,8 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
    Optional: add a caption below using the file name (without .jpg).
 ------------------------------------------------------------------- */
 const photoCaptions = {
+  'worship-hands-toward-heaven': 'Hands raised toward heaven',
+  'worship-room-hands-raised': 'A whole room lifting their hands',
   'worship-arms-open': 'Worship on a Sunday morning',
   'worship-how-great-thou-art': 'Singing How Great Thou Art',
   'sermon-on-the-mount': 'Preaching through the Sermon on the Mount',
@@ -110,6 +112,8 @@ const photoCaptions = {
   'word-study': 'Digging into the original Greek',
   'his-kids-hideout': 'Friends at His Kids',
   'his-kids-at-the-table': 'Learning together at His Kids',
+  'worship-arm-lifted-high': 'An arm lifted high in praise',
+  'worship-open-hands': 'Open hands in worship',
   'worship-shoulder-to-shoulder': 'Shoulder to shoulder in worship',
   'lamp-in-the-room': 'The lamp\'s first assignment is the room you\'re in',
   'praying-hand-on-back': 'A hand on the back and a prayer',
@@ -1673,7 +1677,7 @@ function PlanVisitForm() {
 
 // Our story in six short chapters, told with real photos from Sundays and outreach.
 const STORY = [
-  { title: 'We worship', text: "Sunday mornings start with worship. Hands raised or hands in pockets, everyone's welcome to sing.", photos: ['worship-how-great-thou-art', 'worship-arms-open', 'worship-open-arms'] },
+  { title: 'We worship', text: "Sunday mornings start with worship. Hands raised or hands in pockets, everyone's welcome to sing.", photos: ['worship-hands-toward-heaven', 'worship-room-hands-raised', 'worship-how-great-thou-art', 'worship-arm-lifted-high'] },
   { title: 'We open the Bible', text: "Every message is taught straight from Scripture. Lately that's meant walking through the Sermon on the Mount, sometimes right down to the original Greek.", photos: ['sermon-on-the-mount', 'teaching-the-beatitudes', 'word-study'] },
   { title: 'We pray for one another', text: "Nobody here has to carry their burdens alone. You'll see people sit down beside someone, put a hand on a shoulder, and pray.", photos: ['praying-for-one-another', 'worship-shoulder-to-shoulder'] },
   { title: 'We make room for kids', text: 'His Kids is a safe, happy place where kids learn about Jesus, make crafts, and make friends.', photos: ['his-kids-i-love-god', 'his-kids-say-hi', 'his-kids-and-leaders'] },
