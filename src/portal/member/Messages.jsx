@@ -2,9 +2,11 @@
 // Leaders, pastors, and admins can start a conversation with anyone in the portal.
 // Members can reply to a leader who has written to them.
 // Only the two people in a conversation can read it (see migration 0045).
+// Each person can archive or delete a conversation in their own inbox (0047); the other
+// person keeps their copy.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Mail, Send } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Archive, ArchiveRestore, ArrowLeft, Mail, Send, Trash2 } from 'lucide-react'
 import { supabase, friendlyError, notify } from '../supabase'
 import { tellMessage } from '../push'
 import { Badge, Empty, Notice, PageHead, fmtDate, useMe, usePeople } from '../ui'
@@ -41,13 +43,30 @@ function PersonPicker({ onPick, onCancel }) {
   )
 }
 
-function Thread({ other, msgs, reload }) {
+function Thread({ other, msgs, archived, reload }) {
   const me = useMe()
   const { name } = usePeople()
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState({ tone: '', text: '' })
   const endRef = useRef(null)
+  const navigate = useNavigate()
+  const setInbox = async (fields, note) => {
+    setMsg({ tone: '', text: '' })
+    const { error } = await supabase.from('dm_inbox').upsert({ other, ...fields }, { onConflict: 'owner,other' })
+    if (error) return setMsg({ tone: 'error', text: friendlyError(error) })
+    reload()
+    navigate(`/portal/messages${note ? `?note=${note}` : ''}`)
+  }
+  const archive = () => setInbox({ archived_at: new Date().toISOString() }, 'archived')
+  const unarchive = () => setInbox({ archived_at: null }, 'restored')
+  const remove = async () => {
+    if (!window.confirm(`Delete this conversation with ${theirName}? It will be gone from your messages for good. ${theirName} keeps their copy.`)) return
+    // Mark anything unread as read first, so it doesn't linger in the unread count.
+    await supabase.from('direct_messages').update({ read_at: new Date().toISOString() }).eq('recipient', me.profile.id).eq('sender', other).is('read_at', null)
+    window.dispatchEvent(new Event(MESSAGES_READ))
+    setInbox({ cleared_before: new Date().toISOString(), archived_at: null }, 'deleted')
+  }
   const theirName = name(other) || 'this person'
   const canWrite = me.isStaff || msgs.some((m) => m.sender === other)
   const unread = msgs.filter((m) => m.recipient === me.profile.id && !m.read_at).length
@@ -78,6 +97,14 @@ function Thread({ other, msgs, reload }) {
     <div className="p-card m-dm-thread">
       <div className="p-item-head">
         <Link to="/portal/messages" className="m-dm-back"><ArrowLeft size={16} aria-hidden="true" /> All messages</Link>
+        {msgs.length > 0 && (
+          <div className="m-dm-tools">
+            {archived
+              ? <button type="button" className="button button-secondary" onClick={unarchive}><ArchiveRestore size={15} aria-hidden="true" /> Move to inbox</button>
+              : <button type="button" className="button button-secondary" onClick={archive}><Archive size={15} aria-hidden="true" /> Archive</button>}
+            <button type="button" className="button button-secondary" onClick={remove}><Trash2 size={15} aria-hidden="true" /> Delete</button>
+          </div>
+        )}
       </div>
       <h2 className="p-card-title">{name(other) || 'Conversation'}</h2>
       <p className="p-small p-muted">Only you and {theirName} can see this conversation.</p>
@@ -120,14 +147,20 @@ export default function Messages() {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   const [picking, setPicking] = useState(false)
+  const [inbox, setInbox] = useState({})
+  const [showArchived, setShowArchived] = useState(false)
+  const note = params.get('note')
 
   const load = useCallback(async () => {
     const { data, error: err } = await supabase.from('direct_messages').select('id, sender, recipient, body, read_at, created_at').order('created_at', { ascending: true }).limit(3000)
+    const { data: box } = await supabase.from('dm_inbox').select('other, archived_at')
+    setInbox(Object.fromEntries((box || []).map((b) => [b.other, b])))
     setRows(data || [])
     setError(err ? friendlyError(err) : '')
   }, [])
   useEffect(() => { load() }, [load])
   useEffect(() => { setPicking(false) }, [other])
+  useEffect(() => { if (note) setShowArchived(false) }, [note]) // after archive, restore, or delete, show the inbox
 
   const convos = useMemo(() => {
     const by = {}
@@ -137,8 +170,16 @@ export default function Messages() {
       c.last = m
       if (m.recipient === me.profile.id && !m.read_at) c.unread++
     }
+    // Archived until a newer message comes in.
+    for (const c of Object.values(by)) {
+      const a = inbox[c.other]?.archived_at
+      c.archived = !!a && new Date(a) >= new Date(c.last.created_at)
+    }
     return Object.values(by).sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at))
-  }, [rows, me.profile.id])
+  }, [rows, inbox, me.profile.id])
+  const archivedCount = convos.filter((c) => c.archived).length
+  const shown = convos.filter((c) => c.archived === showArchived)
+  const notes = { archived: 'Archived. A new message will bring it back to your inbox.', restored: 'Moved back to your inbox.', deleted: 'Deleted from your messages.' }
 
   const intro = me.isStaff
     ? 'Private messages between you and one person. Only the two of you can see a conversation, not other leaders or admins.'
@@ -147,7 +188,8 @@ export default function Messages() {
   if (rows === null) return <><PageHead title="Messages" intro={intro} /><p className="p-muted">Loading...</p></>
   if (other) {
     const msgs = rows.filter((m) => m.sender === other || m.recipient === other)
-    return <><PageHead title="Messages" intro={intro} /><Notice tone="error">{error}</Notice><Thread other={other} msgs={msgs} reload={load} /></>
+    const archived = convos.some((c) => c.other === other && c.archived)
+    return <><PageHead title="Messages" intro={intro} /><Notice tone="error">{error}</Notice><Thread other={other} msgs={msgs} archived={archived} reload={load} /></>
   }
   return (
     <>
@@ -155,12 +197,20 @@ export default function Messages() {
         {me.isStaff && !picking && <button className="button button-primary" onClick={() => setPicking(true)}><Mail size={16} aria-hidden="true" /> New message</button>}
       </PageHead>
       <Notice tone="error">{error}</Notice>
+      {notes[note] && <Notice tone="success">{notes[note]}</Notice>}
       {picking && <PersonPicker onPick={(id) => setParams({ with: id })} onCancel={() => setPicking(false)} />}
       <div className="p-card">
-        <h2 className="p-card-title">Conversations</h2>
-        {convos.length === 0 ? (
-          <Empty>{me.isStaff ? 'No messages yet. Tap New message to write to someone.' : 'No messages yet. When a church leader writes to you, it will show up here.'}</Empty>
-        ) : convos.map((c) => (
+        <div className="p-item-head">
+          <h2 className="p-card-title">{showArchived ? 'Archived' : 'Conversations'}</h2>
+          {(archivedCount > 0 || showArchived) && (
+            <button type="button" className="button button-secondary m-dm-switch" onClick={() => setShowArchived(!showArchived)}>
+              {showArchived ? 'Back to inbox' : `Archived (${archivedCount})`}
+            </button>
+          )}
+        </div>
+        {shown.length === 0 ? (
+          <Empty>{showArchived ? 'Nothing archived.' : convos.length ? 'Your inbox is empty. Archived conversations are tucked away above.' : me.isStaff ? 'No messages yet. Tap New message to write to someone.' : 'No messages yet. When a church leader writes to you, it will show up here.'}</Empty>
+        ) : shown.map((c) => (
           <Link key={c.other} to={`/portal/messages?with=${c.other}`} className={`m-dm-convo${c.unread ? ' unread' : ''}`}>
             <div className="p-item-head">
               <strong>{name(c.other) || 'Someone'}</strong>

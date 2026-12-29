@@ -838,6 +838,28 @@ check('a member cannot see the holding bucket', lambda: sql("select count(*) fro
 check('a leader cannot write to the public photo bucket', lambda: sql("insert into storage.objects (bucket_id, name) values ('site-photos', 'x/y.jpg')", as_user=WORSHIP), 'denied')
 check('an admin can write to the public photo bucket', lambda: sql("insert into storage.objects (bucket_id, name) values ('site-photos', %s)", (f"{uuid.uuid4().hex}.jpg",), as_user=ADMIN), 'ok')
 
+
+# ---------------- message archive and delete (0047) ----------------
+dm_count = lambda who, other: sql("select count(*) from public.direct_messages where sender = %s or recipient = %s", (other, other), as_user=who)[0][0]
+before_mem = dm_count(MEM, WORSHIP)
+before_lead = dm_count(WORSHIP, MEM)
+check('there are messages to work with', lambda: before_mem > 0 and before_lead > 0, lambda r: r)
+check('a member can archive a conversation', lambda: sql("insert into public.dm_inbox (other, archived_at) values (%s, now())", (WORSHIP,), as_user=MEM), 'ok')
+check('archiving hides nothing', lambda: dm_count(MEM, WORSHIP), lambda n: n == before_mem)
+check('a member can unarchive', lambda: sql("update public.dm_inbox set archived_at = null where other = %s", (WORSHIP,), as_user=MEM), lambda n: n == 1)
+check("nobody can see someone else's inbox settings", lambda: sql("select count(*) from public.dm_inbox where owner = %s", (MEM,), as_user=WORSHIP), lambda r: r[0][0] == 0)
+check("nobody can write someone else's inbox settings", lambda: sql("insert into public.dm_inbox (owner, other, cleared_before) values (%s, %s, now())", (MEM, ADMIN), as_user=WORSHIP) and sql("select count(*) from public.dm_inbox where owner = %s and other = %s", (MEM, ADMIN)), lambda r: r[0][0] == 0)
+check('anon cannot touch inbox settings', lambda: sql("select count(*) from public.dm_inbox", anon=True), 'denied')
+check('a member can delete a conversation', lambda: sql("update public.dm_inbox set cleared_before = now() where other = %s", (WORSHIP,), as_user=MEM), lambda n: n == 1)
+check('the deleted messages are gone from their view', lambda: dm_count(MEM, WORSHIP), lambda n: n == 0)
+check('the leader still has their copy', lambda: dm_count(WORSHIP, MEM), lambda n: n == before_lead)
+check('a delete cannot be undone', lambda: sql("update public.dm_inbox set cleared_before = null where other = %s", (WORSHIP,), as_user=MEM), 'denied')
+check('a delete cannot be moved back in time', lambda: sql("update public.dm_inbox set cleared_before = '2000-01-01' where other = %s", (WORSHIP,), as_user=MEM) and sql("select cleared_before > now() - interval '1 minute' from public.dm_inbox where owner = %s and other = %s", (MEM, WORSHIP)), lambda r: r == [(True,)])
+sql("insert into public.direct_messages (recipient, body) values (%s, 'A new note after the delete')", (MEM,), as_user=WORSHIP)
+check('a new message after a delete shows up', lambda: sql("select body from public.direct_messages where sender = %s and recipient = %s", (WORSHIP, MEM), as_user=MEM), lambda r: r == [('A new note after the delete',)])
+check('the member can still reply after a delete', lambda: sql("insert into public.direct_messages (recipient, body) values (%s, 'Thanks')", (WORSHIP,), as_user=MEM), 'ok')
+check('messages still cannot be deleted outright', lambda: sql("delete from public.direct_messages where recipient = %s", (MEM,), as_user=MEM), 'denied')
+
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail else ''))

@@ -611,6 +611,9 @@
 .m-dm-snippet { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--ink-faint); font-size: 14px; }
 .m-dm-convo.unread .m-dm-snippet span:first-child { color: var(--ink); font-weight: 600; }
 .m-dm-back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.m-dm-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.m-dm-thread > .p-item-head { margin-bottom: 12px; }
+.m-dm-tools .button, .m-dm-switch { padding: 6px 12px; font-size: 14px; min-height: 0; display: inline-flex; align-items: center; gap: 6px; }
 .m-dm-list { display: flex; flex-direction: column; gap: 12px; margin: 14px 0; max-height: 60vh; overflow-y: auto; padding: 4px 2px; }
 .m-dm-msg { max-width: 82%; align-self: flex-start; }
 .m-dm-msg.mine { align-self: flex-end; text-align: right; }
