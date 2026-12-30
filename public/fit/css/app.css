@@ -603,6 +603,14 @@ table.pgrid { display: table; width: 100%; border-collapse: collapse; margin-top
 /* Weight suggestion on each exercise */
 .wtip { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 9px 11px; border-radius: 12px; background: var(--card2); font-size: .86rem; color: var(--text); }
 .wtip svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--accent); }
+.firstw { margin-top: 10px; }
+.firstw .feelbtns { margin-top: 6px; }
+.timer:has(.tfit .feelbtns) { gap: 12px; }
+.timer:has(.tfit .feelbtns) .tring, .timer:has(.tfit .feelbtns) .tring svg { width: 68px; height: 68px; }
+.timer:has(.tfit .feelbtns) .tring b { font-size: 1.05rem; }
+.timer .tfit .feelbtns button { min-width: 0; padding: 6px 2px; }
+html.ts2 .timer .tfit .feelbtns, html.ts3 .timer .tfit .feelbtns { flex-direction: column; }
+html.ts2 .timer .tfit .feelbtns button, html.ts3 .timer .tfit .feelbtns button { flex: none; }
 .wtip.up { background: color-mix(in srgb, var(--accent) 14%, var(--card2)); }
 :root[data-theme="light"] .swatch i svg { color: #fff; }
 
