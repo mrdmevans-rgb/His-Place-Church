@@ -264,6 +264,16 @@ export default async function handler(req, res) {
     }))
     return sent
   }
+  // The first time somebody ever logs something, the admins hear about it once, so they can say well done.
+  async function firstOne(u, data) {
+    const { error } = await db.from('fit_config').insert({ key: 'first:' + u.id, value: new Date().toISOString() })
+    if (error) return
+    const did = Array.isArray(data.sessions) && data.sessions.length ? 'finished a first workout' : 'logged a first activity'
+    const day = localNow('America/New_York').iso
+    const last = (await run(db.from('fit_push_log').select('day').eq('user_id', u.id).eq('kind', 'checkin').order('day', { ascending: false }).limit(1)))[0]?.day
+    const wait = last && day < addDays(last, NOTE_WAIT) ? `You wrote them on ${niceDay(last)}, so you can send another note on ${niceDay(addDays(last, NOTE_WAIT))}.` : 'A quick well done from you could mean a lot. Tap to write them.'
+    await pushTo(await adminIds(), { title: `${u.display} ${did}`, body: wait, url: '/fit/#/admin', tag: 'first' + u.id }, 'admin')
+  }
   // Removes a member and everything tied to them. Groups they own pass to the longest standing other member.
   async function removeUser(id) {
     const owned = await run(db.from('fit_groups').select('id').eq('owner_id', id))
@@ -272,6 +282,8 @@ export default async function handler(req, res) {
       if (next.length) await run(db.from('fit_groups').update({ owner_id: next[0].user_id }).eq('id', g.id))
       else await run(db.from('fit_groups').delete().eq('id', g.id))
     }
+    const notes = (await run(db.from('fit_feedback').select('id').eq('user_id', id))).map((r) => 're:' + r.id)
+    await run(db.from('fit_config').delete().in('key', ['note:' + id, 'first:' + id, ...notes]))
     await run(db.from('fit_users').delete().eq('id', id))
   }
   // Easy to read aloud or text: two words and four digits, like river-strong-4821.
@@ -595,12 +607,26 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
   // which can't be opened from a link. Each link works up to 3 times until it expires.
   const SITE = (process.env.SITE_URL || 'https://www.hpcchurch.church').replace(/\/$/, '')
   const LINK_USES = 3, CODE_TRIES = 5
-  async function makeLink(uid, by, hours) {
+  async function makeLink(uid, by, hours, noCode) {
     const token = randomBytes(24).toString('hex')
-    const code = String(randomInt(100000, 1000000))
+    const code = noCode ? randomBytes(24).toString('hex') : String(randomInt(100000, 1000000))
     await run(db.from('fit_login_links').insert({ user_id: uid, token: sha(token), code: sha(uid + ':' + code), made_by: by, expires_at: new Date(Date.now() + hours * 36e5).toISOString() }))
     if (Math.random() < 0.05) await db.from('fit_login_links').delete().lt('expires_at', new Date(Date.now() - 864e5).toISOString())
     return { link: `${SITE}/fit/?login=${token}`, code }
+  }
+  // The button in an email that's only for one person. It signs them in for a week, since the browser their email opens in often isn't
+  // the one they signed up with. If the link can't be made, the button still opens the app.
+  async function mailAct(uid, label, to) {
+    const dest = '&to=' + (to || 'today')
+    try { return { label, href: (await makeLink(uid, 'admin', 168, true)).link + dest } } catch (e) { console.error('email link:', e?.message || e); return { label, href: `${SITE}/fit/${to ? '#/' + to : ''}` } }
+  }
+  // The last thing an admin wrote to somebody, so they can answer it in the app and the admin can see what they're answering.
+  const noteOf = async (uid) => { try { const c = await run(db.from('fit_config').select('value').eq('key', 'note:' + uid).maybeSingle()); return c ? JSON.parse(c.value) : null } catch (e) { return null } }
+  const noteSet = async (uid, n) => { try { await run(db.from('fit_config').upsert({ key: 'note:' + uid, value: JSON.stringify(n) }, { onConflict: 'key' })) } catch (e) { console.error('note:', e?.message || e) } }
+  const noteFresh = (n) => !!n && Date.now() - n.at < 30 * 864e5
+  async function answering(ids) {
+    if (!ids.length) return {}
+    try { return Object.fromEntries((await run(db.from('fit_config').select('key, value').in('key', ids.map((i) => 're:' + i)))).map((r) => [r.key.slice(3), r.value])) } catch (e) { return {} }
   }
   async function findLink(token) {
     if (!/^[a-f0-9]{48}$/.test(String(token || ''))) return null
@@ -675,22 +701,23 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
   // One row per person per day per kind, so it counts people, not clicks. Never blocks the real request.
   const ACT_KINDS = new Set(['open', 'devo', 'share', 'install', 'prayerwalk', 'print'])
   // An encouragement email in the app's colors, with a one tap way to stop them.
-  function coachEmail(t, title, body, personal) {
+  function coachEmail(t, title, body, personal, act) {
+    const go = act || { label: 'Open Renewed Strength', href: `${SITE}/fit/` }
     const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
     const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
     const off = `${SITE}/api/fit?a=mail_off&u=${t.id}&k=${mailKey(t.id)}`
-    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'account' ? "You got this because this address was used for a Renewed Strength account. If that wasn't you, you can ignore it." : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'challenge' ? "You got this because you joined a church challenge and reminders aren't turned on in the app." : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
+    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'account' ? "You got this because this address was used for a Renewed Strength account. If that wasn't you, you can ignore it." : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'challenge' ? "You got this because you joined a church challenge and reminders aren't turned on in the app." : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone who helps run Renewed Strength wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
     return {
       from: `Renewed Strength <${addr}>`, to: [t.email], subject: title,
       headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-      html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:20px;color:#222"><h2 style="margin:0 0 12px">${e(title)}</h2><p style="font-size:16px;line-height:1.5">${e(body).replace(/\n/g, '<br>')}</p><p style="margin:22px 0"><a href="${SITE}/fit/" style="background:#9be15d;color:#111;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Open Renewed Strength</a></p><p style="color:#777;font-size:12px;line-height:1.5">${why} <a href="${off}" style="color:#777">Stop encouragement emails</a>.</p></div>`,
-      text: `${title}\n\n${body}\n\nOpen Renewed Strength: ${SITE}/fit/\n\n${why}\nStop encouragement emails: ${off}`
+      html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:20px;color:#222"><h2 style="margin:0 0 12px">${e(title)}</h2><p style="font-size:16px;line-height:1.5">${e(body).replace(/\n/g, '<br>')}</p><p style="margin:22px 0"><a href="${go.href}" style="background:#9be15d;color:#111;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">${e(go.label)}</a></p><p style="color:#777;font-size:12px;line-height:1.5">${why} <a href="${off}" style="color:#777">Stop encouragement emails</a>.</p></div>`,
+      text: `${title}\n\n${body}\n\n${go.label}: ${go.href}\n\n${why}\nStop encouragement emails: ${off}`
     }
   }
 
   // Account news somebody is waiting on: we got your sign up, you're in, this address works. A mail hiccup never blocks the request.
-  async function hello(t, title, body) {
-    try { return (await sendEmails([coachEmail(t, title, body, 'account')])).sent || 0 } catch (e) { console.error('account email:', e?.message || e); return 0 }
+  async function hello(t, title, body, label) {
+    try { return (await sendEmails([coachEmail(t, title, body, 'account', label ? await mailAct(t.id, label) : null)])).sent || 0 } catch (e) { console.error('account email:', e?.message || e); return 0 }
   }
 
   // Each day is counted on the person's own calendar, not London's.
@@ -733,7 +760,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const inviter = ref && ref !== username ? await run(db.from('fit_users').select('id, display').eq('username', ref).eq('status', 'approved').eq('suspended', false).maybeSingle()) : null
         if (inviter) await db.from('fit_config').upsert({ key: 'invite:' + u.id, value: String(inviter.id) }, { onConflict: 'key' })
         await pushTo(await adminIds(), { title: 'New sign up waiting', body: `${display} (@${username}) asked to join Renewed Strength.${inviter ? ` ${inviter.display} invited them.` : ''}`, url: '/fit/#/admin', tag: 'signup' }, 'admin').catch(() => {})
-        await hello({ id: u.id, email }, 'We got your sign up', `Hi ${display}. Thanks for signing up for Renewed Strength. Your username is ${username}. You don't have to wait to get started. You can build your plan and start working out right now. Somebody will look over your account soon, and we'll email you as soon as you're approved. That's when partners, the forum, and groups open up.`)
+        await hello({ id: u.id, email }, 'We got your sign up', `Hi ${display}. Thanks for signing up for Renewed Strength. Your username is ${username}. You don't have to wait to get started. You can build your plan and start working out right now. Somebody will look over your account soon, and we'll email you as soon as you're approved. That's when partners, the forum, and groups open up.`, 'Get started')
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u) })
       }
       // Something broke on a phone. It comes in without a sign in on purpose, so there's no way to tell whose it was.
@@ -795,14 +822,15 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           const f = await run(db.from('fit_feedback').select('id, body, reply, replied_by').eq('user_id', u.id).eq('reply_seen', false).not('reply', 'is', null).order('replied_at', { ascending: false }).limit(1))
           if (f.length) {
             const by = f[0].replied_by ? await run(db.from('fit_users').select('display').eq('id', f[0].replied_by).maybeSingle()) : null
-            reply = { id: f[0].id, body: f[0].body, reply: f[0].reply, from: by?.display || 'Your church' }
+            reply = { id: f[0].id, body: f[0].body, reply: f[0].reply, from: by?.display || 'Dave' }
           }
         } catch (e) { }
         try {
           const q = u.status === 'approved' && !u.suspended ? await openPoll() : null
           if (q && !(await run(db.from('fit_poll_answers').select('choice').eq('poll_id', q.id).eq('user_id', u.id).maybeSingle()))) poll = { id: q.id, question: q.question, options: q.options }
         } catch (e) { }
-        return json(res, 200, { user: publicUser(u), has_email: r && r.email ? 1 : 0, announce, reply, poll })
+        const n = await noteOf(u.id), note = noteFresh(n) && !n.seen ? { from: n.from, body: n.body, at: n.at } : null
+        return json(res, 200, { user: publicUser(u), has_email: r && r.email ? 1 : 0, announce, reply, poll, note })
       }
       case 'update_me': {
         const u = await auth()
@@ -845,6 +873,8 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const at = new Date()
         const stats = cleanStats(b.stats)
         await run(db.from('fit_users').update({ app_data: data, app_data_at: at.toISOString(), ...(stats ? { stats } : {}), ...(b.tz ? { tz: clean(b.tz, 60) } : {}) }).eq('id', u.id))
+        const any = (d) => ['sessions', 'activities'].some((k) => Array.isArray(d?.[k]) && d[k].length > 0)
+        if (!u.is_admin && !any(row.app_data) && any(data)) await firstOne(u, data).catch((e) => console.error('first one:', e?.message || e))
         return json(res, 200, { ok: true, at: at.getTime() })
       }
       case 'create_group': {
@@ -1064,9 +1094,9 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const both = asked.length === 2
         await run(db.from('fit_partners').insert({ a_id: lo, b_id: hi, requested_by: one.id, ...(both ? { status: 'active' } : {}) }))
         await run(db.from('fit_config').delete().in('key', both ? ['match:' + one.id, 'match:' + two.id] : ['match:' + one.id]))
-        if (both) await pushTo([one.id, two.id], { title: 'You have an accountability partner', body: 'The church paired you up. Go say hello.', url: '/fit/#/partners', tag: 'partner' })
+        if (both) await pushTo([one.id, two.id], { title: 'You have an accountability partner', body: 'We paired you up. Go say hello.', url: '/fit/#/partners', tag: 'partner' })
         else {
-          await pushTo([two.id], { title: 'Accountability partner request', body: `${one.display} is looking for a partner, and the church thought of you.`, url: '/fit/#/partners', tag: 'partner' })
+          await pushTo([two.id], { title: 'Accountability partner request', body: `${one.display} is looking for a partner, and we thought of you.`, url: '/fit/#/partners', tag: 'partner' })
           await pushTo([one.id], { title: 'We found you a partner', body: `We asked ${two.display}. You'll hear as soon as they answer.`, url: '/fit/#/partners', tag: 'partner' })
         }
         return json(res, 200, { ok: true, active: both, display: two.display })
@@ -1295,9 +1325,14 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const stuck = members.filter((m) => !m.suspended && !m.is_admin).map((m) => { const x = logBy[m.id] || {}
           return { id: m.id, display: m.display, username: m.username, created: unix(m.created_at), reach: reach(m), step: some(x.sessions) || some(x.activities) ? '' : x.plan ? 'workout' : 'plan' } })
           .filter((x) => x.step).sort((p, q) => q.created - p.created).slice(0, 40)
-        if (stuck.length) {
-          const sent = await run(db.from('fit_push_log').select('user_id, day').eq('kind', 'checkin').in('user_id', stuck.map((q) => q.id)).gt('day', addDays(localNow(u.tz).iso, -NOTE_WAIT)).order('day'))
-          for (const s of sent) { const q = stuck.find((x) => x.id === s.user_id); if (q) { q.noted = s.day; q.again = addDays(s.day, NOTE_WAIT) } }
+        // Who logged their very first thing in the last week.
+        const fresh = members.filter((m) => { const x = logBy[m.id] || {}, n = (x.sessions?.length || 0) + (x.activities?.length || 0); return !m.suspended && !m.is_admin && n > 0 && n <= 20 })
+        const firsts = fresh.length ? await run(db.from('fit_config').select('key, value').in('key', fresh.map((m) => 'first:' + m.id))) : []
+        const started = firsts.filter((f) => Date.now() - Date.parse(f.value) < 7 * 864e5).map((f) => { const m = members.find((x) => 'first:' + x.id === f.key); return { id: m.id, display: m.display, username: m.username, at: unix(f.value), reach: reach(m) } }).sort((p, q) => q.at - p.at)
+        const notable = [...stuck, ...started]
+        if (notable.length) {
+          const sent = await run(db.from('fit_push_log').select('user_id, day').eq('kind', 'checkin').in('user_id', notable.map((q) => q.id)).gt('day', addDays(localNow(u.tz).iso, -NOTE_WAIT)).order('day'))
+          for (const s of sent) { const q = notable.find((x) => x.id === s.user_id); if (q) { q.noted = s.day; q.again = addDays(s.day, NOTE_WAIT) } }
         }
         const vcUsed = members.filter((m) => (m.stats?.vc || 0) > 0).length, vcOn = members.filter((m) => m.stats?.vo).length, worn = members.filter((m) => (m.stats?.tired || 0) > 0).length
         return json(res, 200, {
@@ -1305,7 +1340,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           reports: reports.map((r) => { const c = r.kind === 'topic' ? ts.find((t) => t.id === r.target) : rs.find((x) => x.id === r.target)
             return { id: r.id, kind: r.kind, target: r.target, reason: r.reason || '', created: unix(r.created_at), reporter: who[r.reporter_id]?.display || 'Someone',
               content: c ? { text: r.kind === 'topic' ? c.title + '\n' + c.body : c.body, author: who[c.user_id]?.display || 'Someone', author_id: c.user_id, hidden: c.hidden ? 1 : 0, topic_id: r.kind === 'topic' ? c.id : c.topic_id } : null } }),
-          voice: { used: vcUsed, on: vcOn, total: members.length }, worn, stuck,
+          voice: { used: vcUsed, on: vcOn, total: members.length }, worn, stuck, started,
           members: members.map((m) => ({ id: m.id, username: m.username, display: m.display, suspended: m.suspended ? 1 : 0, admin: m.is_admin ? 1 : 0, last_seen: unix(m.last_seen), reach: reach(m), portal: m.portal_id ? 1 : 0 })) })
       }
       case 'admin_approve': {
@@ -1323,7 +1358,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             const ch = (await run(db.from('fit_challenges').select('title, start_date').gte('end_date', today).order('start_date', { ascending: true }).limit(1)))[0]
             const when = ch && new Date(ch.start_date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
             const more = !ch ? '' : ch.start_date === HOLD ? ` We're also getting people together for a church challenge called ${ch.title}. You can say you're in from your Today screen.` : ch.start_date > today ? ` We've also got a church challenge coming up called ${ch.title}. It starts ${when}, and you can join from your Today screen.` : ` We're in the middle of a church challenge called ${ch.title}, and there's still time to join from your Today screen.`
-            mailedTo = (await sendEmails([coachEmail(t, "You're in", `Hi ${t.display}. Your Renewed Strength account has been approved, so partners, the forum, groups, and church challenges are open to you now.${more} We're glad you're here.`, 'approved')])).sent || 0
+            mailedTo = (await sendEmails([coachEmail(t, "You're in", `Hi ${t.display}. Your Renewed Strength account has been approved, so partners, the forum, groups, and church challenges are open to you now.${more} We're glad you're here.`, 'approved', await mailAct(id, 'Open the app'))])).sent || 0
           } catch (e) { console.error('approval email:', e?.message || e) }
         }
         const inv = await run(db.from('fit_config').select('value').eq('key', 'invite:' + id).maybeSingle())
@@ -1361,17 +1396,30 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const kind = ['idea', 'problem', 'good'].includes(b.kind) ? b.kind : 'idea'
         const body = clean(b.body, 2000); if (!body) throw new Fail('Write something first.')
         const version = Number.isInteger(b.version) && b.version > 0 && b.version < 10000 ? b.version : null
-        await run(db.from('fit_feedback').insert({ user_id: u.id, kind, body, version }))
-        const title = kind === 'problem' ? `${u.display} reported a problem` : kind === 'good' ? `${u.display} sent something good` : `${u.display} has an idea`
+        const note = b.re ? await noteOf(u.id) : null
+        const made = await run(db.from('fit_feedback').insert({ user_id: u.id, kind: b.re ? 'good' : kind, body, version }).select('id').single())
+        if (note) {
+          try { await run(db.from('fit_config').upsert({ key: 're:' + made.id, value: note.body }, { onConflict: 'key' })) } catch (e) { console.error('re:', e?.message || e) }
+          await noteSet(u.id, { ...note, seen: 1 })
+          await run(db.from('fit_feedback').update({ reply_seen: true }).eq('user_id', u.id).eq('reply_seen', false).not('reply', 'is', null))
+        }
+        const title = b.re ? `${u.display} wrote you back` : kind === 'problem' ? `${u.display} reported a problem` : kind === 'good' ? `${u.display} sent something good` : `${u.display} has an idea`
         await pushTo(await adminIds(), { title, body: body.slice(0, 140), url: '/fit/#/admin', tag: 'fb' }, 'admin')
         return json(res, 200, { ok: true })
+      }
+      case 'note_get': {
+        const u = await auth(), n = await noteOf(u.id)
+        if (!n || Date.now() - n.at > 90 * 864e5) return json(res, 200, { note: null })
+        if (!n.seen) await noteSet(u.id, { ...n, seen: 1 })
+        return json(res, 200, { note: { from: n.from, body: n.body, at: Math.floor(n.at / 1000) } })
       }
       case 'admin_feedback': {
         const u = await auth(); admin(u)
         const rows = await run(db.from('fit_feedback').select('id, user_id, kind, body, version, done, created_at, reply, replied_at, reply_seen').order('created_at', { ascending: false }).limit(60))
         const ids = [...new Set(rows.map((r) => r.user_id))]
         const who = ids.length ? Object.fromEntries((await run(db.from('fit_users').select('id, display, username').in('id', ids))).map((x) => [x.id, x])) : {}
-        return json(res, 200, { list: rows.map((r) => ({ id: r.id, kind: r.kind, body: r.body, version: r.version, done: r.done ? 1 : 0, reply: r.reply || '', replied: r.replied_at ? unix(r.replied_at) : 0, seen: r.reply_seen ? 1 : 0, created: unix(r.created_at), display: who[r.user_id]?.display || 'Someone', username: who[r.user_id]?.username || '' })) })
+        const re = await answering(rows.map((r) => r.id))
+        return json(res, 200, { list: rows.map((r) => ({ id: r.id, kind: r.kind, re: re[r.id] || '', body: r.body, version: r.version, done: r.done ? 1 : 0, reply: r.reply || '', replied: r.replied_at ? unix(r.replied_at) : 0, seen: r.reply_seen ? 1 : 0, created: unix(r.created_at), display: who[r.user_id]?.display || 'Someone', username: who[r.user_id]?.username || '' })) })
       }
       case 'admin_feedback_done': {
         const u = await auth(); admin(u)
@@ -1388,13 +1436,15 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const f = await run(db.from('fit_feedback').select('id, user_id, reply').eq('id', id).maybeSingle())
         if (!f) throw new Fail('That note was not found.', 404)
         await run(db.from('fit_feedback').update({ reply, replied_at: new Date().toISOString(), replied_by: u.id, reply_seen: false, done: true }).eq('id', id))
+        // The reply has its own card on Today, so it's saved here only for writing back.
+        await noteSet(f.user_id, { from: u.display, body: reply, at: Date.now(), seen: 1 })
         let via = 'app'
         if (!f.reply && f.user_id !== u.id) try {
           const title = `${u.display} wrote you back`, text = reply.length > 140 ? reply.slice(0, 137).trimEnd() + '...' : reply
-          if (await pushTo([f.user_id], { title, body: text, url: '/fit/#/feedback', tag: 'fbr' + id }, 'admin')) via = 'push'
+          if (await pushTo([f.user_id], { title, body: text, url: '/fit/#/writeback', tag: 'fbr' + id }, 'admin')) via = 'push'
           else if (process.env.RESEND_API_KEY) {
             const t = await run(db.from('fit_users').select('id, display, email, push_prefs').eq('id', f.user_id).maybeSingle())
-            if (t && t.email && prefsOf(t).mail) { const m = await sendEmails([coachEmail(t, title, reply, 'reply')]); if (m.sent) via = 'email' }
+            if (t && t.email && prefsOf(t).mail) { const m = await sendEmails([coachEmail(t, title, reply, 'reply', await mailAct(f.user_id, 'Write back', 'writeback'))]); if (m.sent) via = 'email' }
           }
         } catch (e) { console.error('feedback reply:', e?.message || e) }
         return json(res, 200, { ok: true, via })
@@ -1406,7 +1456,8 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const by = [...new Set(rows.map((r) => r.replied_by).filter(Boolean))]
         const who = by.length ? Object.fromEntries((await run(db.from('fit_users').select('id, display').in('id', by))).map((x) => [x.id, x.display])) : {}
         if (rows.some((r) => r.reply && !r.reply_seen)) await run(db.from('fit_feedback').update({ reply_seen: true }).eq('user_id', u.id).eq('reply_seen', false).not('reply', 'is', null))
-        return json(res, 200, { list: rows.map((r) => ({ id: r.id, kind: r.kind, body: r.body, created: unix(r.created_at), reply: r.reply || '', replied: r.replied_at ? unix(r.replied_at) : 0, from: r.reply ? who[r.replied_by] || 'Your church' : '', fresh: r.reply && !r.reply_seen ? 1 : 0 })) })
+        const re = await answering(rows.map((r) => r.id))
+        return json(res, 200, { list: rows.map((r) => ({ id: r.id, kind: r.kind, re: re[r.id] || '', body: r.body, created: unix(r.created_at), reply: r.reply || '', replied: r.replied_at ? unix(r.replied_at) : 0, from: r.reply ? who[r.replied_by] || 'Dave' : '', fresh: r.reply && !r.reply_seen ? 1 : 0 })) })
       }
       case 'poll_answer': {
         const u = await auth(); approved(u); await throttle('poll', 30, 3600)
@@ -1757,7 +1808,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           const username = await freeName(p.name)
           await claim()
           const u = await run(db.from('fit_users').insert({ username, pass: 'portal', display, status: 'approved', portal_id: p.portal_id, signup_note: 'Church portal member', ...(email ? { email } : {}) }).select('id').single())
-          if (email) await hello({ id: u.id, email }, "You're in", `Hi ${display}. Your Renewed Strength account is ready and already approved. Build your plan and start whenever you'd like. Partners, the forum, and groups are open to you too.`)
+          if (email) await hello({ id: u.id, email }, "You're in", `Hi ${display}. Your Renewed Strength account is ready and already approved. Build your plan and start whenever you'd like. Partners, the forum, and groups are open to you too.`, 'Get started')
           return enter(u.id)
         }
         // Connecting an account they already have. They prove it's theirs by being signed in, by its password, or by its email.
@@ -1824,13 +1875,14 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         if (error) throw new Fail(tooSoon(day), 409)
         let via = null
         try {
-          if (await pushTo([id], { title: `A note from ${u.display}`, body, url: '/fit/#/today', tag: 'checkin' }, 'admin')) via = 'push'
-          else if (t.email && prefsOf(t).mail && process.env.RESEND_API_KEY) { await sendEmails([coachEmail(t, `A note from ${u.display}`, body + '\n\nWant to write back? Open the app, go to Settings, and tap Send Dave a note.', true)]); via = 'email' }
+          if (await pushTo([id], { title: `A note from ${u.display}`, body, url: '/fit/#/writeback', tag: 'checkin' }, 'admin')) via = 'push'
+          else if (t.email && prefsOf(t).mail && process.env.RESEND_API_KEY) { await sendEmails([coachEmail(t, `A note from ${u.display}`, `${body}\n\nWant to answer? Use the button below and it'll go straight to ${u.display}.`, true, await mailAct(id, 'Write back', 'writeback'))]); via = 'email' }
         } catch (e) { console.error('checkin:', e?.message || e) }
         if (!via) {
           await db.from('fit_push_log').delete().eq('user_id', id).eq('kind', 'checkin').eq('day', day)
           throw new Fail("There's no way to reach them yet. They don't have reminders turned on or an email saved.")
         }
+        await noteSet(id, { from: u.display, body, at: Date.now(), seen: 0 })
         return json(res, 200, { ok: true, via, noted: day, again: addDays(day, NOTE_WAIT) })
       }
       case 'set_email': {
