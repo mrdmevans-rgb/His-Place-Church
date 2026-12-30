@@ -2991,7 +2991,7 @@
   function bindSession() {
     const A = S.active;
     if ($("#shortw")) $("#shortw").onclick = () => {
-      const full = S.plan.minutes || 30, opts = [15, 20, 30].filter(m => m < full);
+      const full = S.plan.minutes || 30, opts = [10, 15, 20, 30].filter(m => m < full);
       if (!opts.length) return toast("Your workouts are already short. Even half of one counts.");
       modal(`<h2>Short on time?</h2><p class="small muted">Pick how long you've got. You'll keep the first big moves, do fewer sets, and get a shorter finisher. Something always beats nothing.</p>
         <div style="display:grid;gap:8px">${opts.map(m => `<button class="btn block" data-sm="${m}">${I.clock} About ${m} minutes</button>`).join("")}</div>
@@ -5873,7 +5873,7 @@
       `${first}, there's no rush. Whenever you're ready, open the app and it'll take you right to where you left off.`
     ] : btn.dataset.step === "workout" ? [
       `Hey ${first}, your plan's all set. That first workout is the hardest one to start, so go easy, and stop whenever you need to.`,
-      `Hi ${first}! If a whole workout sounds like a lot, tap Only 10 min on the Today page and start there. It counts.`,
+      `Hi ${first}! If a whole workout sounds like a lot, open it and tap "Short on time?" for a 10 minute version. It counts.`,
       `${first}, does anything in your plan look like too much? Tell me and we'll change it together.`
     ] : Coach.checkins(first, true);
     modal(`<h2>Check in with ${esc(full)}</h2><p class="small muted">Pick one to start from, then make it yours. It'll come from you by name.</p>
@@ -7060,8 +7060,8 @@
     const tog = (k, l) => `<label class="check"><input type="checkbox" data-pk="${k}" ${pr[k] ? "checked" : ""}><span>${l}</span></label>`;
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
-      ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 105</p>`;
+      ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 106</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

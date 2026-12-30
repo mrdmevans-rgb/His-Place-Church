@@ -1034,6 +1034,7 @@
 "Every move has a video, and you can swap or skip anything.": "Cada ejercicio tiene un video, y puedes cambiar o saltar cualquiera.",
 "Check with your doctor first.": "Consulta primero con tu médico.",
 "Picked up right where you left off.": "Seguimos justo donde lo dejaste.",
+"A nudge if I've been away {n} days or more, or haven't started yet": "Un aviso si llevo 3 días o más sin entrar, o si aún no he comenzado",
 "Sit to Stand": "Sentarse y pararse",
 "Box Squat to Bench": "Sentadilla al banco",
 "Wall Squat": "Sentadilla en la pared",

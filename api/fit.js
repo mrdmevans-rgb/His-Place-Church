@@ -2050,8 +2050,11 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             if (!jobs.length && s.hard && s.hard === addDays(ln.iso, -1) && !said('tough', 7)) jobs.push(['tough', Coach.tough(f, seed), 'coach', false])
             if (!jobs.length && planned && !loggedToday && done < goal && !(gap >= 3 && gap % 3 === 0)) jobs.push(['remind', Coach.remind(f, seed), 'remind', false])
           }
-          if (due(12) && !spoke(/^(missed|plateau|ready)$/)) {
-            if (gap >= 3 && gap <= 30 && (viaPush ? gap % 3 === 0 : [5, 12, 25].includes(gap))) jobs.push(['missed', Coach.missed(f, seed), 'missed', true])
+          if (due(12) && !spoke(/^(missed|plateau|ready|first\d+)$/)) {
+            // Built a plan but never logged a thing. A late check can still catch up for three days, and a personal note from an admin gets some room first.
+            const mark = !s.last && !s.total ? Coach.FIRST_DAYS.filter((n) => n <= daysIn && daysIn - n <= 3).pop() : 0
+            if (mark && !said('first' + mark, 21) && !said('checkin', 2)) jobs.push(['first' + mark, Coach.first(f, mark), 'missed', true])
+            else if (gap >= 3 && gap <= 30 && (viaPush ? gap % 3 === 0 : [5, 12, 25].includes(gap))) jobs.push(['missed', Coach.missed(f, seed), 'missed', true])
             else if (s.plateau && ln.dow === 3 && gap < 10 && !said('plateau', 14)) jobs.push(['plateau', Coach.plateau(f, seed), 'coach', true])
             else if (s.ready && gap < 4 && !loggedToday && !said('ready', 14)) jobs.push(['ready', Coach.ready(f, seed), 'coach', false])
           }
