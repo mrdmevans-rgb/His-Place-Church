@@ -274,6 +274,24 @@ export default async function handler(req, res) {
     const wait = last && day < addDays(last, NOTE_WAIT) ? `You wrote them on ${niceDay(last)}, so you can send another note on ${niceDay(addDays(last, NOTE_WAIT))}.` : 'A quick well done from you could mean a lot. Tap to write them.'
     await pushTo(await adminIds(), { title: `${u.display} ${did}`, body: wait, url: '/fit/#/admin', tag: 'first' + u.id }, 'admin')
   }
+  // One reminder to the admins when a sign up has been waiting a day, during the day in Ohio. Each person is only mentioned once.
+  async function waitingNote() {
+    const h = localNow('America/New_York').hour
+    if (h < 9 || h > 19) return
+    const old = await run(db.from('fit_users').select('id, display').eq('status', 'pending').lte('created_at', new Date(Date.now() - 864e5).toISOString()).order('created_at').limit(50))
+    if (!old.length) return
+    const told = new Set((await run(db.from('fit_config').select('key').in('key', old.map((x) => 'wait:' + x.id)))).map((r) => r.key))
+    const fresh = []
+    for (const x of old) if (!told.has('wait:' + x.id)) { const { error } = await db.from('fit_config').insert({ key: 'wait:' + x.id, value: new Date().toISOString() }); if (!error) fresh.push(x) }
+    if (!fresh.length) return
+    const title = fresh.length === 1 ? `${fresh[0].display} is still waiting` : `${fresh.length} sign ups are still waiting`
+    const body = 'They signed up over a day ago. Tap to take a look and approve them.'
+    const ids = await adminIds()
+    if (await pushTo(ids, { title, body, url: '/fit/#/admin', tag: 'waiting' }, 'admin')) return
+    // Nobody's phone got it, so it goes by email instead.
+    const mail = (await run(db.from('fit_users').select('id, email').in('id', ids))).filter((x) => x.email)
+    if (mail.length) await sendEmails(mail.map((x) => coachEmail(x, title, 'They signed up over a day ago. Open the app and go to Admin to approve them.', 'admin')))
+  }
   // Removes a member and everything tied to them. Groups they own pass to the longest standing other member.
   async function removeUser(id) {
     const owned = await run(db.from('fit_groups').select('id').eq('owner_id', id))
@@ -283,7 +301,7 @@ export default async function handler(req, res) {
       else await run(db.from('fit_groups').delete().eq('id', g.id))
     }
     const notes = (await run(db.from('fit_feedback').select('id').eq('user_id', id))).map((r) => 're:' + r.id)
-    await run(db.from('fit_config').delete().in('key', ['note:' + id, 'first:' + id, ...notes]))
+    await run(db.from('fit_config').delete().in('key', ['note:' + id, 'first:' + id, 'wait:' + id, ...notes]))
     await run(db.from('fit_users').delete().eq('id', id))
   }
   // Easy to read aloud or text: two words and four digits, like river-strong-4821.
@@ -687,7 +705,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     return u && !u.portal_id ? u : null
   }
   async function freeName(name) {
-    let base = String(name || '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 19)
+    let base = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 19)
     if (base.length < 3) base = 'member'
     for (let i = 0; i < 40; i++) {
       const n = i ? base + randomInt(2, i < 10 ? 100 : 99999) : base
@@ -706,7 +724,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
     const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
     const off = `${SITE}/api/fit?a=mail_off&u=${t.id}&k=${mailKey(t.id)}`
-    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'account' ? "You got this because this address was used for a Renewed Strength account. If that wasn't you, you can ignore it." : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'challenge' ? "You got this because you joined a church challenge and reminders aren't turned on in the app." : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone who helps run Renewed Strength wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
+    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'account' ? "You got this because this address was used for a Renewed Strength account. If that wasn't you, you can ignore it." : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'challenge' ? "You got this because you joined a church challenge and reminders aren't turned on in the app." : personal === 'admin' ? 'You got this because you help run Renewed Strength.' : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone who helps run Renewed Strength wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
     return {
       from: `Renewed Strength <${addr}>`, to: [t.email], subject: title,
       headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
@@ -739,6 +757,14 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const name = clean(b.username, 24).toLowerCase().replace(/^@/, '')
         const o = /^[a-z0-9_]{3,24}$/.test(name) ? await run(db.from('fit_users').select('display').eq('username', name).eq('status', 'approved').eq('suspended', false).maybeSingle()) : null
         return json(res, 200, { display: o ? o.display : null })
+      }
+      case 'name_try': {
+        await throttle('nametry', 300, 3600)
+        const want = clean(b.username, 24).toLowerCase()
+        if (!want) return json(res, 200, { username: await freeName(clean(b.name, 40)) })
+        if (!/^[a-z0-9_]{3,24}$/.test(want)) return json(res, 200, { free: 0, why: 'Usernames are 3 to 24 letters, numbers, or underscores.' })
+        const taken = await run(db.from('fit_users').select('id').eq('username', want).maybeSingle())
+        return json(res, 200, taken ? { free: 0, username: await freeName(want) } : { free: 1 })
       }
       case 'register': {
         await throttle('reg', 80, 3600)
@@ -1371,6 +1397,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       case 'admin_deny': {
         const u = await auth(); admin(u); const id = parseInt(b.user_id, 10)
         await run(db.from('fit_users').delete().eq('id', id).eq('status', 'pending'))
+        await db.from('fit_config').delete().in('key', ['wait:' + id, 'note:' + id])
         return json(res, 200, { ok: true })
       }
       case 'admin_suspend': {
@@ -1915,7 +1942,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         // Supabase returns at most 1000 rows per request, so read big lists a page at a time.
         const all = async (mk) => { const out = []; for (let i = 0; i < 50; i++) { const rows = await run(mk().range(i * 1000, i * 1000 + 999)); out.push(...rows); if (rows.length < 1000) break } return out }
         const head = (t) => db.from(t).select('*', { count: 'exact', head: true })
-        const users = await all(() => db.from('fit_users').select('id, display, username, email, status, created_at, last_seen, sessions:app_data->sessions, activities:app_data->activities, weights:app_data->weights').order('id'))
+        const users = await all(() => db.from('fit_users').select('id, display, username, email, status, is_admin, suspended, created_at, last_seen, plan:app_data->plan, sessions:app_data->sessions, activities:app_data->activities, weights:app_data->weights').order('id'))
         const approved = users.filter((x) => x.status === 'approved')
         // Workouts, walks, and weigh ins come from each person's synced log.
         const perDay = Object.fromEntries(list.map((d) => [d, { workouts: 0, moves: 0, active: 0 }]))
@@ -1925,6 +1952,9 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           for (const m of Array.isArray(x.activities) ? x.activities : []) if (m && m.date >= start && m.date <= today) { moves++; minutes += Math.max(0, Math.min(600, Number(m.minutes) || 0)); perDay[m.date].moves++; loggers.add(x.id) }
           for (const w of Array.isArray(x.weights) ? x.weights : []) if (w && w.date >= start && w.date <= today) weighins++
         }
+        // How far everybody has gotten since they signed up. Totals only, and the admins aren't counted.
+        const folks = users.filter((x) => !x.is_admin && !x.suspended), len = (v) => (Array.isArray(v) ? v.length : 0), done = (x) => len(x.sessions) + len(x.activities)
+        const path = { joined: folks.length, plan: folks.filter((x) => x.plan || done(x)).length, first: folks.filter((x) => done(x) >= 1).length, third: folks.filter((x) => done(x) >= 3).length }
         let acts = []
         try { acts = await all(() => db.from('fit_activity').select('user_id, day, kind').gte('day', start).order('day').order('user_id').order('kind')) } catch (e) { acts = [] }
         const uniq = (kind) => new Set(acts.filter((r) => r.kind === kind).map((r) => r.user_id)).size
@@ -1954,7 +1984,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           for (const s of sent) { const q = quiet.find((x) => x.id === s.user_id); if (q) { q.noted = s.day; q.again = addDays(s.day, NOTE_WAIT) } }
         }
         return json(res, 200, {
-          days, start, today, tracking,
+          days, start, today, tracking, path,
           people: {
             members: approved.length, pending: users.filter((x) => x.status === 'pending').length,
             joined: users.filter((x) => onOrAfter(x.created_at)).length,
@@ -2066,6 +2096,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           }
         } catch (e) { console.error('walk reminder:', e?.message || e) }
         try { await challengeNotes() } catch (e) { console.error('challenge note:', e?.message || e) }
+        try { await waitingNote() } catch (e) { console.error('waiting note:', e?.message || e) }
         const subs = await run(db.from('fit_push').select('user_id'))
         const pushIds = new Set(subs.map((r) => r.user_id))
         // People without reminders on any device still hear from the coach now and then by email, unless they turn it off.
