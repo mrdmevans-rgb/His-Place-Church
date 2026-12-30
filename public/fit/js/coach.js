@@ -37,6 +37,16 @@
     () => f.faith && [`Finish the day strong`, `"Let us not be weary in well doing." Galatians 6:9. A short one still counts.`]
   ], seed);
 
+  // For someone who built a plan and hasn't done anything with it yet. One note at each of these days, then no more.
+  const FIRST_DAYS = [2, 5, 10, 20];
+  const first = (f, n) => ({
+    2: [`Your first workout's ready${hi(f)}`, `You don't have to do the whole thing. Open it, play the first video, and try one set. If that's all you've got today, finish there. It still counts.`],
+    5: [`Got 10 minutes${hi(f)}?`, `Open your workout and tap "Short on time?" for a 10 minute version. Go easy and stop whenever you need to. If you're waiting on your doctor's okay, that comes first.`],
+    10: f.faith ? [`Small starts count`, `"For who hath despised the day of small things?" Zechariah 4:10. Skip the workout if it feels like too much, and move for five minutes instead, on your feet or in a chair. Log it and you're on your way.`]
+      : [`Small starts count`, `Skip the workout if it feels like too much, and move for five minutes instead, on your feet or in a chair. Log it and you're on your way.`],
+    20: [`Your plan's still here${hi(f)}`, `This is the last note like this one. There's nothing to catch up on. Your plan's right where you left it, and if something in it isn't working for you, send Dave a note from Settings and tell him.`]
+  })[n] || null;
+
   const missed = (f, seed) => pick([
     () => [`It's been ${f.gap} days${hi(f)}`, `No guilt here. Life gets full. The 10 minute version is the easiest way back in.`],
     () => f.lost >= 5 && [`Your ${lb(f.lost)} pounds still count`, `A few days off doesn't erase anything you've done. Pick up where you left off with a short one today.`],
@@ -132,5 +142,5 @@
     faith ? `${n}, praying for you this week. Whatever's going on, you don't have to have it all together to come back. We're glad you're part of this.` : null
   ].filter(Boolean);
 
-  globalThis.Coach = { remind, evening, missed, weekly, plateau, ready, tough, daysIn, after, badge, checkins, why, DAYS_IN: [30, 60, 90, 180, 365, 730, 1095] };
+  globalThis.Coach = { remind, evening, missed, first, FIRST_DAYS, weekly, plateau, ready, tough, daysIn, after, badge, checkins, why, DAYS_IN: [30, 60, 90, 180, 365, 730, 1095] };
 })();

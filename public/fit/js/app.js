@@ -1043,7 +1043,7 @@
       <h3>Terms of use</h3>
       <ul><li>You must be 18 or older to use ${APP}.</li><li>Use the community with kindness. No harassment, shaming, hate, sexual content, spam, selling, or medical claims. Group owners can remove posts and members, and anyone can report a post.</li><li>Don't share anything you wouldn't want your group to see. Never post private medical details about someone else.</li><li>We can remove content or accounts that break these rules.</li><li>These terms may be updated. Continuing to use the app means you accept the current version.</li></ul>
       <h3>Privacy</h3>
-      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. If you come in through the church portal, we use your name and, if you say so, your email from there. Your workouts, weight, and food aren't added to the portal. An email is optional. If you add one, it's used for sign-in links, to tell you when you're approved, and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. They can also see whether you've built a plan and logged anything yet, so somebody can offer a hand if you get stuck. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. If the app breaks on your phone, it sends us the error, the page, and the kind of phone, without your name or anything you typed. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
+      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. If you come in through the church portal, we use your name and, if you say so, your email from there. Your workouts, weight, and food aren't added to the portal. Your email is used for sign-in links, to confirm your sign up and tell you when you're approved, for personal notes from Dave or another admin, and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. They can also see whether you've built a plan and logged anything yet, so somebody can offer a hand if you get stuck. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. If the app breaks on your phone, it sends us the error, the page, and the kind of phone, without your name or anything you typed. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
       <p class="tiny">Last updated ${new Date(2026, 11, 30).toLocaleDateString()}</p></div>`;
   };
 
@@ -1183,6 +1183,7 @@
     const flagged = screeningFlags(p).length ? `<div class="banner warn"><b>Doctor first.</b> Your health check flagged something worth asking about. Please get clearance before you push hard. <a href="#/legal">Safety info</a></div>` : "";
     if (simple()) app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
       ${approvedCard()}
+      ${emailAsk()}
       ${replyCard()}
       ${annCard()}
       ${pollCard()}
@@ -1199,6 +1200,7 @@
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
     else app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
       ${approvedCard()}
+      ${emailAsk()}
       ${replyCard()}
       ${annCard()}
       ${pollCard()}
@@ -2991,7 +2993,7 @@
   function bindSession() {
     const A = S.active;
     if ($("#shortw")) $("#shortw").onclick = () => {
-      const full = S.plan.minutes || 30, opts = [15, 20, 30].filter(m => m < full);
+      const full = S.plan.minutes || 30, opts = [10, 15, 20, 30].filter(m => m < full);
       if (!opts.length) return toast("Your workouts are already short. Even half of one counts.");
       modal(`<h2>Short on time?</h2><p class="small muted">Pick how long you've got. You'll keep the first big moves, do fewer sets, and get a shorter finisher. Something always beats nothing.</p>
         <div style="display:grid;gap:8px">${opts.map(m => `<button class="btn block" data-sm="${m}">${I.clock} About ${m} minutes</button>`).join("")}</div>
@@ -4448,8 +4450,8 @@
       ${fbCard(fb.list)}
       ${pollAdmin(pl)}
       ${errCard(er)}
-      <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.invited_by ? `<div class="small" style="color:var(--green)">Invited by ${esc(p.invited_by)}</div>` : ""}${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
-        <div class="row"><button class="btn small primary" data-appr="${p.id}">Approve</button><button class="btn small danger" data-deny="${p.id}" data-name="${esc(p.display)}">Deny</button></div></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody waiting right now.</p>`}</div>
+      <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div style="width:100%"><div style="margin-bottom:10px"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.invited_by ? `<div class="small" style="color:var(--green)">Invited by ${esc(p.invited_by)}</div>` : ""}${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}${p.reach === "none" ? `<div class="tiny" style="color:var(--red)">No email, so they won't hear when you approve them</div>` : ""}</div>
+        <div class="row">${p.reach && p.reach !== "none" ? `<button class="btn small ghost" data-checkin="${p.id}" data-step="pending" data-name="${esc(p.display)}">Message</button>` : ""}<button class="btn small primary" data-appr="${p.id}">Approve</button><button class="btn small danger" data-deny="${p.id}" data-name="${esc(p.display)}">Deny</button></div></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody waiting right now.</p>`}</div>
       ${stuckCard(d.stuck)}
       <div class="card"><h3>Partner requests (${mt.list.length})</h3>${mt.list.length ? `<ul class="list">${mt.list.map(r => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b>${esc(r.display)}</b> <span class="small muted">@${esc(r.username)}, asked ${ago(r.at)}</span>
         <div class="tiny muted">${[r.start ? "started " + fmtDate(r.start) : "", r.days ? r.days + " workout days a week" : "", r.last ? "last workout " + fmtDate(r.last) : "no workouts yet", r.partners ? r.partners + (r.partners > 1 ? " partners" : " partner") + " already" : ""].filter(Boolean).join(", ")}</div>
@@ -5867,13 +5869,16 @@
   function checkIn(btn) {
     const id = Number(btn.dataset.checkin), full = btn.dataset.name || "", first = full.trim().split(/\s+/)[0] || "friend";
     // People who haven't started yet get words that fit where they are, not "we've missed you."
-    const notes = btn.dataset.step === "plan" ? [
+    const notes = btn.dataset.step === "pending" ? [
+      `Hi ${first}, thanks for signing up. I'll look over your account soon. You don't have to wait on me, so go ahead and build your plan.`,
+      `Hey ${first}, glad you're here. Before I approve you, would you tell me a little about yourself and how you heard about the app?`
+    ] : btn.dataset.step === "plan" ? [
       `Hey ${first}, I'm glad you signed up. Setting up your plan only takes a few minutes, and the app walks you through it one step at a time.`,
       `Hi ${first}! Did one of the setup questions trip you up? Tell me which one and I'll help you through it.`,
       `${first}, there's no rush. Whenever you're ready, open the app and it'll take you right to where you left off.`
     ] : btn.dataset.step === "workout" ? [
       `Hey ${first}, your plan's all set. That first workout is the hardest one to start, so go easy, and stop whenever you need to.`,
-      `Hi ${first}! If a whole workout sounds like a lot, tap Only 10 min on the Today page and start there. It counts.`,
+      `Hi ${first}! If a whole workout sounds like a lot, open it and tap "Short on time?" for a 10 minute version. It counts.`,
       `${first}, does anything in your plan look like too much? Tell me and we'll change it together.`
     ] : Coach.checkins(first, true);
     modal(`<h2>Check in with ${esc(full)}</h2><p class="small muted">Pick one to start from, then make it yours. It'll come from you by name.</p>
@@ -5905,13 +5910,30 @@
     const u = S.community.user; if (!S.community.token || !u || u.suspended) return "";
     if (!isApproved()) {
       if (!S.settings.waiting) { S.settings.waiting = 1; save(); }
-      return `<div class="card tight small" id="waitcard"><b>We got your sign up.</b> Somebody from the church will approve it soon. You don't have to wait to work out, so go ahead and get started.</div>`;
+      return `<div class="card tight small" id="waitcard"><b>We got your sign up.</b> Somebody from the church will look it over soon${S.community.hasEmail ? ", and we'll email you when you're in" : ""}. You don't have to wait to work out.${S.community.hasEmail ? ` <a href="#/account">Check your email address</a>` : ""}</div>`;
     }
     if (!S.settings.waiting) return "";
     return `<div class="card glow" id="incard"><div class="vlabel">You've been approved</div><h3>You're in, ${esc(P().name || u.display)}</h3><p class="small">Partners, the forum, groups, and church challenges are open to you now.</p><div id="inch"></div>
       <div class="row"><button class="btn grow" id="inpart">Find a partner</button><button class="btn ghost grow" id="inok">Got it</button></div></div>`;
   }
+  // Anyone without an email on their account gets asked once in a while, since it may be the only way to reach them.
+  function emailAsk() {
+    if (!S.community.token || S.community.hasEmail === undefined || S.community.hasEmail || S.settings.emailAsk > Date.now() - 14 * 864e5) return "";
+    return `<div class="card" id="askmail"><h3>What's your email?</h3><p class="small muted">We don't have one for you, so there's no way to tell you about your account, help if you forget your password, or send you a note.</p>
+      <label class="field"><span>Email</span><input type="email" id="amail" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>
+      <div class="row"><button class="btn primary grow" id="amgo">Save it</button><button class="btn ghost" id="amno">Not now</button></div></div>`;
+  }
+  function bindEmailAsk() {
+    if (!$("#askmail")) return;
+    $("#amno").onclick = () => { S.settings.emailAsk = Date.now(); save(); $("#askmail").remove(); };
+    $("#amgo").onclick = async e => {
+      const v = $("#amail").value.trim(), b = e.currentTarget; if (!v) return toast("Type your email first.");
+      b.disabled = true;
+      try { await api("set_email", { email: v }); S.community.hasEmail = 1; save(false); $("#askmail").remove(); toast("Saved. We just sent you an email to make sure it works."); } catch (x) { b.disabled = false; toast(x.message); }
+    };
+  }
   function bindApproved() {
+    bindEmailAsk();
     if (!$("#incard")) return;
     const done = () => { S.settings.waiting = 0; save(); };
     $("#inok").onclick = () => { done(); render(); };
@@ -7060,8 +7082,8 @@
     const tog = (k, l) => `<label class="check"><input type="checkbox" data-pk="${k}" ${pr[k] ? "checked" : ""}><span>${l}</span></label>`;
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
-      ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 105</p>`;
+      ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 106</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -7149,10 +7171,10 @@
     box.innerHTML = `<div class="seg" style="margin-bottom:14px"><button data-m="up" class="${mode === "up" ? "on" : ""}">Create account</button><button data-m="in" class="${mode === "in" ? "on" : ""}">Sign in</button></div>
       ${mode === "up" ? `<label class="field"><span>Display name (what partners and the forum see)</span><input type="text" id="cd" maxlength="40" value="${esc(P().name || "")}"></label>` : ""}
       <label class="field"><span>Username</span><input type="text" id="cu" maxlength="24" autocapitalize="none" autocomplete="username" placeholder="letters, numbers, underscores"></label>
-      ${mode === "up" ? `<label class="field"><span>Email (optional, so we can tell you when you're approved and help if you forget your password)</span><input type="email" id="cem" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>` : ""}
+      ${mode === "up" ? `<label class="field"><span>Email (so we can tell you when you're approved and help if you forget your password)</span><input type="email" id="cem" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>` : ""}
       ${mode === "up" ? `<label class="field"><span>A little about you (helps us approve your account)</span><input type="text" id="cnote" maxlength="300" placeholder="Your name, your church, or how you heard about us"></label>` : ""}
       <label class="field"><span>Password</span><input type="password" id="cp" autocomplete="${mode === "up" ? "new-password" : "current-password"}" placeholder="at least 8 characters"></label>
-      ${mode === "up" ? `<label class="check"><input type="checkbox" id="cadult"><span>I'm 18 or older and agree to the <a href="#/legal">terms, community rules, and privacy policy</a>.</span></label><p class="tiny muted">Add an email and you can get a sign-in link if you forget your password. No email? A church admin can send you one.</p>` : ""}
+      ${mode === "up" ? `<label class="check"><input type="checkbox" id="cadult"><span>I'm 18 or older and agree to the <a href="#/legal">terms, community rules, and privacy policy</a>.</span></label><p class="tiny muted">You'll get an email from us right away. If it doesn't show up, check your spam folder.</p>` : ""}
       <button class="btn primary block" id="cgo">${mode === "up" ? "Create account" : "Sign in"}</button>
       ${mode === "in" ? `<p class="small" style="text-align:center;margin:12px 0 0"><a href="#" id="forgot">Forgot your password?</a></p>` : ""}`;
     if ($("#forgot", box)) $("#forgot", box).onclick = e => { e.preventDefault(); forgotHelp($("#cu", box).value.trim()); };
@@ -7161,7 +7183,7 @@
       const btn = $("#cgo", box);
       try {
         const body = { username: $("#cu", box).value.trim(), password: $("#cp", box).value };
-        if (mode === "up") { body.email = $("#cem", box).value.trim(); body.display = $("#cd", box).value.trim(); body.note = $("#cnote", box).value.trim(); body.adult = $("#cadult", box).checked; body.ref = inviteRef(); if (!body.adult) return toast("Please confirm you're 18 or older."); }
+        if (mode === "up") { body.email = $("#cem", box).value.trim(); body.display = $("#cd", box).value.trim(); body.note = $("#cnote", box).value.trim(); body.adult = $("#cadult", box).checked; body.ref = inviteRef(); if (!body.email) { $("#cem", box).focus(); return toast("Please add your email so we can tell you when you're approved."); } if (!body.adult) return toast("Please confirm you're 18 or older."); }
         btn.disabled = true;
         const r = await api(mode === "up" ? "register" : "login", body);
         S.community = { token: r.token, user: r.user, group: null }; save(false);
@@ -7343,7 +7365,7 @@
         <li>Keeps your plan and history safe, and in sync on your phone and your computer.</li>
         <li>Switch phones without losing a thing.</li>
         <li>Opens up accountability partners, the forum, and groups once your account is approved.</li>
-        <li>Free. Email is optional. Your actual weight is never shown to anyone.</li></ul></div>
+        <li>Free. No ads, and we never sell your email. Your actual weight is never shown to anyone.</li></ul></div>
       <div class="card" id="authbox"></div>
       <div class="card tight"><b class="small">Have a login for the church portal?</b><p class="tiny muted" style="margin:4px 0 10px">It works here too. No new password.</p><button class="btn block" data-portalin>Use my church portal sign in</button></div>
       <p class="tiny muted" style="text-align:center">Already have an account from another phone or computer? Tap Sign in above.</p>
@@ -7355,7 +7377,7 @@
       $("#skipacc").onclick = e => { e.preventDefault(); skipAccount = true; go(S.profile ? "#/today" : "#/setup"); };
     });
     authForm($("#authbox"), S.community.token || !S.accepted ? "in" : "up", mode => {
-      toast(mode === "up" ? "Account created and synced. Community access opens once you're approved." : "Signed in. Your plan is here.");
+      toast(mode === "up" ? "You're signed up. We just sent you an email." : "Signed in. Your plan is here.");
       go(!S.accepted ? "#/disclaimer" : !S.profile ? "#/setup" : "#/today");
     });
   };

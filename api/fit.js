@@ -679,13 +679,18 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
     const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
     const off = `${SITE}/api/fit?a=mail_off&u=${t.id}&k=${mailKey(t.id)}`
-    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'challenge' ? "You got this because you joined a church challenge and reminders aren't turned on in the app." : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
+    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'account' ? "You got this because this address was used for a Renewed Strength account. If that wasn't you, you can ignore it." : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'challenge' ? "You got this because you joined a church challenge and reminders aren't turned on in the app." : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone from the church wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
     return {
       from: `Renewed Strength <${addr}>`, to: [t.email], subject: title,
       headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-      html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:20px;color:#222"><h2 style="margin:0 0 12px">${e(title)}</h2><p style="font-size:16px;line-height:1.5">${e(body)}</p><p style="margin:22px 0"><a href="${SITE}/fit/" style="background:#9be15d;color:#111;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Open Renewed Strength</a></p><p style="color:#777;font-size:12px;line-height:1.5">${why} <a href="${off}" style="color:#777">Stop encouragement emails</a>.</p></div>`,
+      html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:20px;color:#222"><h2 style="margin:0 0 12px">${e(title)}</h2><p style="font-size:16px;line-height:1.5">${e(body).replace(/\n/g, '<br>')}</p><p style="margin:22px 0"><a href="${SITE}/fit/" style="background:#9be15d;color:#111;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Open Renewed Strength</a></p><p style="color:#777;font-size:12px;line-height:1.5">${why} <a href="${off}" style="color:#777">Stop encouragement emails</a>.</p></div>`,
       text: `${title}\n\n${body}\n\nOpen Renewed Strength: ${SITE}/fit/\n\n${why}\nStop encouragement emails: ${off}`
     }
+  }
+
+  // Account news somebody is waiting on: we got your sign up, you're in, this address works. A mail hiccup never blocks the request.
+  async function hello(t, title, body) {
+    try { return (await sendEmails([coachEmail(t, title, body, 'account')])).sent || 0 } catch (e) { console.error('account email:', e?.message || e); return 0 }
   }
 
   // Each day is counted on the person's own calendar, not London's.
@@ -720,13 +725,15 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const taken = await run(db.from('fit_users').select('id').eq('username', username).maybeSingle())
         if (taken) throw new Fail('That username is taken.')
         const email = clean(b.email, 254).toLowerCase()
-        if (email && !emailOk(email)) throw new Fail('That email address does not look right.')
-        if (email && await run(db.from('fit_users').select('id').eq('email', email).maybeSingle())) throw new Fail('That email is already on another account. Try Sign in instead.')
-        const u = await run(db.from('fit_users').insert({ username, pass: await hashPassword(pass), display, signup_note: clean(b.note, 300) || null, ...(email ? { email } : {}) }).select(COLS).single())
+        if (!email) throw new Fail("Please add your email so we can tell you when you're approved.")
+        if (!emailOk(email)) throw new Fail('That email address does not look right.')
+        if (await run(db.from('fit_users').select('id').eq('email', email).maybeSingle())) throw new Fail('That email is already on another account. Try Sign in instead.')
+        const u = await run(db.from('fit_users').insert({ username, pass: await hashPassword(pass), display, signup_note: clean(b.note, 300) || null, email }).select(COLS).single())
         const ref = clean(b.ref, 24).toLowerCase().replace(/^@/, '')
         const inviter = ref && ref !== username ? await run(db.from('fit_users').select('id, display').eq('username', ref).eq('status', 'approved').eq('suspended', false).maybeSingle()) : null
         if (inviter) await db.from('fit_config').upsert({ key: 'invite:' + u.id, value: String(inviter.id) }, { onConflict: 'key' })
         await pushTo(await adminIds(), { title: 'New sign up waiting', body: `${display} (@${username}) asked to join Renewed Strength.${inviter ? ` ${inviter.display} invited them.` : ''}`, url: '/fit/#/admin', tag: 'signup' }, 'admin').catch(() => {})
+        await hello({ id: u.id, email }, 'We got your sign up', `Hi ${display}. Thanks for signing up for Renewed Strength. Your username is ${username}. You don't have to wait to get started. You can build your plan and start working out right now. Somebody will look over your account soon, and we'll email you as soon as you're approved. That's when partners, the forum, and groups open up.`)
         return json(res, 200, { token: await newToken(u.id), user: publicUser(u) })
       }
       // Something broke on a phone. It comes in without a sign in on purpose, so there's no way to tell whose it was.
@@ -1266,7 +1273,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const u = await auth(); admin(u)
         // Independent lookups run side by side, so the page waits on three trips to the database instead of eight.
         const [pending, reports, members, devs, logs] = await Promise.all([
-          run(db.from('fit_users').select('id, username, display, signup_note, created_at').eq('status', 'pending').order('created_at')),
+          run(db.from('fit_users').select('id, username, display, signup_note, created_at, email, push_prefs').eq('status', 'pending').order('created_at')),
           run(db.from('fit_forum_reports').select('*').eq('resolved', false).order('id', { ascending: false }).limit(50)),
           run(db.from('fit_users').select('id, username, display, status, suspended, is_admin, created_at, last_seen, stats, email, push_prefs, portal_id').eq('status', 'approved').order('display').limit(500)),
           run(db.from('fit_push').select('user_id')),
@@ -1294,7 +1301,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         }
         const vcUsed = members.filter((m) => (m.stats?.vc || 0) > 0).length, vcOn = members.filter((m) => m.stats?.vo).length, worn = members.filter((m) => (m.stats?.tired || 0) > 0).length
         return json(res, 200, {
-          pending: pending.map((p) => ({ id: p.id, username: p.username, display: p.display, note: p.signup_note || '', created: unix(p.created_at), invited_by: invNames[invBy[p.id]]?.display || null })),
+          pending: pending.map((p) => ({ id: p.id, username: p.username, display: p.display, note: p.signup_note || '', created: unix(p.created_at), invited_by: invNames[invBy[p.id]]?.display || null, reach: reach(p) })),
           reports: reports.map((r) => { const c = r.kind === 'topic' ? ts.find((t) => t.id === r.target) : rs.find((x) => x.id === r.target)
             return { id: r.id, kind: r.kind, target: r.target, reason: r.reason || '', created: unix(r.created_at), reporter: who[r.reporter_id]?.display || 'Someone',
               content: c ? { text: r.kind === 'topic' ? c.title + '\n' + c.body : c.body, author: who[c.user_id]?.display || 'Someone', author_id: c.user_id, hidden: c.hidden ? 1 : 0, topic_id: r.kind === 'topic' ? c.id : c.topic_id } : null } }),
@@ -1310,7 +1317,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         // Once somebody's approved, a hiccup sending the news should never look like the approval failed.
         const pushedTo = await pushTo([id], { title: "You're in", body: 'Your Renewed Strength account was approved. Partners, the forum, and groups are open to you now.', url: '/fit/#/today', tag: 'approved' }).catch(() => 0)
         let mailedTo = 0
-        if (t.email && prefsOf(t).mail) {
+        if (t.email) {
           try {
             const today = localNow(t.tz).iso
             const ch = (await run(db.from('fit_challenges').select('title, start_date').gte('end_date', today).order('start_date', { ascending: true }).limit(1)))[0]
@@ -1750,6 +1757,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           const username = await freeName(p.name)
           await claim()
           const u = await run(db.from('fit_users').insert({ username, pass: 'portal', display, status: 'approved', portal_id: p.portal_id, signup_note: 'Church portal member', ...(email ? { email } : {}) }).select('id').single())
+          if (email) await hello({ id: u.id, email }, "You're in", `Hi ${display}. Your Renewed Strength account is ready and already approved. Build your plan and start whenever you'd like. Partners, the forum, and groups are open to you too.`)
           return enter(u.id)
         }
         // Connecting an account they already have. They prove it's theirs by being signed in, by its password, or by its email.
@@ -1817,7 +1825,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         let via = null
         try {
           if (await pushTo([id], { title: `A note from ${u.display}`, body, url: '/fit/#/today', tag: 'checkin' }, 'admin')) via = 'push'
-          else if (t.email && prefsOf(t).mail && process.env.RESEND_API_KEY) { await sendEmails([coachEmail(t, `A note from ${u.display}`, body, true)]); via = 'email' }
+          else if (t.email && prefsOf(t).mail && process.env.RESEND_API_KEY) { await sendEmails([coachEmail(t, `A note from ${u.display}`, body + '\n\nWant to write back? Open the app, go to Settings, and tap Send Dave a note.', true)]); via = 'email' }
         } catch (e) { console.error('checkin:', e?.message || e) }
         if (!via) {
           await db.from('fit_push_log').delete().eq('user_id', id).eq('kind', 'checkin').eq('day', day)
@@ -1833,7 +1841,9 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           const taken = await run(db.from('fit_users').select('id').eq('email', e).neq('id', u.id).maybeSingle())
           if (taken) throw new Fail('That email is already on another account.')
         }
+        const was = (await run(db.from('fit_users').select('email').eq('id', u.id).single())).email || ''
         await run(db.from('fit_users').update({ email: e || null }).eq('id', u.id))
+        if (e && e !== was) await hello({ id: u.id, email: e }, 'This email works', `Hi ${u.display}. This address is now on your Renewed Strength account. Your username is ${u.username}. ${u.status === 'approved' || u.is_admin ? "You're approved, so everything in the app is open to you." : "Your account is still waiting for approval. We'll email you as soon as you're in, and you can work out in the meantime."}`)
         return json(res, 200, { email: e })
       }
       case 'track': {
@@ -2050,8 +2060,11 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             if (!jobs.length && s.hard && s.hard === addDays(ln.iso, -1) && !said('tough', 7)) jobs.push(['tough', Coach.tough(f, seed), 'coach', false])
             if (!jobs.length && planned && !loggedToday && done < goal && !(gap >= 3 && gap % 3 === 0)) jobs.push(['remind', Coach.remind(f, seed), 'remind', false])
           }
-          if (due(12) && !spoke(/^(missed|plateau|ready)$/)) {
-            if (gap >= 3 && gap <= 30 && (viaPush ? gap % 3 === 0 : [5, 12, 25].includes(gap))) jobs.push(['missed', Coach.missed(f, seed), 'missed', true])
+          if (due(12) && !spoke(/^(missed|plateau|ready|first\d+)$/)) {
+            // Built a plan but never logged a thing. A late check can still catch up for three days, and a personal note from an admin gets some room first.
+            const mark = !s.last && !s.total ? Coach.FIRST_DAYS.filter((n) => n <= daysIn && daysIn - n <= 3).pop() : 0
+            if (mark && !said('first' + mark, 21) && !said('checkin', 2)) jobs.push(['first' + mark, Coach.first(f, mark), 'missed', true])
+            else if (gap >= 3 && gap <= 30 && (viaPush ? gap % 3 === 0 : [5, 12, 25].includes(gap))) jobs.push(['missed', Coach.missed(f, seed), 'missed', true])
             else if (s.plateau && ln.dow === 3 && gap < 10 && !said('plateau', 14)) jobs.push(['plateau', Coach.plateau(f, seed), 'coach', true])
             else if (s.ready && gap < 4 && !loggedToday && !said('ready', 14)) jobs.push(['ready', Coach.ready(f, seed), 'coach', false])
           }
