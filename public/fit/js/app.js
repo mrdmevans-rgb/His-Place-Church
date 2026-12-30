@@ -4462,6 +4462,11 @@
     return `<div class="card" id="started"><h3>Just got started (${l.length})</h3><p class="small muted" style="margin-top:-4px">They logged something for the first time this week. A quick well done from you could mean a lot.</p>
       <ul class="list">${l.map(q => `<li class="row between" style="gap:10px"><div class="grow"><b class="small">${esc(q.display)}</b> <span class="tiny muted">@${esc(q.username)}, ${ago(q.at)}</span></div>${q.again ? notedTag(q) : q.reach === "none" ? `<span class="tiny muted" style="text-align:right;max-width:130px">Can't be reached in the app yet.</span>` : `<button class="btn small" data-checkin="${q.id}" data-step="first" data-name="${esc(q.display)}">Say well done</button>`}</li>`).join("")}</ul></div>`;
   }
+  // The step that loses the most people, in plain words.
+  function pathSays(p) {
+    const gaps = [[p.joined - p.plan, "building a plan"], [p.plan - p.first, "that first workout"], [p.first - p.third, "getting to three"]], top = gaps.reduce((a, b) => b[0] > a[0] ? b : a);
+    return p.joined && top[0] > 0 ? `<p class="small" style="margin:10px 0 0">Most people stop before <b>${top[1]}</b>. That's ${top[0]} so far. <span class="muted">You and the other admins aren't counted.</span></p>` : "";
+  }
   const REACH = { phone: "Reminders are on", email: "Email only", none: "Can't be reached yet" };
   function reachLine(ms) {
     const l = ms.filter(m => m.reach && !m.suspended); if (!l.length) return "";
@@ -5959,9 +5964,10 @@
   }
   function bindEmailAsk() {
     if (!$("#askmail")) return;
+    const mc = mailWatch($("#amail"));
     $("#amno").onclick = () => { S.settings.emailAsk = Date.now(); save(); $("#askmail").remove(); };
     $("#amgo").onclick = async e => {
-      const v = $("#amail").value.trim(), b = e.currentTarget; if (!v) return toast("Type your email first.");
+      const v = $("#amail").value.trim(), b = e.currentTarget; if (!v) return toast("Type your email first."); if (!mc.ok()) return;
       b.disabled = true;
       try { await api("set_email", { email: v }); S.community.hasEmail = 1; save(false); $("#askmail").remove(); toast("Saved. We just sent you an email to make sure it works."); } catch (x) { b.disabled = false; toast(x.message); }
     };
@@ -6058,6 +6064,7 @@
       <div class="card"><h3>People</h3><div class="stiles">
         ${tile(r.people.active, "used the app", lastN)}${tile(r.people.today, "on today")}${tile(r.people.members, "members")}
         ${tile(r.people.joined, "new sign ups", lastN)}${tile(r.people.signins, "sign ins", lastN)}${tile(r.people.reminders, "have reminders on")}</div>
+        ${r.path ? `<p class="lbl" style="margin-top:14px">How far people get, since the start</p><div class="pathbars" id="path">${[["Signed up", r.path.joined], ["Built a plan", r.path.plan], ["Logged a first workout or walk", r.path.first], ["Made it to three", r.path.third]].map(([l, v]) => `<div class="pollres"><div class="row between small"><span>${l}</span><b>${n(v)}</b></div><div class="pollbar"><i style="width:${r.path.joined ? Math.round(v / r.path.joined * 100) : 0}%"></i></div></div>`).join("")}</div>${pathSays(r.path)}` : ""}
         ${r.people.pending ? `<p class="small" style="margin:10px 0 0"><a href="#/admin">${r.people.pending} sign up${r.people.pending > 1 ? "s" : ""} waiting for approval</a></p>` : ""}
         <p class="lbl" style="margin-top:14px">People who opened the app each day</p>${barChart(r.series, "active", "people", "var(--blue)")}</div>
       <div class="card"><h3>Exercise</h3><div class="stiles">
@@ -7122,7 +7129,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 107</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 108</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -7206,6 +7213,73 @@
     try { fetch(API + "?a=sync_put", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Token": S.community.token }, body: JSON.stringify({ data: pack(), base: S.serverAt || 0, stats: statsForServer(), tz: tz() }) }); } catch (e) {}
   });
 
+  // A Show button on a password box, so people can see what they typed.
+  function pwShow(...ins) {
+    ins.filter(Boolean).forEach(i => {
+      const w = document.createElement("div"), b = document.createElement("button"); w.className = "pwbox"; b.type = "button"; b.className = "pwshow"; b.textContent = "Show"; b.setAttribute("aria-label", "Show password");
+      i.before(w); w.append(i, b);
+      b.onclick = e => { e.preventDefault(); const on = i.type === "password"; i.type = on ? "text" : "password"; b.textContent = on ? "Hide" : "Show"; b.setAttribute("aria-label", on ? "Hide password" : "Show password"); };
+    });
+  }
+  // Catches the common slips in an email address, like gmial.com. It only asks. They can always keep what they typed.
+  const MAILS = ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "live.com", "comcast.net", "verizon.net", "sbcglobal.net", "roadrunner.com", "protonmail.com"];
+  const REALMAIL = ["mail.com", "email.com", "ymail.com", "gmx.com", "aol.com", "msn.com", "me.com", "mac.com", "att.net", "cox.net", "proton.me", "rocketmail.com"];
+  function near(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => i ? j ? 0 : i : j));
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length] <= 1;
+  }
+  function mailFix(v) {
+    const m = /^([^\s@]+)@([^\s@]+)$/.exec(v.trim()); if (!m) return "";
+    const was = m[2].toLowerCase(); if (MAILS.includes(was) || REALMAIL.includes(was)) return "";
+    const dom = was.replace(/\.(con|cmo|ocm|vom|xom|comm|coom|cpm)$/, ".com").replace(/\.(nte|ner|nett)$/, ".net");
+    const hit = MAILS.includes(dom) || REALMAIL.includes(dom) ? dom : MAILS.find(x => near(dom, x)) || (dom !== was ? dom : "");
+    return hit ? m[1] + "@" + hit : "";
+  }
+  // Watches an email box. ok() is false the first time something looks off, and true once they've seen it.
+  function mailWatch(i) {
+    let kept = "", shown = "";
+    const el = document.createElement("div"); el.className = "mailfix small"; el.style.display = "none"; el.setAttribute("role", "status"); (i.closest("label") || i).after(el);
+    const look = () => {
+      const v = i.value.trim(), f = v === kept ? "" : mailFix(v); el.style.display = f ? "" : "none"; if (!f) { shown = ""; return true; }
+      // Already asking about this one. Drawing it again would swallow the tap on its button.
+      if (shown === v) return false;
+      shown = v;
+      el.innerHTML = `<div>Did you mean <b translate="no">${esc(f)}</b>?</div><div class="row" style="margin-top:8px"><button type="button" class="btn small primary" data-mfy>Yes, fix it</button><button type="button" class="btn small ghost" data-mfn>No, keep mine</button></div>`;
+      $("[data-mfy]", el).onclick = () => { i.value = f; look(); }; $("[data-mfn]", el).onclick = () => { kept = v; look(); };
+      return false;
+    };
+    i.addEventListener("change", look);
+    return { ok: () => { const r = look(); if (!r) { el.scrollIntoView({ block: "center" }); toast("Please check your email address."); } return r; } };
+  }
+  // Fills in a username from their name. It's only a start, and the moment they type their own, theirs stays.
+  function namePick(cd, cu) {
+    let own = false, seq = 0;
+    const say = document.createElement("p"); say.className = "tiny muted"; say.style.margin = "-6px 0 14px"; say.setAttribute("role", "status"); cu.closest("label").after(say);
+    const tell = (t, alt) => { say.innerHTML = esc(t) + (alt ? ` <button type="button" class="linkbtn tiny" data-alt>Use <span translate="no">${esc(alt)}</span></button>` : ""); if (alt) $("[data-alt]", say).onclick = () => { cu.value = alt; own = true; tell("That one's yours if you want it."); }; };
+    tell("You'll sign in with this. Pick your own, or type your name above and we'll suggest one.");
+    const suggest = async () => {
+      const name = cd.value.trim(); if (own || !name) return;
+      const n = ++seq; let u = "";
+      try { u = (await api("name_try", { name })).username || ""; } catch (e) { u = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 19); }
+      if (own || n !== seq || u.length < 3) return;
+      cu.value = u; tell("You'll sign in with this. We picked it from your name, and you can change it to anything you'd like.");
+    };
+    cd.addEventListener("change", suggest);
+    cu.addEventListener("input", () => { own = !!cu.value.trim(); seq++; tell("You'll sign in with this."); });
+    cu.addEventListener("change", async () => {
+      const v = cu.value.trim(); if (!v) { own = false; return suggest(); }
+      const n = ++seq; let r; try { r = await api("name_try", { username: v }); } catch (e) { return; }
+      if (n !== seq) return;
+      if (r.free) tell("That one's open."); else if (r.why) tell(r.why); else tell("Somebody already has that one.", r.username);
+    });
+    if (cd.value.trim()) suggest();
+    return { fill: async () => { if (!cu.value.trim()) { own = false; await suggest(); } } };
+  }
   function authForm(box, mode, onDone) {
     box.innerHTML = `<div class="seg" style="margin-bottom:14px"><button data-m="up" class="${mode === "up" ? "on" : ""}">Create account</button><button data-m="in" class="${mode === "in" ? "on" : ""}">Sign in</button></div>
       ${mode === "up" ? `<label class="field"><span>Display name (what partners and the forum see)</span><input type="text" id="cd" maxlength="40" value="${esc(P().name || "")}"></label>` : ""}
@@ -7216,13 +7290,16 @@
       ${mode === "up" ? `<label class="check"><input type="checkbox" id="cadult"><span>I'm 18 or older and agree to the <a href="#/legal">terms, community rules, and privacy policy</a>.</span></label><p class="tiny muted">You'll get an email from us right away. If it doesn't show up, check your spam folder.</p>` : ""}
       <button class="btn primary block" id="cgo">${mode === "up" ? "Create account" : "Sign in"}</button>
       ${mode === "in" ? `<p class="small" style="text-align:center;margin:12px 0 0"><a href="#" id="forgot">Forgot your password?</a></p>` : ""}`;
+    pwShow($("#cp", box));
+    const mailC = mode === "up" ? mailWatch($("#cem", box)) : null, nameC = mode === "up" ? namePick($("#cd", box), $("#cu", box)) : null;
     if ($("#forgot", box)) $("#forgot", box).onclick = e => { e.preventDefault(); forgotHelp($("#cu", box).value.trim()); };
     $$("[data-m]", box).forEach(b => b.onclick = () => authForm(box, b.dataset.m, onDone));
     $("#cgo", box).onclick = async () => {
       const btn = $("#cgo", box);
       try {
+        if (nameC) await nameC.fill();
         const body = { username: $("#cu", box).value.trim(), password: $("#cp", box).value };
-        if (mode === "up") { body.email = $("#cem", box).value.trim(); body.display = $("#cd", box).value.trim(); body.note = $("#cnote", box).value.trim(); body.adult = $("#cadult", box).checked; body.ref = inviteRef(); if (!body.email) { $("#cem", box).focus(); return toast("Please add your email so we can tell you when you're approved."); } if (!body.adult) return toast("Please confirm you're 18 or older."); }
+        if (mode === "up") { body.email = $("#cem", box).value.trim(); body.display = $("#cd", box).value.trim(); body.note = $("#cnote", box).value.trim(); body.adult = $("#cadult", box).checked; body.ref = inviteRef(); if (!body.email) { $("#cem", box).focus(); return toast("Please add your email so we can tell you when you're approved."); } if (!mailC.ok()) return; if (!body.adult) return toast("Please confirm you're 18 or older."); }
         btn.disabled = true;
         const r = await api(mode === "up" ? "register" : "login", body);
         S.community = { token: r.token, user: r.user, group: null }; save(false);
@@ -7360,6 +7437,7 @@
       <label class="field"><span>New password again</span><input type="password" id="lnp2" autocomplete="new-password"></label>
       <button class="btn primary block" id="lgo">Save password and sign in</button>
       <button class="btn ghost block" id="lskip" style="margin-top:8px">Just sign me in</button>`, (bg, close) => {
+      pwShow($("#lnp", bg), $("#lnp2", bg));
       const done = async np => {
         try { const r = await api("link_signin", { token, new_password: np || "" }); close(); await finishLinkSignin(r); } catch (e) { toast(e.message); }
       };
@@ -7393,10 +7471,11 @@
           <button class="btn block" id="emgo">Save email</button>
           <label class="check" style="margin-top:12px"><input type="checkbox" id="emcoach" checked><span>When reminders aren't on, email me a note of encouragement now and then. Usually about once a week, never more than once a day. A church challenge you join can add up to three.</span></label></div></details>
         ${setupDone ? `<a class="btn block" href="#/today" style="margin-top:10px">Go to today</a>` : `<a class="btn block" href="#/disclaimer" style="margin-top:10px">Continue setting up</a>`}`;
+      const emC = $("#emv") ? mailWatch($("#emv")) : null; pwShow($("#pwo"), $("#pwn"), $("#pwn2"));
       api("my_email").then(r => { S.community.hasEmail = r.email ? 1 : 0; save(false); if (!$("#emv")) return; $("#emv").value = r.email || ""; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; $("#emcoach").checked = r.mail !== 0; if (!r.email) $("#emcard").open = true; }).catch(() => {});
       $("#emcoach").onchange = async e => { try { await api("mail_pref", { on: e.target.checked }); toast(e.target.checked ? "Encouragement emails are on." : "No more encouragement emails. Sign-in links still work."); } catch (x) { e.target.checked = !e.target.checked; toast(x.message); } };
       $("#emgo").onclick = async () => {
-        try { const r = await api("set_email", { email: $("#emv").value.trim() }); $("#emv").value = r.email; S.community.hasEmail = r.email ? 1 : 0; save(false); $("#emstate").textContent = r.email ? "(added)" : "(not added)"; toast(r.email ? "Saved. You can now get a sign-in link if you forget your password." : "Email removed."); } catch (e) { toast(e.message); }
+        try { if (emC && !emC.ok()) return; const r = await api("set_email", { email: $("#emv").value.trim() }); $("#emv").value = r.email; S.community.hasEmail = r.email ? 1 : 0; save(false); $("#emstate").textContent = r.email ? "(added)" : "(not added)"; toast(r.email ? "Saved. You can now get a sign-in link if you forget your password." : "Email removed."); } catch (e) { toast(e.message); }
       };
       $("#pwgo").onclick = async () => {
         const o = $("#pwo").value, n = $("#pwn").value;

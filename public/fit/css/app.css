@@ -84,6 +84,10 @@ label.field > span { display: block; font-weight: 650; margin-bottom: 6px; }
 input[type=text], input[type=email], input[type=url], input[type=number], input[type=password], input[type=date], input[type=time], select, textarea {
   width: 100%; font: inherit; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-height: 48px; }
 textarea { min-height: 90px; resize: vertical; }
+.pwbox { position: relative; }
+.pwbox input { padding-right: 76px; }
+.pwshow { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); min-height: 40px; padding: 0 12px; background: none; border: 0; color: var(--blue); font: inherit; font-weight: 650; font-size: .93rem; cursor: pointer; }
+.mailfix { margin: -4px 0 14px; padding: 12px 14px; border: 1px solid var(--gold); border-radius: 12px; overflow-wrap: anywhere; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .choice { position: relative; }
