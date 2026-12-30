@@ -1043,8 +1043,8 @@
       <h3>Terms of use</h3>
       <ul><li>You must be 18 or older to use ${APP}.</li><li>Use the community with kindness. No harassment, shaming, hate, sexual content, spam, selling, or medical claims. Group owners can remove posts and members, and anyone can report a post.</li><li>Don't share anything you wouldn't want your group to see. Never post private medical details about someone else.</li><li>We can remove content or accounts that break these rules.</li><li>These terms may be updated. Continuing to use the app means you accept the current version.</li></ul>
       <h3>Privacy</h3>
-      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. If you come in through the church portal, we use your name and, if you say so, your email from there. Your workouts, weight, and food aren't added to the portal. An email is optional. If you add one, it's used for sign-in links, to tell you when you're approved, and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. If the app breaks on your phone, it sends us the error, the page, and the kind of phone, without your name or anything you typed. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
-      <p class="tiny">Last updated ${new Date(2026, 11, 23).toLocaleDateString()}</p></div>`;
+      <ul><li>Your account stores your username, display name, and a scrambled (hashed) password. If you come in through the church portal, we use your name and, if you say so, your email from there. Your workouts, weight, and food aren't added to the portal. An email is optional. If you add one, it's used for sign-in links, to tell you when you're approved, and, unless you turn it off, an occasional note of encouragement when reminders aren't on.</li><li>Your profile, plan, workouts, and weight log are saved on your device and in your account, so they can sync between your devices. Only you can see them. Accountability partners you accept see your weekly workout count, last workout day, and streak, plus pounds lost only if you turn that on.</li><li>Site admins approve new accounts and can review reported posts. They can also see whether you've built a plan and logged anything yet, so somebody can offer a hand if you get stuck. We also store your group memberships, forum posts, partner messages, and reminder settings. Check ins share only the workout name, minutes, and effort. Weight progress is shared only if you turn that on, and only as pounds lost, never your actual weight.</li><li>We don't sell or rent data, run ads, or use trackers. If the app breaks on your phone, it sends us the error, the page, and the kind of phone, without your name or anything you typed. Video thumbnails load from YouTube, and playing a video is subject to YouTube's own privacy policy.</li><li>You can delete your account, your synced data, and everything you posted at any time from Settings.</li></ul>
+      <p class="tiny">Last updated ${new Date(2026, 11, 30).toLocaleDateString()}</p></div>`;
   };
 
   // ---------- Setup wizard ----------
@@ -1053,12 +1053,14 @@
   const DKEY = "renewed.setup", dWho = () => String((S.community.user || {}).id || "");
   const draftSave = step => { if (S.profile) return; try { localStorage.setItem(DKEY, JSON.stringify({ u: dWho(), step, draft })); } catch (e) { /* setup still works, it just won't be kept */ } };
   const draftLoad = () => { if (S.profile) return null; try { const x = JSON.parse(localStorage.getItem(DKEY) || "null"); return x && x.u === dWho() && x.draft && Array.isArray(x.draft.dayList) ? x : null; } catch (e) { return null; } };
+  // The name they just gave for their account, unless all they gave was a username.
+  const acctName = () => { const u = S.community.user || {}, d = String(u.display || "").trim(); return d && d.toLowerCase() !== String(u.username || "").toLowerCase() ? d.slice(0, 30) : ""; };
   const draftDrop = () => { try { localStorage.removeItem(DKEY); } catch (e) { /* nothing was kept */ } };
   routes.setup = step => {
     const kept = draft ? null : draftLoad(), asked = Number(step);
     step = Math.max(1, Math.min(5, asked || (kept && kept.step) || 1));
     if (kept) { draft = Object.assign(kept.draft, S.pendingScreen ? { screening: S.pendingScreen } : {}); if (!asked && step > 1) toast("Picked up right where you left off."); }
-    if (!draft) draft = Object.assign({ equipment: [], goals: [], limits: [], days: 3, minutes: 30, dayList: [1, 3, 5], experience: "new", screening: S.pendingScreen || [] }, S.profile || {});
+    if (!draft) draft = Object.assign({ name: acctName(), equipment: [], goals: [], limits: [], days: 3, minutes: 30, dayList: [1, 3, 5], experience: "new", screening: S.pendingScreen || [] }, S.profile || {});
     const steps = `<div class="steps">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}</div>`;
     const ch = (name, val, label, type = "checkbox", checked) => `<label class="choice"><input type="${type}" name="${name}" value="${esc(val)}" ${checked ? "checked" : ""}><span>${esc(label)}</span></label>`;
     const views = {
@@ -4422,6 +4424,13 @@
     });
   }
   // Who the app can reach outside of the app itself, so an admin knows who could use a hand after church.
+  // Made an account but never built a plan, or built one and never moved. Only which step they're on, nothing from inside the plan.
+  function stuckCard(l) {
+    if (!l || !l.length) return "";
+    const row = q => `<li class="row between" style="gap:10px"><div class="grow"><b class="small">${esc(q.display)}</b> <span class="tiny muted">@${esc(q.username)}, joined ${ago(q.created)}</span><div class="small">${q.step === "plan" ? "Hasn't built a plan yet" : "Has a plan, no workout yet"}</div></div>${q.again ? notedTag(q) : q.reach === "none" ? `<span class="tiny muted" style="text-align:right;max-width:130px">Can't be reached in the app. Try a text or a word at church.</span>` : `<button class="btn small" data-checkin="${q.id}" data-step="${q.step}" data-name="${esc(q.display)}">Check in</button>`}</li>`;
+    return `<div class="card" id="stuck"><h3>Could use a hand (${l.length})</h3><p class="small muted" style="margin-top:-4px">They signed up but haven't gotten going yet. A quick hello from you could be all it takes.</p>
+      <ul class="list">${l.slice(0, 5).map(row).join("")}</ul>${l.length > 5 ? `<details class="tips"><summary>Show ${l.length - 5} more</summary><div class="in"><ul class="list">${l.slice(5).map(row).join("")}</ul></div></details>` : ""}</div>`;
+  }
   const REACH = { phone: "Reminders are on", email: "Email only", none: "Can't be reached yet" };
   function reachLine(ms) {
     const l = ms.filter(m => m.reach && !m.suspended); if (!l.length) return "";
@@ -4441,6 +4450,7 @@
       ${errCard(er)}
       <div class="card"><h3>Sign ups waiting (${d.pending.length})</h3>${d.pending.length ? `<ul class="list">${d.pending.map(p => `<li><div class="row between wrap"><div class="grow"><b>${esc(p.display)}</b> <span class="small muted">@${esc(p.username)}, ${ago(p.created)}</span>${p.invited_by ? `<div class="small" style="color:var(--green)">Invited by ${esc(p.invited_by)}</div>` : ""}${p.note ? `<div class="small" style="margin-top:4px">"${esc(p.note)}"</div>` : `<div class="small muted">No note.</div>`}</div>
         <div class="row"><button class="btn small primary" data-appr="${p.id}">Approve</button><button class="btn small danger" data-deny="${p.id}" data-name="${esc(p.display)}">Deny</button></div></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody waiting right now.</p>`}</div>
+      ${stuckCard(d.stuck)}
       <div class="card"><h3>Partner requests (${mt.list.length})</h3>${mt.list.length ? `<ul class="list">${mt.list.map(r => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b>${esc(r.display)}</b> <span class="small muted">@${esc(r.username)}, asked ${ago(r.at)}</span>
         <div class="tiny muted">${[r.start ? "started " + fmtDate(r.start) : "", r.days ? r.days + " workout days a week" : "", r.last ? "last workout " + fmtDate(r.last) : "no workouts yet", r.partners ? r.partners + (r.partners > 1 ? " partners" : " partner") + " already" : ""].filter(Boolean).join(", ")}</div>
         ${r.note ? `<div class="small" style="margin-top:4px"><i>${esc(r.note)}</i></div>` : ""}</div><button class="btn small primary" data-pair="${r.id}">Pair</button></div></li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody's asked right now.</p>`}</div>
@@ -4457,6 +4467,7 @@
       <div class="card"><h3>Members (${d.members.length})</h3>${d.members.length > 6 ? `<input type="search" id="msearch" placeholder="Search by name or username" style="margin:4px 0 8px">` : ""}${reachLine(d.members)}<ul class="list">${d.members.map(m => `<li class="row between" data-mrow="${esc((m.display + " " + m.username).toLowerCase())}"><div><b class="small">${esc(m.display)}</b> <span class="tiny muted">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</span>${m.reach && !m.suspended ? `<div class="tiny" style="color:${{ phone: "var(--green)", none: "var(--red)" }[m.reach] || "var(--muted)"}">${REACH[m.reach]}</div>` : ""}${m.portal ? `<div class="tiny muted">Uses the church portal</div>` : ""}</div>${m.id === S.community.user.id ? `<span class="tiny muted">You</span>` : `<button class="btn small ghost" data-manage="${m.id}">Manage</button>`}</li>`).join("")}</ul>
         <p class="tiny muted" style="margin:10px 0 0">Admins can approve sign ups, handle reports, start church challenges, and post devotionals.</p></div>`;
     const again = () => routes.admin();
+    $$("[data-checkin]").forEach(b => b.onclick = () => checkIn(b));
     $$("[data-fbdone]").forEach(b => b.onclick = async () => { try { await api("admin_feedback_done", { id: Number(b.dataset.fbdone), undo: !!b.dataset.undo }); again(); } catch (e) { toast(e.message); } });
     $$("[data-fbreply]").forEach(b => b.onclick = () => {
       const x = fb.list.find(y => y.id === Number(b.dataset.fbreply)); if (!x) return;
@@ -5855,7 +5866,16 @@
   const notedTag = q => `<span class="tiny muted" style="text-align:right;max-width:150px">Note sent ${fmtDate(q.noted)}. You can send another ${fmtDate(q.again)}.</span>`;
   function checkIn(btn) {
     const id = Number(btn.dataset.checkin), full = btn.dataset.name || "", first = full.trim().split(/\s+/)[0] || "friend";
-    const notes = Coach.checkins(first, true);
+    // People who haven't started yet get words that fit where they are, not "we've missed you."
+    const notes = btn.dataset.step === "plan" ? [
+      `Hey ${first}, I'm glad you signed up. Setting up your plan only takes a few minutes, and the app walks you through it one step at a time.`,
+      `Hi ${first}! Did one of the setup questions trip you up? Tell me which one and I'll help you through it.`,
+      `${first}, there's no rush. Whenever you're ready, open the app and it'll take you right to where you left off.`
+    ] : btn.dataset.step === "workout" ? [
+      `Hey ${first}, your plan's all set. That first workout is the hardest one to start, so go easy, and stop whenever you need to.`,
+      `Hi ${first}! If a whole workout sounds like a lot, tap Only 10 min on the Today page and start there. It counts.`,
+      `${first}, does anything in your plan look like too much? Tell me and we'll change it together.`
+    ] : Coach.checkins(first, true);
     modal(`<h2>Check in with ${esc(full)}</h2><p class="small muted">Pick one to start from, then make it yours. It'll come from you by name.</p>
       <div class="ckpick">${notes.map((t, i) => `<button class="btn small ghost block" data-ck="${i}" style="text-align:left;white-space:normal;margin-bottom:6px">${esc(t)}</button>`).join("")}</div>
       <label class="field"><span>Your note</span><textarea id="ckbody" maxlength="400">${esc(notes[0])}</textarea></label>
@@ -7041,7 +7061,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 104</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 105</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
