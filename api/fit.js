@@ -1265,11 +1265,12 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       case 'admin_overview': {
         const u = await auth(); admin(u)
         // Independent lookups run side by side, so the page waits on three trips to the database instead of eight.
-        const [pending, reports, members, devs] = await Promise.all([
+        const [pending, reports, members, devs, logs] = await Promise.all([
           run(db.from('fit_users').select('id, username, display, signup_note, created_at').eq('status', 'pending').order('created_at')),
           run(db.from('fit_forum_reports').select('*').eq('resolved', false).order('id', { ascending: false }).limit(50)),
           run(db.from('fit_users').select('id, username, display, status, suspended, is_admin, created_at, last_seen, stats, email, push_prefs, portal_id').eq('status', 'approved').order('display').limit(500)),
-          run(db.from('fit_push').select('user_id'))
+          run(db.from('fit_push').select('user_id')),
+          run(db.from('fit_users').select('id, plan:app_data->plan, sessions:app_data->sessions, activities:app_data->activities').eq('status', 'approved').limit(500))
         ])
         // Only whether a person can be reached goes to the admin page, never their address.
         const phones = new Set(devs.map((x) => x.user_id)), reach = (m) => phones.has(m.id) ? 'phone' : m.email && prefsOf(m).mail ? 'email' : 'none'
@@ -1282,13 +1283,22 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const invBy = Object.fromEntries(invs.map((r) => [parseInt(r.key.slice(7), 10), parseInt(r.value, 10)]))
         const who = await names([...Object.values(invBy), ...reports.map((r) => r.reporter_id), ...ts.map((t) => t.user_id), ...rs.map((r) => r.user_id)])
         const invNames = who
+        // Who signed up but hasn't gotten going. Only the step they're on leaves the server, never what's in their plan or log.
+        const some = (x) => Array.isArray(x) && x.length > 0, logBy = Object.fromEntries(logs.map((x) => [x.id, x]))
+        const stuck = members.filter((m) => !m.suspended && !m.is_admin).map((m) => { const x = logBy[m.id] || {}
+          return { id: m.id, display: m.display, username: m.username, created: unix(m.created_at), reach: reach(m), step: some(x.sessions) || some(x.activities) ? '' : x.plan ? 'workout' : 'plan' } })
+          .filter((x) => x.step).sort((p, q) => q.created - p.created).slice(0, 40)
+        if (stuck.length) {
+          const sent = await run(db.from('fit_push_log').select('user_id, day').eq('kind', 'checkin').in('user_id', stuck.map((q) => q.id)).gt('day', addDays(localNow(u.tz).iso, -NOTE_WAIT)).order('day'))
+          for (const s of sent) { const q = stuck.find((x) => x.id === s.user_id); if (q) { q.noted = s.day; q.again = addDays(s.day, NOTE_WAIT) } }
+        }
         const vcUsed = members.filter((m) => (m.stats?.vc || 0) > 0).length, vcOn = members.filter((m) => m.stats?.vo).length, worn = members.filter((m) => (m.stats?.tired || 0) > 0).length
         return json(res, 200, {
           pending: pending.map((p) => ({ id: p.id, username: p.username, display: p.display, note: p.signup_note || '', created: unix(p.created_at), invited_by: invNames[invBy[p.id]]?.display || null })),
           reports: reports.map((r) => { const c = r.kind === 'topic' ? ts.find((t) => t.id === r.target) : rs.find((x) => x.id === r.target)
             return { id: r.id, kind: r.kind, target: r.target, reason: r.reason || '', created: unix(r.created_at), reporter: who[r.reporter_id]?.display || 'Someone',
               content: c ? { text: r.kind === 'topic' ? c.title + '\n' + c.body : c.body, author: who[c.user_id]?.display || 'Someone', author_id: c.user_id, hidden: c.hidden ? 1 : 0, topic_id: r.kind === 'topic' ? c.id : c.topic_id } : null } }),
-          voice: { used: vcUsed, on: vcOn, total: members.length }, worn,
+          voice: { used: vcUsed, on: vcOn, total: members.length }, worn, stuck,
           members: members.map((m) => ({ id: m.id, username: m.username, display: m.display, suspended: m.suspended ? 1 : 0, admin: m.is_admin ? 1 : 0, last_seen: unix(m.last_seen), reach: reach(m), portal: m.portal_id ? 1 : 0 })) })
       }
       case 'admin_approve': {
