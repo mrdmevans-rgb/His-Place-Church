@@ -836,7 +836,7 @@
     if (S.accepted && S.profile && ["welcome", "disclaimer"].includes(name)) return go("#/today");
     const fn = routes[name] || routes.today;
     drawTabs();
-    const showTabs = !["welcome", "disclaimer", "setup", "workout", "story", "install"].includes(name) && !!S.profile;
+    const showTabs = !["welcome", "disclaimer", "setup", "ready", "workout", "story", "install"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
     if (simple()) { const on = name === "account" ? "settings" : name === "prayerwalk" ? "pray" : name, hit = $$("a", tabs).some(a => a.dataset.r === on && a.offsetParent); $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === (hit ? on : "more"))); }
     else $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions", "walks"].includes(name) && a.dataset.r === "partners") || (["food", "holiday", "foodweek"].includes(name) && a.dataset.r === "foodlog")));
@@ -925,6 +925,8 @@
     app.innerHTML = `<div class="hero"><div class="brand"><img src="icons/icon-192.png" alt="">${APP}</div>
       ${SUNRISE}
       <h1 style="margin-top:20px">Start from the ground up. You won't be doing it alone.</h1>
+      <a class="btn primary block big" href="#/disclaimer">Get started</a>
+      <div class="row wrap herolinks"><a class="linkbtn small" href="#/account">I already have an account</a><button class="linkbtn small" data-portalin>Use my church portal sign in</button></div>
       <p class="muted">A free, faith based fitness coach for real beginners. Tell it about your body, your goals, your equipment, and your schedule, and it builds a plan with videos, form tips, and an optional group to keep you accountable.</p></div>
       <a class="card storyteaser" href="#/story"><div class="storynums small"><div><b>557</b><span>lb</span></div><div class="arrow">${ARROW}</div><div><b>282</b><span>lb</span></div></div><div class="grow"><b>Built by someone who's been there</b><p class="small muted" style="margin:4px 0 0">Dave went from a 7X shirt to a 2X in about a year and a half, and he's still going. Read why he made this.</p></div></a>
       <div id="winv"></div>
@@ -952,7 +954,7 @@
   routes.disclaimer = () => {
     app.innerHTML = `${header("Before you begin", "Please read", { noGear: true, back: "#/welcome" })}
       <div class="banner stop"><b>We are not doctors.</b> ${APP} is not a medical provider and doesn't give medical advice. Everything here is general information for educational purposes.</div>
-      <div class="card legal small">${disclaimerHTML()}</div>
+      <div class="card legal small">${disclaimerFolded()}</div>
       <div class="card"><h3>Quick health check</h3><p class="small muted">Check any that apply. This doesn't diagnose anything. It just tells us to remind you to get cleared by your doctor first.</p>
         ${SCREEN.map((q, i) => `<label class="check"><input type="checkbox" name="scr" value="${i}"><span>${esc(q)}</span></label>`).join("")}</div>
       <div class="card">
@@ -961,7 +963,8 @@
         <label class="check"><input type="checkbox" id="a3"><span>I'm 18 or older, I've read the <a href="#/legal">Terms, Disclaimer, and Privacy</a>, and I take part voluntarily and at my own risk.</span></label>
         <button class="btn primary block" id="agree" disabled>I agree</button></div>`;
     const boxes = ["#a1", "#a2", "#a3"].map(s => $(s));
-    boxes.forEach(b => b.onchange = () => $("#agree").disabled = !boxes.every(x => x.checked));
+    const every = [...boxes, ...$$("input[name=scr]")], ready = () => { $("#agree").disabled = !boxes.every(x => x.checked); };
+    every.forEach((b, i) => { b.checked = !!agreeKept[i]; b.onchange = () => { agreeKept = every.map(x => x.checked); ready(); }; }); ready();
     $("#agree").onclick = () => {
       S.accepted = new Date().toISOString();
       S.pendingScreen = $$("input[name=scr]:checked").map(x => SCREEN[x.value]);
@@ -981,6 +984,12 @@
     "I know of another reason I shouldn't exercise without supervision."
   ];
 
+  // Same words as the full page. The doctor warning and the stop signs stay in plain view, and the rest opens with a tap.
+  function disclaimerFolded() {
+    return disclaimerHTML().split("<h3>").slice(1).map((s, i) => { const [h, body] = s.split("</h3>"); return i < 2 ? `<h3>${h}</h3>${body}` : `<details class="wrow"><summary><b>${h}</b></summary>${body}</details>`; }).join("");
+  }
+  // What's checked survives a trip to the full terms and back.
+  let agreeKept = [];
   function disclaimerHTML() {
     return `<h3>Medical disclaimer</h3>
       <p>${APP} and the people who made it are not physicians, nurses, physical therapists, dietitians, or any other kind of licensed health care provider. Nothing in this app is medical advice, diagnosis, or treatment, and using it doesn't create a provider and patient relationship of any kind.</p>
@@ -1040,8 +1049,15 @@
 
   // ---------- Setup wizard ----------
   let draft = null;
+  // First time setup is kept on this phone as they fill it in, for whoever is signed in, until the plan is built.
+  const DKEY = "renewed.setup", dWho = () => String((S.community.user || {}).id || "");
+  const draftSave = step => { if (S.profile) return; try { localStorage.setItem(DKEY, JSON.stringify({ u: dWho(), step, draft })); } catch (e) { /* setup still works, it just won't be kept */ } };
+  const draftLoad = () => { if (S.profile) return null; try { const x = JSON.parse(localStorage.getItem(DKEY) || "null"); return x && x.u === dWho() && x.draft && Array.isArray(x.draft.dayList) ? x : null; } catch (e) { return null; } };
+  const draftDrop = () => { try { localStorage.removeItem(DKEY); } catch (e) { /* nothing was kept */ } };
   routes.setup = step => {
-    step = Number(step) || 1;
+    const kept = draft ? null : draftLoad(), asked = Number(step);
+    step = Math.max(1, Math.min(5, asked || (kept && kept.step) || 1));
+    if (kept) { draft = Object.assign(kept.draft, S.pendingScreen ? { screening: S.pendingScreen } : {}); if (!asked && step > 1) toast("Picked up right where you left off."); }
     if (!draft) draft = Object.assign({ equipment: [], goals: [], limits: [], days: 3, minutes: 30, dayList: [1, 3, 5], experience: "new", screening: S.pendingScreen || [] }, S.profile || {});
     const steps = `<div class="steps">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}</div>`;
     const ch = (name, val, label, type = "checkbox", checked) => `<label class="choice"><input type="${type}" name="${name}" value="${esc(val)}" ${checked ? "checked" : ""}><span>${esc(label)}</span></label>`;
@@ -1098,6 +1114,8 @@
       if (step === 5 && draft.days < 2) return "Pick at least 2 days. Even 2 short sessions a week make a real difference.";
       return null;
     };
+    draftSave(step);
+    app.onchange = app.oninput = () => { if (!draft || S.profile || !$("#next") || !/^#\/setup/.test(location.hash)) return; collect(); draftSave(step); };
     if ($("#prev")) $("#prev").onclick = () => { collect(); go("#/setup/" + (step - 1)); };
     $("#next").onclick = () => {
       collect(); const err = validate(); if (err) return toast(err);
@@ -1106,9 +1124,25 @@
       if (first) { S.settings.simple = !!draft.simp; S.settings.simpleSeen = 1; } delete draft.simp;
       S.profile = draft; S.plan = Planner.build(draft, S.plan && !first ? S.plan.startDate : todayISO());
       if (first && draft.weightLb) S.weights.push({ date: todayISO(), lb: draft.weightLb });
-      delete S.pendingScreen; draft = null; save();
-      toast(first ? "Your plan is ready." : "Plan updated."); go(first && !simple() ? "#/plan" : "#/today");
+      delete S.pendingScreen; draft = null; draftDrop(); save();
+      if (first) return go("#/ready"); toast("Plan updated."); go("#/today");
     };
+  };
+
+  // The first thing after setup: day one, a Start button, and nothing else to figure out.
+  routes.ready = () => {
+    const p = P(), label = nextLabel(), w = planWorkout(p, S.plan, label, week()), all = w.items.concat(w.pullup ? [w.pullup] : []);
+    let nx = ""; for (let i = 0; i < 8 && !nx; i++) { const d = new Date(); d.setDate(d.getDate() + i); const iso = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); if (plannedOn(iso)) nx = i === 0 ? "today" : i === 1 ? "tomorrow" : d.toLocaleDateString(S.settings.lang === "es" ? "es" : undefined, { weekday: "long" }); }
+    app.innerHTML = `${header(p.name ? `${p.name}, your plan's ready` : "Your plan's ready", "Here's day one", { noGear: true, noLog: true })}
+      ${(p.screening || []).length ? `<div class="banner warn small"><b>Check with your doctor first.</b> You marked something on the health check, so please get their okay before you start. Your plan will be here when you do.</div>` : ""}
+      <div class="card glow"><div class="row between"><h2 style="margin:0">Your first workout</h2><span class="small muted">About ${S.plan.minutes || 30} min</span></div>
+        <ul class="dayone">${all.map(it => `<li><img loading="lazy" src="${thumb(EX[it.id].videos[0].id)}" alt=""><span><b>${esc(EX[it.id].name)}</b><span class="small muted">${it.sets} sets of ${esc(repsTxt(it))}</span></span></li>`).join("")}</ul>
+        <p class="small muted" style="margin:12px 0 0">Every move has a video, and you can swap or skip anything.</p></div>
+      <button class="btn primary block big" id="rdgo">${I.play} Start</button>
+      <button class="btn block" id="rdno" style="margin-top:10px">Not today</button>
+      ${nx && nx !== "today" ? `<p class="small muted" style="text-align:center;margin-top:12px">Your first planned day is <b>${esc(nx)}</b>. You're welcome to start now if you'd like.</p>` : ""}`;
+    $("#rdgo").onclick = () => go("#/workout");
+    $("#rdno").onclick = () => go("#/today");
   };
 
   // ---------- Today ----------
@@ -2194,12 +2228,9 @@
       const mins = Math.max(1, Math.round((now() - t0 - lost) / 6e4)); stopCircuit();
       if (!done) return toast("Circuit ended.");
       buzz([200, 100, 200, 100, 300]); call("That's the circuit. Walk around and let your breathing settle.");
-      modal(`<h2>Nice work.</h2><p class="muted">${done} station${done === 1 ? "" : "s"} finished. Walk slowly for a couple of minutes before you sit down.</p>${feedbackFields(mins)}<button class="btn primary block" id="csave">Save workout</button>`, (bg, close) => {
-        $("#fe", bg).oninput = e => $("#ev", bg).textContent = e.target.value;
-        $("#csave", bg).onclick = () => {
-          const f = readFeedback(bg, mins), rec = { id: uid(), type: "strength", date: todayISO(), label: "Circuit day", custom: "circuit", week: week(), minutes: f.minutes, effort: f.effort, feel: f.feel, pain: f.pain, notes: "", items: [], circuit: { st, done } };
-          S.sessions.push(rec); save(); close(); if (f.share) shareCheckin(rec); afterWorkout(rec);
-        };
+      finishForm("csave", `${done} station${done === 1 ? "" : "s"} finished. Walk slowly for a couple of minutes before you sit down.`, mins, f => {
+        const rec = { id: uid(), type: "strength", date: todayISO(), label: "Circuit day", custom: "circuit", week: week(), minutes: f.minutes, effort: f.effort, feel: f.feel, pain: f.pain, notes: f.notes, items: [], circuit: { st, done } };
+        S.sessions.push(rec); save(); if (f.share) shareCheckin(rec); afterWorkout(rec);
       });
     };
     draw(); call(`Get set. First up, ${EX[id()].name}. ${circLoad(id())}`);
@@ -3255,16 +3286,29 @@
     api("post", { kind: "checkin", meta: { title: rec.custom ? "Their own workout" : wName(rec), minutes: rec.minutes, effort: rec.effort, lost: lostLb() } }).catch(() => toast("Saved, but the group check in didn't go through."));
   }
 
+  // The end of a workout. One tap on how it felt saves it, so there's no form to fill out and no separate Save.
+  const FINFEEL = [["easy", "Easy", "I had plenty left", 4, "Great"], ["right", "Just right", "Worked, but in control", 6, "Great"], ["hard", "Hard", "That took a lot", 8, "Okay"], ["much", "Too much", "Rough day", 9, "Rough"]];
+  const finBtns = (id, on) => `<div class="finfeel">${FINFEEL.map(([k, l, s]) => `<button class="btn${k === on ? " on" : ""}" data-fin="${k}"${id && k === "right" ? ` id="${id}"` : ""}><b>${l}</b><span class="tiny muted">${s}</span></button>`).join("")}</div>`;
+  function finishForm(id, line, mins, onSave) {
+    modal(`<h2>Nice work.</h2><p class="muted">${line}</p>
+      <label class="check"><input type="checkbox" id="fp"><span>Something hurt in a joint, or felt sharp or wrong</span></label>
+      ${S.community.token && isApproved() ? `<label class="check"><input type="checkbox" id="fs" ${S.community.user && S.community.user.share_workouts ? "checked" : ""}><span>Check in with my accountability group</span></label>` : ""}
+      <details class="tips" style="margin:6px 0 14px"><summary>Add a note or fix the minutes</summary><div class="in">
+        <label class="field"><span>Minutes</span><input type="number" id="fm" value="${mins}" min="1" max="300" inputmode="numeric"></label>
+        <label class="field"><span>Notes (optional)</span><textarea id="fn" maxlength="500" placeholder="Weights that felt right, what to change next time..."></textarea></label></div></details>
+      <p class="lbl">How was the whole workout?</p>${finBtns(id)}<p class="tiny muted" style="text-align:center;margin:10px 0 0">Tap one and it's saved.</p>`, (bg, close) => {
+      $$("[data-fin]", bg).forEach(b => b.onclick = () => {
+        const x = FINFEEL.find(q => q[0] === b.dataset.fin);
+        const f = { minutes: Math.max(1, Math.min(300, Math.round(Number($("#fm", bg).value)) || mins)), effort: x[3], feel: x[4], pain: $("#fp", bg).checked, share: !!($("#fs", bg) && $("#fs", bg).checked), notes: $("#fn", bg).value.trim() };
+        close(); onSave(f);
+      });
+    });
+  }
   function finishFlow() {
     const A = S.active; const doneSets = A.items.reduce((a, it) => a + (it.skip ? 0 : it.sets.filter(s => s.done).length), 0);
     const mins = Math.max(5, Math.min(180, Math.round((Date.now() - A.startedAt) / 6e4)));
-    modal(`<h2>Nice work.</h2><p class="muted">${doneSets} sets checked off.</p>${feedbackFields(mins)}
-      <label class="field"><span>Notes (optional)</span><textarea id="fn" maxlength="500" placeholder="Weights that felt right, what to change next time..."></textarea></label>
-      <button class="btn primary block" id="fsave">Save workout</button>`, (bg, close) => {
-      $("#fe", bg).oninput = e => $("#ev", bg).textContent = e.target.value;
-      $("#fsave", bg).onclick = () => {
-        const f = readFeedback(bg, mins);
-        const rec = { id: A.id, type: "strength", date: A.date, label: A.label, week: A.week, minutes: f.minutes, effort: f.effort, feel: f.feel, pain: f.pain, notes: $("#fn", bg).value.trim(),
+    finishForm("fsave", `${doneSets} sets checked off.`, mins, f => {
+        const rec = { id: A.id, type: "strength", date: A.date, label: A.label, week: A.week, minutes: f.minutes, effort: f.effort, feel: f.feel, pain: f.pain, notes: f.notes,
           items: A.items.filter(it => !it.skip).map(it => Object.assign({ id: it.id, sets: it.sets.filter(s => s.done || s.reps).map(s => Object.assign({ reps: Number(s.reps) || 0, lb: Number(s.lb) || 0 }, s.drop ? { drop: 1 } : {})) }, it.feel ? { feel: it.feel } : {}, it.help || lastHelp(it.id) ? { help: it.help || lastHelp(it.id) } : {})) };
         const skipped = A.items.filter(it => it.skip).map(it => ({ id: it.id, why: it.skipWhy || "other" }));
         if (skipped.length) rec.skipped = skipped;
@@ -3274,10 +3318,9 @@
         S.sessions.push(rec); S.active = null;
         // One time swaps have had their turn.
         if (A.once && A.once.length) tuneSet(t => A.once.forEach(k => { delete t.once[k]; }));
-        save(); close();
+        save();
         if (f.share) shareCheckin(rec);
         afterWorkout(rec, recordBests(rec));
-      };
     });
   }
 
@@ -3316,6 +3359,8 @@
 
   function afterWorkout(rec, bests = []) {
     const v = rec.feel === "Rough" || rec.pain ? Faith.random("struggle") : Faith.random("finish");
+    const fresh = newBadges(), bTop = fresh[fresh.length - 1], bClip = fresh.slice().reverse().find(x => daveClip(BADGE_CLIP[x.id]));
+    if (bTop) { S.badges = [...new Set([...(S.badges || []), ...fresh.map(b => b.id)])]; save(); }
     const n = strengthCount();
     if (!rec.pain && rec.feel !== "Rough") { confetti(); buzz([40, 80, 40, 80, 120]); }
     const sets = rec.items.reduce((q, it) => q + it.sets.length, 0), reps = rec.items.reduce((q, it) => q + it.sets.reduce((r, x) => r + (x.reps || 0), 0), 0);
@@ -3326,7 +3371,10 @@
     const mu = musclesIn([rec]), mtop = Object.keys(mu.v).filter(k => mu.v[k] > 0).sort((a, b) => mu.v[b] - mu.v[a]);
     modal(`${mtop.length ? `<div class="finmap"><div class="mmap lit">${bodySvg(mu.v, false, 2, 5)}${bodySvg(mu.v, true, 2, 5)}</div><span class="finchk">${I.check}</span></div>` : `<div class="bigcheck">${I.check}</div>`}<h2 style="text-align:center">Logged. Well done.</h2>
       ${mtop.length ? `<p class="small" style="text-align:center;margin:-6px 0 8px">You trained your <b>${esc(andList(mtop.slice(0, 3).map(k => MUSCLE_NAME[k].toLowerCase().replace(" and grip", ""))))}</b>.</p>` : ""}<p class="muted" style="text-align:center">${esc(Coach.after(coachFacts({ total: n, rough: rec.feel === "Rough" }), Date.now() / 6e4 | 0))}</p>
+      ${bTop ? `<div class="finbadge">${medal(bTop)}<div class="grow"><b>New badge: ${esc(bTop.t)}</b><span class="small muted">${esc(bTop.d)}${fresh.length > 1 ? ` Plus ${fresh.length - 1} more: ${fresh.slice(0, -1).map(b => esc(b.t)).join(", ")}.` : ""}</span>
+        <div class="row wrap" style="gap:8px;margin-top:8px"><button class="btn small ghost" id="fbpic">Make a picture</button>${S.community.token && isApproved() ? `<button class="btn small ghost" id="fbshare">Share it</button>` : ""}</div></div></div>` : ""}
       <div class="wstats">${tiles.map(([v, l]) => `<div><b data-cnt>${v}</b><span>${l}</span></div>`).join("")}</div>
+      ${rec.quick ? "" : `<div id="fincx"></div>`}
       <div class="aftline">${I.check}<span><b>${esc(weekLine(wk))} this week.</b>${vs ? ` ${esc(vs)}` : ""}</span></div>
       ${all && big ? `<div class="aftline">${I.dumbbell}<span><b>${all.toLocaleString()} pounds since you started.</b> ${newBig ? `You just passed ${esc(big.a)}!` : `That's about ${esc(big.txt)}.`}</span></div>` : ""}
       ${hit ? `<div class="banner info small" style="margin-bottom:10px"><b>You hit your goal!</b> ${esc(EX[hit.id].name)} at ${hit.lb} lb. You set that goal at ${hit.from} lb and went and got it. Pick a new one on the Progress page whenever you're ready.</div>` : ""}
@@ -3335,12 +3383,21 @@
       ${rec.effort >= 9 ? `<div class="banner warn small">That felt very hard. Next time, try lighter weights or fewer reps. Building up slowly keeps you safe and consistent.</div>` : ""}
       ${bests.length ? `<div class="banner info small" style="margin-bottom:10px"><b>${bests.length > 1 ? "New personal bests!" : "New personal best!"}</b> ${bests.map(b => `${esc(EX[b.id].name)}: ${b.lb} lb, up from ${b.prev} lb.`).join(" ")} We added ${bests.length > 1 ? "them" : "it"} to your wins.
         <div class="row wrap" style="gap:8px;margin-top:10px">${S.community.token && isApproved() ? `<button class="btn small" id="pbtell">Tell my partners</button>` : ""}<button class="btn small ghost" id="pbpic">Make a picture</button></div></div>` : ""}
+      ${bClip ? daveCard(BADGE_CLIP[bClip.id]) : ""}
       ${verseCard(v, "A word for you")}
       ${S.settings.faith ? `<p class="small" style="font-style:italic">${esc(rec.feel === "Rough" ? PRAYERS.hard : PRAYERS.after)}</p>` : ""}
       ${S.community.token && isApproved() ? `<p class="small muted" style="text-align:center">Your accountability partners will see this workout.</p>` : ""}
       ${!S.settings.pushOn ? `<a class="btn block" href="#/settings" data-close style="margin-bottom:8px">${I.bell} Get workout day reminders</a>` : ""}
       ${bests.length ? "" : `<button class="btn block" id="wkpic" style="margin-bottom:8px">${I.share || I.star} Make a picture to share</button>`}
-      <button class="btn primary block" data-close>Done</button>`);
+      <div class="findone"><button class="btn primary block" data-close>Done</button></div>`);
+    if ($("#fbpic")) $("#fbpic").onclick = () => shareCard(badgeCard(bTop));
+    if ($("#fbshare")) $("#fbshare").onclick = async e => { const btn = e.currentTarget; btn.disabled = true; try { await api("share_milestone", { body: `Just earned a badge: ${bTop.t}.`, groups: true }); btn.textContent = "Shared"; } catch (x) { btn.disabled = false; toast(x.message); } };
+    // A wrong tap on how it felt can be fixed right here.
+    const said = open => { const el = $("#fincx"); if (!el) return; const x = FINFEEL.find(q => q[3] === rec.effort) || FINFEEL[1];
+      el.innerHTML = open ? finBtns("", x[0]) : `<p class="small muted" style="text-align:center;margin:0 0 10px">You said: <b>${x[1]}</b>. <button class="linkbtn small" id="finch">Change</button></p>`;
+      if ($("#finch", el)) $("#finch", el).onclick = () => said(true);
+      $$("[data-fin]", el).forEach(b => b.onclick = () => { const y = FINFEEL.find(q => q[0] === b.dataset.fin); rec.effort = y[3]; rec.feel = y[4]; S.sessions = S.sessions.map(s => s.id === rec.id ? rec : s); save(); said(); }); };
+    said();
     { const mb = $(".finmap"), md = mb && mb.closest(".modal"); countUp(md || $(".modal-bg:last-child .modal"));
       if (mb) $$(".mm", mb).forEach((g, i) => { if (!g.classList.contains("m0")) g.style.animationDelay = 250 + i * 70 + "ms"; }); }
     if (bests.length) bindBests(bests);
@@ -4113,13 +4170,13 @@
     $("#fa").onchange = e => { S.settings.faith = e.target.checked; save(); drawTabs(); };
     $("#restart").onclick = () => { if (confirm("Start your plan over at week 1? Your history stays.")) { S.plan.startDate = todayISO(); save(); toast("Back to week 1."); } };
     $("#exp").onclick = exportData; $("#imp").onclick = importData;
-    $("#wipe").onclick = () => { if (confirm("Erase all your workouts, weights, and settings on this device? This can't be undone. Back up first if you want to keep anything.")) { localStorage.removeItem(KEY); S = blank(); syncReady = false; go("#/welcome"); } };
+    $("#wipe").onclick = () => { if (confirm("Erase all your workouts, weights, and settings on this device? This can't be undone. Back up first if you want to keep anything.")) { localStorage.removeItem(KEY); draftDrop(); draft = null; S = blank(); syncReady = false; go("#/welcome"); } };
     if (c.token) {
       $("#csave").onclick = async () => { try { const r = await api("update_me", { display: $("#dn").value, share_workouts: $("#sw").checked, share_progress: $("#sp").checked }); S.community.user = r.user; save(); toast("Saved."); } catch (e) { toast(e.message); } };
       $("#lo").onclick = async () => {
         await syncPush(); try { await api("logout"); } catch (e) {}
         S.community = { token: null, user: null, group: null }; syncReady = false;
-        if (confirm("Signed out. Also remove your workout data from this device? Choose OK if this is a shared or public computer. It's still saved in your account.")) { localStorage.removeItem(KEY); S = blank(); save(false); toast("Signed out and cleared."); return go("#/welcome"); }
+        if (confirm("Signed out. Also remove your workout data from this device? Choose OK if this is a shared or public computer. It's still saved in your account.")) { localStorage.removeItem(KEY); draftDrop(); draft = null; S = blank(); save(false); toast("Signed out and cleared."); return go("#/welcome"); }
         save(false); toast("Signed out."); render();
       };
       $("#del").onclick = () => { const pw = prompt("This permanently deletes your account, your synced plan and history, and your posts and messages. Your data on this device stays until you erase it. " + (c.user.nopass ? `Type your username, ${c.user.username}, to confirm.` : "Enter your password to confirm.")); if (!pw) return;
@@ -4922,7 +4979,7 @@
   // A quick swipe-through on the first visit. People who were already using the app see what's new instead.
   function tour() {
     S.settings.tour = 1; save();
-    const old = S.sessions.length > 0;
+    const old = S.sessions.length > 0 && S.plan && daysAgo(S.plan.startDate) > 30;
     const slides = [
       old ? [I.star, "A fresh new look", "Workouts now show one exercise at a time with big buttons. Swipe or tap Next to move, and it moves on by itself when you finish one. Like the old way better? Switch it in Settings."]
           : [I.dumbbell, "A plan built for you", "Every workout is picked for your body, your equipment, and your schedule. It shows one exercise at a time, with a video and big buttons to check off each set."],
@@ -6984,7 +7041,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 103</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 104</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -7124,7 +7181,7 @@
   }
   async function finishLinkSignin(r, to) {
     // Someone else was signed in on this device. Their data is saved in their account, so clear it off this one.
-    if (S.community.user && S.community.user.id !== r.user.id) { try { await syncPush(); } catch (e) {} localStorage.removeItem(KEY); S = blank(); }
+    if (S.community.user && S.community.user.id !== r.user.id) { try { await syncPush(); } catch (e) {} localStorage.removeItem(KEY); draftDrop(); draft = null; S = blank(); }
     S.community = { token: r.token, user: r.user, group: null }; syncReady = false; save(false);
     await syncPull(true);
     toast(r.changed ? "New password saved. You're signed in." : "You're signed in.");
