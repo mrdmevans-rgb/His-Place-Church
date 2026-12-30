@@ -255,7 +255,7 @@
 
   // Change plan settings. A workout that's started but has nothing checked off gets rebuilt to match.
   function tuneSet(fn) {
-    const p = P(); p.tune = Planner.tune(p); p.tune.swap = Object.assign({}, p.tune.swap); p.tune.avoid = [...p.tune.avoid];
+    const p = P(); p.tune = Planner.tune(p); p.tune.swap = Object.assign({}, p.tune.swap); p.tune.avoid = [...p.tune.avoid]; p.tune.noFit = Object.assign({}, p.tune.noFit); p.tune.noGear = [...p.tune.noGear]; p.tune.once = Object.assign({}, p.tune.once);
     fn(p.tune);
     if (S.active && !S.active.custom && !S.active.items.some(it => it.skip || it.sets.some(s => s.done))) S.active = null;
     save();
@@ -1288,9 +1288,9 @@
     return x;
   }
   function startSession(label, minutes) {
-    let w = planWorkout(P(), minutes ? Object.assign({}, S.plan, { minutes }) : S.plan, label, week());
+    let w = planWorkout(P(), minutes ? Object.assign({}, S.plan, { minutes }) : S.plan, label, week()); const once = w.once;
     if (minutes && minutes < (S.plan.minutes || 30)) w = trimWorkout(w, minutes);
-    S.active = { id: uid(), date: todayISO(), label, week: week(), startedAt: Date.now(), warm: [], w, short: minutes || 0, prog: Planner.tune(P()).program || "",
+    S.active = { id: uid(), date: todayISO(), label, week: week(), startedAt: Date.now(), warm: [], w, short: minutes || 0, once, prog: Planner.tune(P()).program || "",
       items: w.items.concat(w.pullup ? [w.pullup] : []).map(it => ({ id: it.id, sets: Array.from({ length: it.sets }, () => ({ reps: "", lb: "", done: false })) })) };
     addExtra(label, minutes); save();
   }
@@ -1549,8 +1549,17 @@
   function swapForGood(oldId, newId) {
     const A = S.active, m = A && A.custom && myWorkouts().find(x => x.id === A.custom);
     if (m) { S.myWorkouts = myWorkouts().map(x => x !== m ? x : Object.assign({}, m, { items: m.items.some(y => y.id === newId) ? m.items.filter(y => y.id !== oldId) : m.items.map(y => y.id === oldId ? { id: newId, sets: y.sets } : y) })); return; }
-    tuneSet(t => { const key = Object.keys(t.swap).find(k => t.swap[k] === oldId) || oldId; t.swap[key] = newId; t.avoid = t.avoid.filter(x => x !== newId); });
+    tuneSet(t => swapTune(t, oldId, newId));
   }
+  // The plan slot an exercise is standing in for, if it's there because of a swap.
+  const slotOf = (map, id) => Object.keys(map).find(k => map[k] === id);
+  function swapTune(t, oldId, newId) {
+    const o = slotOf(t.once, oldId), id = o || oldId, key = slotOf(t.swap, id) || id;
+    if (o) delete t.once[o];
+    t.swap[key] = newId; t.avoid = t.avoid.filter(x => x !== newId);
+  }
+  // Their equipment doesn't work for this exercise, or they want that piece left out of everything.
+  function markGear(t, id, gear, all) { t.noFit[id] = gear; if (all) { t.noGear = [...new Set([...t.noGear, gear])]; t.gearOff = [...new Set([...(t.gearOff || []), gear])]; } }
   // Estimated one rep max, from weight and reps. Only sets of 12 or fewer, since the math gets loose past that.
   const est1 = s => { const lb = Number(s.lb) || 0, r = Number(s.reps) || 0; return lb && r && r <= 12 ? (r === 1 ? lb : lb * (1 + r / 30)) : 0; };
 
@@ -2258,7 +2267,7 @@
 
   // ---------- Working out somewhere else today ----------
   // One workout built around what's there. Their plan, equipment list and rotation stay the same.
-  const gearP = () => { const A = S.active; return A && A.away ? Object.assign({}, P(), { equipment: A.away }) : P(); };
+  const gearP = () => { const A = S.active; return A && A.away ? Object.assign({}, P(), { equipment: A.away, tune: Object.assign({}, Planner.tune(P()), { noGear: [], noFit: {} }) }) : P(); };
   const awayTxt = a => a.length ? andList(a.map(k => Planner.gearName(k))) : "just your bodyweight";
   function awayModal() {
     let on = new Set(S.settings.awayGear || ["chair"]), mins = [15, 20, 30, 45].includes(S.plan.minutes) ? S.plan.minutes : 30;
@@ -2274,7 +2283,7 @@
   }
   function startAway(gear, mins) {
     const p = P(), t = Planner.tune(p), keep = ["chair_start", "grandkid_ready", "walk_with_me"].includes(t.program);
-    const q = Object.assign({}, p, { equipment: gear, minutes: mins, tune: Object.assign({}, t, { gearOff: [], gearByDay: false, program: keep ? t.program : "" }) }), label = nextLabel();
+    const q = Object.assign({}, p, { equipment: gear, minutes: mins, tune: Object.assign({}, t, { gearOff: [], noGear: [], noFit: {}, once: {}, gearByDay: false, program: keep ? t.program : "" }) }), label = nextLabel();
     let w = planWorkout(q, Object.assign({}, S.plan, { minutes: mins }), label, week()); if (keep && mins <= 20) w = trimWorkout(w, mins);
     if (!w.items.length) { toast("Nothing fits that equipment along with your health answers. Try adding a sturdy chair."); return false; }
     if (!activeSafe()) return false;
@@ -3144,48 +3153,65 @@
   function adjustModal(id, ctx = {}) {
     const ex = EX[id]; const inWorkout = ctx.idx != null;
     const away = inWorkout && !!(S.active && S.active.away);
-    let part = null, scope = ctx.dislike && !away ? "always" : "today", dislike = !!ctx.dislike;
+    let part = null, scope = !away && (ctx.dislike || !inWorkout) ? "always" : "today", dislike = !!ctx.dislike;
+    // Their equipment might not work for this one: which piece, and whether that goes for everything it's used in.
+    const gears = (inWorkout && away ? [] : Planner.gearOf(P(), ex)).filter(k => k !== "step"); let gear = null, wide = false;
+    const mine = k => `your ${esc(Planner.gearName(k))}`;
     modal(`${chip(ex)}<h2 style="margin-top:8px">Change ${esc(ex.name)}</h2>
-      <div class="banner info small">Working muscles and mild soreness are normal. Sharp pain, pain in a joint, or pain that changes how you move means stop. If it keeps happening, a physical therapist can show you what's safe for your body.</div>
+      ${away ? "" : inWorkout ? `<p class="lbl">Change it for</p><div class="seg" id="scope"><button class="${scope === "today" ? "on" : ""}" data-scope="today">Today only</button><button class="${scope === "always" ? "on" : ""}" data-scope="always">From now on</button></div>` : `<p class="lbl">Change it for</p><div class="seg" id="scope"><button data-scope="today">Next time only</button><button class="on" data-scope="always">From now on</button></div>`}
+      ${away ? "" : `<p class="tiny muted" id="scopetx" style="margin:6px 0 0"></p>`}
       <p class="lbl">What's going on?</p>
-      <div class="row wrap" id="parts" style="gap:6px"><button class="btn small ${dislike ? "ghost" : "primary"}" data-part="">Too hard, or I want something different</button><button class="btn small ${dislike ? "primary" : "ghost"}" data-part="dislike">I just don't like this one</button>${PARTS.map(([k, l]) => `<button class="btn small ghost" data-part="${k}">${k === "seated" || k === "floor" || k === "balance" ? esc(l) : "It bothers my " + esc(l.toLowerCase())}</button>`).join("")}</div>
+      <div class="row wrap" id="parts" style="gap:6px"><button class="btn small ${dislike ? "ghost" : "primary"}" data-part="">Too hard, or I want something different</button>${gears.length ? `<button class="btn small ghost" data-part="gear">My equipment doesn't work for this</button>` : ""}<button class="btn small ${dislike ? "primary" : "ghost"}" data-part="dislike">I just don't like this one</button><button class="btn small ghost" id="hurts" aria-expanded="false">It bothers my body</button></div>
+      <div id="pains" hidden><div class="banner info small" style="margin-top:12px">Working muscles and mild soreness are normal. Sharp pain, pain in a joint, or pain that changes how you move means stop. If it keeps happening, a physical therapist can show you what's safe for your body.</div>
+      <p class="lbl">Where?</p><div class="row wrap" style="gap:6px">${PARTS.map(([k, l]) => `<button class="btn small ghost" data-part="${k}">${esc(l)}</button>`).join("")}</div></div>
       <div id="remember"></div>
-      ${away ? "" : inWorkout ? `<p class="lbl">Change it for</p><div class="seg" id="scope"><button class="${scope === "today" ? "on" : ""}" data-scope="today">Today only</button><button class="${scope === "always" ? "on" : ""}" data-scope="always">From now on</button></div>` : `<p class="small muted" style="margin-top:12px">Changes here stick for every workout from now on. You can undo them on the Plan page.</p>`}
+      <div id="gearq"></div>
       <div id="opts"></div>
       ${inWorkout ? `<button class="btn ghost block" id="skip" style="margin-top:12px">Skip it today</button>` : `<button class="btn ghost block" id="drop" style="margin-top:12px">Take it out of my plan</button>`}`, (bg, close) => {
       const remember = () => { const r = $("#rem", bg); if (r && r.checked && part) { const p = P(); p.limits = [...new Set([...(p.limits || []), part])]; } };
       const choose = newId => {
         remember();
-        const always = !away && (!inWorkout || scope === "always");
+        const always = !away && scope === "always";
+        if (always && gear) tuneSet(t => markGear(t, id, gear, wide));
         if (always && inWorkout) swapForGood(id, newId);
-        else if (always) tuneSet(t => { const key = Object.keys(t.swap).find(k => t.swap[k] === id) || id; t.swap[key] = newId; t.avoid = t.avoid.filter(x => x !== newId); });
+        else if (always) tuneSet(t => swapTune(t, id, newId));
+        else if (!inWorkout) tuneSet(t => { t.once[slotOf(t.once, id) || id] = newId; });
         if (inWorkout) { if (!S.active) startSession(nextLabel()); swapInSession(ctx.idx, newId); }
-        save(); close(); toast((always ? "Swapped for good: " : "Swapped for today: ") + EX[newId].name);
+        save(); close(); toast((always ? "Swapped for good: " : inWorkout ? "Swapped for today: " : "Swapped for next time: ") + EX[newId].name);
         if (inWorkout) rerenderAt(ctx.idx); else render();
       };
       const draw = () => {
-        const alts = Planner.alternatives(inWorkout ? gearP() : P(), id, part || undefined);
+        const p = inWorkout ? gearP() : P(), free = e => Planner.without(p, e, gear); let alts = Planner.alternatives(p, id, part || undefined);
+        // What they can do without that piece comes first. If the piece is out of everything, it's all that shows.
+        if (gear) alts = alts.filter(free).concat(wide && scope === "always" ? [] : alts.filter(e => !free(e)));
+        if ($("#scopetx", bg)) $("#scopetx", bg).textContent = scope === "always" ? "Every workout from now on. You can undo it on the Plan page." : inWorkout ? "Just this workout. Your plan stays the same." : "Just the next time it comes up. Then your plan goes back to normal.";
+        const ask = gear && scope === "always" ? gears.flatMap(k => [[k, 0], [k, 1]]).filter(([k, w]) => w || k === gears[0] || gears.length > 1) : [];
+        $("#gearq", bg).innerHTML = ask.length ? `<p class="lbl">What should I leave out?</p><div class="choices">${ask.map(([k, w]) => `<label class="choice"><input type="radio" name="gq" value="${k}:${w}" ${k === gear && !!w === wide ? "checked" : ""}><span>${w ? `Everything that uses ${mine(k)}` : gears.length > 1 ? `Only this exercise, because of ${mine(k)}` : "Only this exercise"}</span></label>`).join("")}</div>
+          <p class="tiny muted" style="margin:6px 0 0">${wide ? `Nothing in your plan will use ${mine(gear)}. You can bring it back on the Plan page.` : `Your other exercises that use ${mine(gear)} stay in your plan.`}</p>` : "";
+        $$('[name="gq"]', bg).forEach(r => r.onchange = () => { const [k, w] = r.value.split(":"); gear = k; wide = w === "1"; draw(); const on = $('[name="gq"]:checked', bg); if (on) on.focus(); });
         const easier = alts.find(e => e.id === ex.easier), harder = alts.find(e => e.id === ex.harder);
         const rest = alts.filter(e => e !== easier && e !== harder);
         const row = (e, tag) => `<li><div class="libitem"><img loading="lazy" src="${thumb(e.videos[0].id)}" alt=""><div class="grow"><b>${esc(e.name)}</b><div class="small muted">${tag ? `<span class="pill ${tag[1]}">${tag[0]}</span> ` : ""}${LVL[e.lvl]}</div></div>
           <button class="btn small" data-pick="${e.id}">Use this</button></div></li>`;
-        $("#opts", bg).innerHTML = alts.length ? `<p class="lbl">${part ? "Options that go easier on your " + esc(partName(part).toLowerCase()) : dislike ? "Pick one you'd rather do. It works the same muscles." : "Other moves for the same muscles"}</p><ul class="list">${easier ? row(easier, ["Easier version", "green"]) : ""}${rest.map(e => row(e)).join("")}${harder && !part ? row(harder, ["Harder version", "gold"]) : ""}</ul>`
+        $("#opts", bg).innerHTML = alts.length ? `<p class="lbl">${part ? "Options that go easier on your " + esc(partName(part).toLowerCase()) : gear ? "Pick what to do instead. The first ones don't need " + mine(gear) + "." : dislike ? "Pick one you'd rather do. It works the same muscles." : "Other moves for the same muscles"}</p><ul class="list">${easier ? row(easier, ["Easier version", "green"]) : ""}${rest.map(e => row(e)).join("")}${harder && !part ? row(harder, ["Harder version", "gold"]) : ""}</ul>`
           : `<div class="banner warn small" style="margin-top:12px">Nothing else fits that with your current equipment. Skipping it is fine. A set of resistance bands opens up a lot of gentle options, and you can add them in Update my info.</div>`;
         $$("[data-pick]", bg).forEach(b => b.onclick = () => choose(b.dataset.pick));
         const has = part && (P().limits || []).includes(part);
         $("#remember", bg).innerHTML = part && !has ? `<label class="check"><input type="checkbox" id="rem"><span>Work around my ${esc(partName(part).toLowerCase())} in every workout from now on</span></label>` : "";
       };
-      const setScope = v => { scope = v; $$("[data-scope]", bg).forEach(x => x.classList.toggle("on", x.dataset.scope === v)); };
-      $$("[data-part]", bg).forEach(b => b.onclick = () => { dislike = b.dataset.part === "dislike"; part = dislike ? null : (b.dataset.part || null); $$("[data-part]", bg).forEach(x => x.className = "btn small " + (x === b ? "primary" : "ghost")); if (dislike && !away) setScope("always"); draw(); });
-      $$("[data-scope]", bg).forEach(b => b.onclick = () => setScope(b.dataset.scope));
-      if ($("#skip", bg)) $("#skip", bg).onclick = () => { remember(); const r = S.active.items[ctx.idx]; r.skip = true; r.skipWhy = dislike ? "dislike" : part ? "hurt" : "other"; save(); close(); rerenderAt(ctx.idx); };
+      const setScope = v => { scope = v; $$("[data-scope]", bg).forEach(x => { x.classList.toggle("on", x.dataset.scope === v); x.setAttribute("aria-pressed", x.dataset.scope === v); }); };
+      const showPains = y => { $("#pains", bg).hidden = !y; $("#hurts", bg).setAttribute("aria-expanded", y); $("#hurts", bg).className = "btn small " + (y ? "primary" : "ghost"); };
+      $("#hurts", bg).onclick = () => { showPains(true); $$("#parts [data-part]", bg).forEach(x => x.className = "btn small ghost"); dislike = false; gear = null; wide = false; if (!part) draw(); };
+      $$("[data-part]", bg).forEach(b => b.onclick = () => { const v = b.dataset.part; dislike = v === "dislike"; gear = v === "gear" ? gears[gears.length - 1] : null; wide = false; part = dislike || gear ? null : (v || null); $$("[data-part]", bg).forEach(x => x.className = "btn small " + (x === b ? "primary" : "ghost")); showPains(!!part); if ((dislike || gear) && !away) setScope("always"); draw(); });
+      $$("[data-scope]", bg).forEach(b => b.onclick = () => { setScope(b.dataset.scope); draw(); });
+      if ($("#skip", bg)) $("#skip", bg).onclick = () => { remember(); const r = S.active.items[ctx.idx]; r.skip = true; r.skipWhy = dislike ? "dislike" : part ? "hurt" : "other"; if (gear && !away && scope === "always") { tuneSet(t => markGear(t, id, gear, wide)); toast(`Skipped. ${ex.name} won't come back.`); } save(); close(); rerenderAt(ctx.idx); };
       if ($("#drop", bg)) $("#drop", bg).onclick = () => {
         if (!confirm(`Take ${ex.name} out of your plan? Another exercise for the same muscles will take its place if one fits.`)) return;
-        tuneSet(t => { t.avoid = [...new Set([...t.avoid, id])]; Object.keys(t.swap).forEach(k => { if (t.swap[k] === id) delete t.swap[k]; }); });
+        tuneSet(t => { if (gear) markGear(t, id, gear, wide); else t.avoid = [...new Set([...t.avoid, id])]; delete t.swap[id]; [t.swap, t.once].forEach(m => Object.keys(m).forEach(k => { if (m[k] === id) delete m[k]; })); });
         close(); toast("Taken out. You can bring it back on this page."); render();
       };
-      if (ctx.part === "pain") { const first = $$("[data-part]", bg)[2]; if (first) first.scrollIntoView({ block: "center" }); }
-      draw();
+      if (ctx.part === "pain") { showPains(true); $$("#parts [data-part]", bg).forEach(x => x.className = "btn small ghost"); }
+      draw(); if (ctx.part === "pain") $("#pains", bg).scrollIntoView({ block: "center" });
     });
   }
 
@@ -3220,7 +3246,10 @@
         if (A.custom) rec.custom = A.custom;
         if (A.extra && rec.items.some(x => x.id === A.extra && x.sets.length)) delete S.settings.extra;
         if (S.settings.voice) rec.voice = 1;
-        S.sessions.push(rec); S.active = null; save(); close();
+        S.sessions.push(rec); S.active = null;
+        // One time swaps have had their turn.
+        if (A.once && A.once.length) tuneSet(t => A.once.forEach(k => { delete t.once[k]; }));
+        save(); close();
         if (f.share) shareCheckin(rec);
         afterWorkout(rec, recordBests(rec));
       };
@@ -3461,6 +3490,7 @@
   }
 
   // ---------- Plan ----------
+  let chOpen = false;
   routes.plan = () => {
     const p = P(), wk = week(), ph = Planner.phaseFor(wk), t = Planner.tune(p), L = labelsList(), nx = nextLabel();
     const ws = L.map(l => planWorkout(p, S.plan, l, wk));
@@ -3469,6 +3499,15 @@
     const boosts = [[-1, "Gentler"], [0, "Standard"], [1, "Step it up"], [2, "Push me"]];
     const boostTxt = { "-1": "Easier versions and 2 sets. Good for flare ups, coming back after time off, or a rough stretch.", "0": "Your plan steps up on its own as you move through the phases.", "1": "Unlocks the next level of each exercise early.", "2": "Two levels ahead. Only if everything feels easy and pain free." };
     const limits = p.limits || [], swaps = Object.entries(t.swap).filter(([a, b]) => EX[a] && EX[b]), avoided = t.avoid.filter(id => EX[id]);
+    const noFit = Object.entries(t.noFit).filter(([id]) => EX[id]), alone = noFit.filter(([id]) => !EX[t.swap[id]]), onces = Object.entries(t.once).filter(([a, b]) => EX[a] && EX[b]);
+    const chRow = (txt, sub, attr, btn) => `<li class="row between"><span class="small">${txt}${sub ? `<span class="tiny muted" style="display:block">${sub}</span>` : ""}</span><button class="btn small ghost" ${attr}>${btn}</button></li>`;
+    const misfit = id => t.noFit[id] ? `Your ${esc(Planner.gearName(t.noFit[id]))} didn't work for it` : "";
+    const changes = [...onces.map(([a, b]) => chRow(`${esc(EX[b].name)} in place of ${esc(EX[a].name)}`, "Next time only", `data-unonce="${a}"`, "Undo")),
+      ...t.noGear.map(k => chRow(`Nothing that uses your ${esc(Planner.gearName(k))}`, "", `data-ungear="${k}"`, "Bring back")),
+      ...swaps.map(([a, b]) => chRow(`${esc(EX[b].name)} in place of ${esc(EX[a].name)}`, misfit(a), `data-unswap="${a}"`, "Undo")),
+      ...alone.map(([id]) => chRow(`${esc(EX[id].name)} left out`, misfit(id), `data-unfit="${id}"`, "Bring back")),
+      ...avoided.map(id => chRow(`${esc(EX[id].name)} taken out`, "", `data-unavoid="${id}"`, "Bring back"))];
+    const chList = changes.length ? `<ul class="list" style="margin-top:8px">${changes.join("")}</ul>` : "";
     const prog = Planner.program(p);
     const pullMissing = !prog && !ws.some(w => w.items.some(i => EX[i.id].pattern === "pull"));
     app.innerHTML = `${header("Your plan", "Week " + wk + ", phase " + ph)}
@@ -3508,8 +3547,7 @@
       <div class="card"><div class="row between"><h3 style="margin:0">Working around</h3><a class="btn small ghost" href="#/setup/2">Edit</a></div>
         ${limits.length ? `<div class="row wrap" style="gap:6px;margin-top:10px">${limits.map(l => `<button class="chipx" data-unlimit="${l}" aria-label="Stop working around ${esc(partName(l))}">${esc(partName(l))} ${I.close}</button>`).join("")}</div>` : `<p class="small muted" style="margin:8px 0 0">Nothing right now. If a joint starts bothering you, tap Change on any exercise, or Edit here.</p>`}
         ${p.limitNote ? `<p class="small" style="margin:10px 0 0"><b>Your note:</b> ${esc(p.limitNote)}</p>` : ""}
-        ${swaps.length || avoided.length ? `<ul class="list" style="margin-top:8px">${swaps.map(([a, b]) => `<li class="row between"><span class="small">${esc(EX[b].name)} in place of ${esc(EX[a].name)}</span><button class="btn small ghost" data-unswap="${a}">Undo</button></li>`).join("")}
-          ${avoided.map(id => `<li class="row between"><span class="small">${esc(EX[id].name)} taken out</span><button class="btn small ghost" data-unavoid="${id}">Bring back</button></li>`).join("")}</ul>` : ""}</div>
+        ${changes.length > 3 ? `<details class="tips" id="chfold" style="margin-top:12px"${chOpen ? " open" : ""}><summary>${changes.length} exercise changes</summary><div class="in">${chList}</div></details>` : chList}</div>
       <div class="cols">
       <div class="card"><h3>Where you are</h3><div class="tl">${PHASES.map((x, i) => `<div class="tl-step ${i + 1 < ph ? "past" : i + 1 === ph ? "now" : ""}"><i>${i + 1 < ph ? I.check : i + 1}</i><b>${x[0]}</b><span class="tiny muted">${x[1]}</span></div>`).join("")}</div>
         ${phaseBar()}<p class="small muted" style="margin:10px 0 0">${PHASES[ph - 1][2]}</p></div>
@@ -3556,7 +3594,7 @@
     if ($("#gearback")) $("#gearback").onclick = () => { if (!activeSafe()) return; tuneSet(x => { x.gearShake = 0; }); S.active = null; save(); toast("Back to this block's original exercises."); render(); };
     $$("[data-gear]").forEach(b => b.onclick = () => { const k = b.dataset.gear, off = Planner.tune(p).gearOff || [], out = !off.includes(k);
       if (out && Planner.gearOwned(p).length - off.length <= 2) return toast("Keep at least 2 pieces so there's enough to build your workouts.");
-      if (!activeSafe()) return; tuneSet(x => { x.gearOff = out ? [...off, k] : off.filter(z => z !== k); }); S.active = null; save();
+      if (!activeSafe()) return; tuneSet(x => { x.gearOff = out ? [...off, k] : off.filter(z => z !== k); if (!out) x.noGear = x.noGear.filter(z => z !== k); }); S.active = null; save();
       toast(out ? `Leaving out your ${Planner.gearName(k)}. Your workouts have been rebuilt.` : `Your ${Planner.gearName(k)} is back in.`); render(); });
     if ($("#rackb")) $("#rackb").onclick = () => { if (!activeSafe()) return;
       S.profile.equipment = (S.profile.equipment || []).filter(k => k !== "pullbands").concat("rackbands"); S.profile.tune = Object.assign({}, S.profile.tune, { gearOff: (Planner.tune(p).gearOff || []).filter(k => k !== "pullbands") });
@@ -3572,7 +3610,11 @@
       toast(v === "all" ? (Planner.drive(p) === "all" ? "All in. Your plan climbs faster now." : "Saved. Your health answers keep the gentle start for now.") : v === "ease" ? "Easing in. Your plan will take it slower." : "Steady pace it is.");
       render();
     });
-    $$("[data-unswap]").forEach(b => b.onclick = () => { tuneSet(x => { delete x.swap[b.dataset.unswap]; }); render(); });
+    if ($("#chfold")) $("#chfold").ontoggle = e => { chOpen = e.target.open; };
+    $$("[data-unswap]").forEach(b => b.onclick = () => { tuneSet(x => { delete x.swap[b.dataset.unswap]; delete x.noFit[b.dataset.unswap]; }); render(); });
+    $$("[data-unonce]").forEach(b => b.onclick = () => { tuneSet(x => { delete x.once[b.dataset.unonce]; }); render(); });
+    $$("[data-unfit]").forEach(b => b.onclick = () => { tuneSet(x => { delete x.noFit[b.dataset.unfit]; }); render(); });
+    $$("[data-ungear]").forEach(b => b.onclick = () => { const k = b.dataset.ungear; tuneSet(x => { x.noGear = x.noGear.filter(z => z !== k); x.gearOff = (x.gearOff || []).filter(z => z !== k); }); render(); });
     $$("[data-unavoid]").forEach(b => b.onclick = () => { tuneSet(x => { x.avoid = x.avoid.filter(i => i !== b.dataset.unavoid); }); render(); });
     bindTracker(); bindReady();
   };
@@ -6809,6 +6851,13 @@
   const comebackOn = () => !!(S.comeback && S.comeback.until >= todayISO() && S.comeback.start <= todayISO());
   // Every place that shows a workout goes through here, so a comeback week eases all of them the same way.
   function planWorkout(p, plan, label, wk) {
+    const w = plannedWorkout(p, plan, label, wk), once = Planner.tune(p).once, all = [...w.items, w.pullup, w.cardio].filter(Boolean);
+    all.forEach(it => { const e = EX[once[it.id]]; if (!e || !Planner.available(p, e) || all.some(x => x.id === e.id)) return;
+      const from = it.id; it.id = e.id; delete it.gear; delete it.start; w.once = [...(w.once || []), from];
+      if (it === w.cardio) it.note = `${it.minutes} minutes at a pace where you can still talk.`; else { delete it.time; delete it.reps; Object.assign(it, e.dose.time ? { time: e.dose.time } : { reps: e.dose.reps }); } });
+    return w;
+  }
+  function plannedWorkout(p, plan, label, wk) {
     if (!comebackOn()) return Planner.workout(p, plan, label, wk);
     const t = Planner.tune(p), q = Object.assign({}, p, { tune: Object.assign({}, t, { boost: Math.min(t.boost, -1) }) });
     const w = Planner.workout(q, plan, label, wk);
@@ -6899,7 +6948,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 101</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 102</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

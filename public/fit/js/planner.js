@@ -1,5 +1,6 @@
 /* Builds a personal plan from the profile. Pure functions, no DOM.
-   profile.tune = { routine: "AB" | "ABC", boost: -1..2, mix: 0.., avoid: [exercise ids], swap: { planned id: chosen id } } */
+   profile.tune = { routine: "AB" | "ABC", boost: -1..2, mix: 0.., avoid: [exercise ids], swap: { planned id: chosen id },
+     noFit: { exercise id: the piece of theirs that doesn't work for it }, noGear: [pieces to leave out everywhere], once: { planned id: chosen id, next time only } } */
 const Planner = (() => {
   // Easiest and most joint friendly first. Within a level, later entries win.
   const LADDERS = {
@@ -24,7 +25,7 @@ const Planner = (() => {
   const GROUPS = { squat: ["squat", "lunge"], lunge: ["squat", "lunge"], hinge: ["hinge"], push: ["push", "shoulders"], shoulders: ["push", "shoulders"], pull: ["pull"],
     core: ["core"], carry: ["carry", "calves", "arms"], calves: ["carry", "calves", "arms"], arms: ["arms", "shoulders"], cardio: ["cardio"], pullup: ["pullup", "pull"], mobility: ["mobility"], skill: ["skill"] };
 
-  const tune = p => Object.assign({ routine: "AB", boost: 0, mix: 0, avoid: [], swap: {}, program: "", extras: false }, p.tune || {});
+  const tune = p => Object.assign({ routine: "AB", boost: 0, mix: 0, avoid: [], swap: {}, noFit: {}, noGear: [], once: {}, program: "", extras: false }, p.tune || {});
   const program = p => { const pr = PROGRAMS[tune(p).program]; return pr && !(pr.hideIf && pr.hideIf(p)) ? pr : null; };
   // Programs this person can pick. Walk With Me is left out for people who work out seated.
   const programsFor = p => Object.entries(PROGRAMS).filter(([, v]) => !(v.hideIf && v.hideIf(p)));
@@ -132,8 +133,10 @@ const Planner = (() => {
   };
   // Equipment this person owns that real exercises use. The chair and a step don't count as gear here.
   function gearOwned(p) { return (p.equipment || []).filter(k => k !== "chair" && k !== "step" && EXERCISES.some(e => e.eq.some(o => o.includes(k)))); }
+  // Can they do this one without that piece of equipment?
+  const without = (p, e, k) => available(Object.assign({}, p, { equipment: (p.equipment || []).filter(x => x !== k) }), e);
   // The gear an exercise would use for this person: the first equipment option they fully own.
-  function gearOf(p, e) { const o = e.eq.find(opt => opt.length && has(p, opt) && opt.some(k => k !== "chair")); return o ? o.filter(k => k !== "chair") : []; }
+  function gearOf(p0, e) { const p = asOwned(p0, e), o = e.eq.find(opt => opt.length && has(p, opt) && opt.some(k => k !== "chair")); return o ? o.filter(k => k !== "chair") : []; }
   const GEAR_DAYS = {
     A: ["squat", "push", "pull", "hinge", "arms", "core", "carry"],
     B: ["hinge", "shoulders", "pull", "lunge", "arms", "core", "push"],
@@ -149,7 +152,7 @@ const Planner = (() => {
     const dayP = {}; ["A", "B", "C"].forEach(l => { const only = t.gearByDay && t.gearDays && t.gearDays[l];
       const list = only ? p.equipment.filter(k => k === "chair" || k === "step" || only.includes(k)) : null;
       dayP[l] = list && list.some(k => k !== "chair" && k !== "step") ? Object.assign({}, p, { equipment: list }) : p; });
-    const ok = (e, p) => available(p, e) && e.lvl <= cap && !usedEx.includes(e.id) && !(e.intervals && cautious(p));
+    const ok = (e, p) => can(p, e, usedEx) && e.lvl <= cap && !usedEx.includes(e.id) && !(e.intervals && cautious(p));
     const rot = (arr, n) => arr.length ? arr.slice(n % arr.length).concat(arr.slice(0, n % arr.length)) : arr;
     ["A", "B", "C"].forEach((label, li) => {
       const items = [], p = dayP[label];
@@ -182,13 +185,13 @@ const Planner = (() => {
       }
       // Pull up bar owners get hang and pull up practice on B.
       if (label === "B" && (p.equipment || []).includes("pullupbar")) {
-        const ids = available(p, EX.rack_pullup) ? ["rack_pullup"] : week <= 3 ? ["dead_hang"] : week <= 8 ? ["negative_pullup", "scap_pull", "dead_hang"] : ["band_pullup", "negative_pullup", "scap_pull", "dead_hang"];
-        const id = ids.find(x => EX[x] && available(p, EX[x]) && EX[x].lvl <= Math.max(cap, 3));
+        const ids = can(p, EX.rack_pullup) ? ["rack_pullup"] : week <= 3 ? ["dead_hang"] : week <= 8 ? ["negative_pullup", "scap_pull", "dead_hang"] : ["band_pullup", "negative_pullup", "scap_pull", "dead_hang"];
+        const id = ids.find(x => EX[x] && can(p, EX[x]) && EX[x].lvl <= Math.max(cap, 3));
         if (id) { usedGear.add("pullupbar"); gearOf(p, EX[id]).forEach(k => usedGear.add(k)); items.push({ id, sets: 3, ...(EX[id].dose.time ? { time: EX[id].dose.time } : { reps: EX[id].dose.reps }), rest: id === "rack_pullup" ? "2 to 3 minutes" : "as long as you need. Stop each set with a rep or two to spare", pull: true, gear: gearOf(p, EX[id]).map(gearName).join(" and ") }); }
       }
       days[label] = items;
     });
-    const machinesFor = p => EXERCISES.filter(e => e.pattern === "cardio" && usesGear(p, e) && available(p, e) && e.lvl <= cap && !(e.intervals && cautious(p))).sort((a, b) => a.id < b.id ? -1 : 1);
+    const machinesFor = p => EXERCISES.filter(e => e.pattern === "cardio" && usesGear(p, e) && can(p, e) && e.lvl <= cap && !(e.intervals && cautious(p))).sort((a, b) => a.id < b.id ? -1 : 1);
     ["A", "B", "C"].forEach((label, li) => {
       const p = dayP[label], machines = machinesFor(p), ex = machines.length ? machines[(li + block * 3) % machines.length] : EX.walking;
       if (!ex) return; gearOf(p, ex).forEach(k => usedGear.add(k));
@@ -222,7 +225,41 @@ const Planner = (() => {
     return Math.round((703 * w / (h * h)) * 10) / 10;
   }
 
-  function has(p, opt) { return opt.every(k => k === "chair" ? true : (p.equipment || []).includes(k)); }
+  function has(p, opt) { const out = tune(p).noGear; return opt.every(k => k === "chair" ? true : (p.equipment || []).includes(k) && !out.includes(k)); }
+
+  // ---------- Equipment that doesn't work for an exercise ----------
+  // The same person before they told us what doesn't fit.
+  const unmarked = p => Object.assign({}, p, { tune: Object.assign({}, tune(p), { noFit: {}, noGear: [] }) });
+  const asOwned = (p, e) => tune(p).noFit[e.id] ? unmarked(p) : p;
+  // An exercise their equipment doesn't fit still holds its place in the plan when they picked something to do instead.
+  function holds(p, e, used = []) {
+    const t = tune(p), c = t.noFit[e.id] && EX[t.swap[e.id]];
+    return !!c && available(p, c) && !used.includes(c.id) && available(unmarked(p), e);
+  }
+  const can = (p, e, used) => available(p, e) || holds(p, e, used);
+  const blocked = (p, id) => !!tune(p).noFit[id] || (!EX[id].eq.some(o => has(p, o)) && EX[id].eq.some(o => has(unmarked(p), o)));
+  // Last pass over a finished workout: their swaps reach the pull up and cardio spots too, and anything their
+  // equipment doesn't fit gets the closest match.
+  function settle(p, w, week) {
+    const t = tune(p), all = () => [...w.items, w.pullup, w.cardio].filter(Boolean).map(x => x.id);
+    const put = (x, e) => { const o = Object.assign({}, x, { id: e.id }); delete o.gear; delete o.start; delete o.why;
+      if (x === w.cardio) o.note = e.dose.time && /rope|wave|slam/.test(e.id) ? e.dose.time : e.intervals ? `${x.minutes} minutes, in ${e.intervals}` : `${x.minutes} minutes at a pace where you can still talk.`;
+      else { delete o.time; delete o.reps; Object.assign(o, e.dose.time ? { time: e.dose.time } : { reps: e.dose.reps }); }
+      return o; };
+    const fix = (x, spot) => {
+      if (!x || !EX[x.id]) return x;
+      const c = EX[t.swap[x.id]];
+      if (spot && c && available(p, c) && !all().includes(c.id)) return put(x, c);
+      if (!blocked(p, x.id)) return x;
+      const top = Math.max(EX[x.id].lvl, maxLevel(p, phaseFor(week))), opts = alternatives(p, x.id).filter(e => e.lvl <= top && !all().includes(e.id) && !(e.intervals && cautious(p)));
+      const near = e => (e.pattern === EX[x.id].pattern ? 0 : 10) + Math.abs(e.lvl - EX[x.id].lvl);
+      const e = opts.sort((a, b) => near(a) - near(b))[0];
+      return e ? put(x, e) : null;
+    };
+    w.items.slice().forEach(x => { const y = fix(x, !!x.pull), i = w.items.indexOf(x); if (y) w.items[i] = y; else w.items.splice(i, 1); });
+    w.pullup = fix(w.pullup, true); w.cardio = fix(w.cardio, true);
+    return w;
+  }
 
   function available(p, ex) {
     if (!ex) return false;
@@ -272,12 +309,12 @@ const Planner = (() => {
 
   // Does this exercise need real equipment the person owns? Moves that can also be done with just a chair or
   // nothing at all don't count. People who bought gear should get to use it.
-  function usesGear(p, e) { return e.eq.every(opt => opt.length && !opt.every(k => k === "chair")) && e.eq.some(opt => has(p, opt)); }
+  function usesGear(p0, e) { const p = asOwned(p0, e); return e.eq.every(opt => opt.length && !opt.every(k => k === "chair")) && e.eq.some(opt => has(p, opt)); }
   // Highest level allowed wins, and a move that uses their own equipment counts as one level higher than a
   // bodyweight move, so it wins a tie and beats a bodyweight move one level up. Never past the level they're allowed.
   // "mix" rotates through other good options at or near that level.
   function pick(p, ladder, lvl, avoid, salt) {
-    const opts = LADDERS[ladder].map(id => EX[id]).filter(e => available(p, e) && e.lvl <= lvl && !avoid.includes(e.id));
+    const opts = LADDERS[ladder].map(id => EX[id]).filter(e => can(p, e, avoid) && e.lvl <= lvl && !avoid.includes(e.id));
     if (!opts.length) return null;
     const score = e => e.lvl + (usesGear(p, e) ? 1 : 0);
     const top = Math.max(...opts.map(score));
@@ -330,14 +367,14 @@ const Planner = (() => {
     if ((p.goals || []).includes("pullup") && minutes >= 20) {
       const pid = LADDERS.pullup[Math.max(1, Math.min(drive(p) === "all" ? 4 : 3, phase + tune(p).boost + (drive(p) === "all" ? 1 : 0))) - 1];
       // With assistance bands, the negative pull up stage trades off with band assisted pull ups: negatives on A, band work on the other days.
-      const pick2 = ["scap_pull", "negative_pullup"].includes(pid) && label !== "A" && available(p, EX.rack_pullup) ? "rack_pullup" : pid === "negative_pullup" && label !== "A" && available(p, EX.band_pullup) ? "band_pullup" : pid;
+      const pick2 = ["scap_pull", "negative_pullup"].includes(pid) && label !== "A" && can(p, EX.rack_pullup) ? "rack_pullup" : pid === "negative_pullup" && label !== "A" && can(p, EX.band_pullup) ? "band_pullup" : pid;
       const ex = EX[pick2];
-      if (available(p, ex)) pullup = { id: pick2, sets: 3, ...(ex.dose.time ? { time: ex.dose.time } : { reps: ex.dose.reps }), rest: "90 seconds" };
+      if (can(p, ex)) pullup = { id: pick2, sets: 3, ...(ex.dose.time ? { time: ex.dose.time } : { reps: ex.dose.reps }), rest: "90 seconds" };
     }
     let cardio = null;
     if (s.cardio) {
       // Hard intervals stay out of plans when a health flag is set. They're still in the library.
-      let opts = LADDERS.cardio.map(id => EX[id]).filter(e => available(p, e) && e.lvl <= lvl && !(e.intervals && cautious(p)));
+      let opts = LADDERS.cardio.map(id => EX[id]).filter(e => can(p, e) && e.lvl <= lvl && !(e.intervals && cautious(p)));
       // Use their cardio machines first when they have any at this level.
       if (opts.some(e => usesGear(p, e))) opts = opts.filter(e => usesGear(p, e));
       // All in: rotate through the tougher options they have once they've moved up.
@@ -362,15 +399,15 @@ const Planner = (() => {
 
   // Each day avoids the exercises already used on the days before it, so routines stay different.
   function workout(p, plan, label, week) {
-    if (program(p)) return programDay(p, label, week);
+    if (program(p)) return settle(p, programDay(p, label, week), week);
     const phase = phaseFor(week);
     const before = [];
     for (const l of labels(p)) {
       const w = buildDay(p, l, phase, plan.minutes, before);
-      if (l === label) return w;
+      if (l === label) return settle(p, w, week);
       before.push(...w.items.map(i => i.id));
     }
-    return buildDay(p, "A", phase, plan.minutes);
+    return settle(p, buildDay(p, "A", phase, plan.minutes), week);
   }
 
   // Other exercises for the same muscles that fit this person, easiest first.
@@ -401,5 +438,5 @@ const Planner = (() => {
   ];
   const COOLDOWN = ["Move slowly for 2 minutes and let your breathing settle.", "Seated hamstring stretch, 20 seconds each leg.", "A few deep breaths. You showed up today. That's the win."];
 
-  return { gearWeek, gearOwned, gearName, build, workout, PROGRAMS, program, programsFor, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious, lifter };
+  return { gearWeek, gearOwned, gearOf, without, gearName, build, workout, PROGRAMS, program, programsFor, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious, lifter };
 })();
