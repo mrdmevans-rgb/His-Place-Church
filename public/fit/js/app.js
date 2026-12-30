@@ -92,7 +92,7 @@
   function modal(html, onMount) {
     const bg = document.createElement("div"); bg.className = "modal-bg";
     bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><div class="row between" style="margin-bottom:8px"><span></span><button class="iconbtn" data-close aria-label="Close">${I.close}</button></div>${html}</div>`;
-    const close = () => { bg.remove(); document.body.style.overflow = ""; };
+    const close = () => { bg.remove(); document.body.style.overflow = $(".modal-bg") ? "hidden" : ""; };
     bg.addEventListener("click", e => { if (e.target === bg || e.target.closest("[data-close]")) close(); });
     document.body.appendChild(bg); document.body.style.overflow = "hidden";
     if (onMount) onMount(bg, close);
@@ -213,8 +213,8 @@
   function tracker() {
     return `<div class="week">${weekDays().map(x => {
       const inner = x.state === "done" ? I.check : x.state === "up" && x.tag !== "Move" ? esc(x.tag) : x.state === "up" ? I.walk : "";
-      const below = x.state === "done" ? (x.tag === "Move" ? "Moved" : "Did " + x.tag) : x.state === "missed" ? "Missed" : x.state === "rest" ? "Rest" : x.tag === "Move" ? "Walk" : "Lift";
-      return `<button class="wd ${x.state}${x.today ? " today" : ""}" data-day="${x.iso}" ${x.past || x.state === "up" ? "" : "disabled"} aria-label="${DAYS[x.dow]}, ${below}${!x.past && x.state === "up" ? ". Tap to move it" : ""}">
+      const below = x.state === "done" ? (x.tag === "Move" ? "Moved" : "Did " + x.tag) : x.state === "missed" ? "Open" : x.state === "rest" ? "Rest" : x.tag === "Move" ? "Walk" : "Lift";
+      return `<button class="wd ${x.state}${x.today ? " today" : ""}" data-day="${x.iso}" ${x.past || x.state === "up" ? "" : "disabled"} aria-label="${DAYS[x.dow]}, ${x.state === "missed" ? "planned workout not logged. Tap to log it or move it" : below}${!x.past && x.state === "up" ? ". Tap to move it" : ""}">
         <span class="dn">${x.today ? "Today" : DAYS[x.dow]}</span><i>${inner}</i><span class="dt">${below}</span></button>`; }).join("")}</div>`;
   }
   function bindTracker() {
@@ -2640,6 +2640,7 @@
     const [i, k] = v.split(":"), A = S.active, rec = A && A.items[+i]; if (!rec) return;
     rec.feel = k; save(); buzz(20);
     $$(`.ex[data-idx="${i}"] [data-feel]`).forEach(b => { const on = b.dataset.feel === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    setTimeout(() => { if (S.active === A && !$(".modal-bg")) tuckDone(+i); }, 500);
     return { easy: "Got it. We'll move you up when your reps are there.", right: "Good. That's right where you want to be.", hard: "Thanks for being honest. We'll adjust it next time." }[k];
   }
   const askFeel = idx => [typeof ssPartner === "function" ? ssPartner(idx) : -1, idx].filter(i => i >= 0 && canFeel(i) && itemDone(S.active.items[i]) && !S.active.items[i].feel);
@@ -2747,10 +2748,26 @@
   const PROG_ICON = { "": I.bolt, my_gear: I.flame, fullbody_pullup: I.dumbbell, chair_start: I.heart, grandkid_ready: I.group, walk_with_me: I.walk };
   const itemDone = rec => rec.skip || rec.sets.every(s => s.done);
 
+  // On the whole workout page, a finished exercise folds down to one line. This holds the ones they want left open.
+  const openDone = new Set(), doneKey = idx => `${S.active.id}:${idx}`;
+  const doneLine = rec => { const n = rec.sets.length, lb = Math.max(0, ...rec.sets.map(x => Number(x.lb) || 0)); return `${n} ${n === 1 ? "set" : "sets"} done${lb ? `, ${lb} lb` : ""}`; };
+  function tuckDone(idx) {
+    const A = S.active, card = A && $(`.ex[data-idx="${idx}"]`);
+    if (!card || isFocus() || !A.items[idx] || !itemDone(A.items[idx]) || A.items[idx].skip || card.classList.contains("tucked")) return;
+    const step = card.closest(".wstep"), next = step && step.nextElementSibling, r = card.getBoundingClientRect(), was = next && next.getBoundingClientRect().top;
+    // What they're looking at stays put while the finished one folds.
+    document.documentElement.style.overflowAnchor = "none";
+    openDone.delete(doneKey(idx)); card.classList.add("tucked"); card.classList.remove("reopen");
+    const b = $(".exdone", card); b.setAttribute("aria-expanded", "false"); $(".dl", b).textContent = doneLine(A.items[idx]);
+    if (next && r.bottom < innerHeight * 0.45) scrollBy({ top: next.getBoundingClientRect().top - was, behavior: "instant" });
+    else if (r.top < 80) scrollBy({ top: card.getBoundingClientRect().top - 80, behavior: "instant" });
+  }
   function exCard(it, idx, isPull) {
     const ex = EX[it.id]; const rec = S.active.items[idx]; const vid = ex.videos[0];
     if (rec.skip) return `<div class="ex skipped" data-idx="${idx}"><div class="ex-head row between"><div><span class="pill">Skipped today${rec.skipWhy && SKIP_WHY[rec.skipWhy] ? ", " + esc(SKIP_WHY[rec.skipWhy].toLowerCase()) : ""}</span><h3 style="margin-top:6px">${esc(ex.name)}</h3></div><button class="btn small ghost" data-unskip>Undo</button></div></div>`;
-    return `<div class="ex${itemDone(rec) ? " complete" : ""}" data-idx="${idx}">
+    const fin = itemDone(rec), whole = S.settings.focus === false, open = fin && openDone.has(doneKey(idx));
+    return `<div class="ex${fin ? " complete" : ""}${fin && whole ? (open ? " reopen" : " tucked") : ""}" data-idx="${idx}">
+      ${whole ? `<button class="exdone" data-tuck aria-expanded="${open}"><span class="dk">${I.check}</span><span class="grow"><b>${esc(ex.name)}</b><span class="small muted dl">${doneLine(rec)}</span></span><i class="chev"></i></button>` : ""}
       <div class="ex-top"><button class="ex-hero" data-vid="${vid.id}" data-ex="${ex.id}" style="--pc:${pat(ex)[1]}" aria-label="Play video: ${esc(vid.title)}"><img loading="lazy" src="${thumbHQ(vid.id)}" alt=""><span class="play">${I.play}</span>
         ${isPull ? "" : `<span class="num">${idx + 1}</span>`}<span class="donebadge">${I.check}</span></button>
       <div class="ex-ttl">${chip(ex)}${ssTag(idx) ? ` <span class="pill sspill">${ssTag(idx)}</span>` : ""}<h3 style="margin-top:6px">${esc(ex.name)}</h3><div class="small"><b>${it.sets} sets of ${esc(repsTxt(it))}</b><span class="muted">, rest </span><button class="linkbtn small resttxt" data-restset aria-label="Change rest time">${esc(restTxt(it))}</button></div></div></div>
@@ -2977,7 +2994,14 @@
       $$("[data-note]", card).forEach(b => b.onclick = () => noteModal(rec.id, redraw));
       if ($("[data-restset]", card)) $("[data-restset]", card).onclick = () => restModal(() => { const all = A.w.items.concat(A.w.pullup ? [A.w.pullup] : []); $$(".ex[data-idx]").forEach(c => { const t = $(".resttxt", c); if (t) t.textContent = restTxt(all[c.dataset.idx]); }); });
       const bindFeel = () => $$("[data-feel]", card).forEach(b => b.onclick = () => { const m = setFeel(b.dataset.feel); if (m) toast(m); });
-      const refresh = () => { card.classList.toggle("complete", itemDone(rec)); const f = $(".feelwrap", card); if (f) { f.innerHTML = feelRow(idx); bindFeel(); } updateProgress(); };
+      if ($("[data-tuck]", card)) $("[data-tuck]", card).onclick = e => {
+        if (!card.classList.contains("tucked")) return tuckDone(idx);
+        openDone.add(doneKey(idx)); card.classList.remove("tucked"); card.classList.add("reopen"); e.currentTarget.setAttribute("aria-expanded", "true");
+      };
+      // Fold this one once there's nothing left to answer, and any earlier ones once they've moved on.
+      const foldDone = () => { if (isFocus()) return; A.items.forEach((r, i) => { if (i !== idx && itemDone(r) && !openDone.has(doneKey(i))) tuckDone(i); });
+        if (itemDone(rec) && (!canFeel(idx) || rec.feel)) setTimeout(() => { if (S.active === A) tuckDone(idx); }, 700); };
+      const refresh = () => { foldDone(); if (!itemDone(rec)) { card.classList.remove("reopen"); openDone.delete(doneKey(idx)); } card.classList.toggle("complete", itemDone(rec)); const f = $(".feelwrap", card); if (f) { f.innerHTML = feelRow(idx); bindFeel(); } updateProgress(); };
       bindFeel();
       $$("[data-bandhelp]", card).forEach(b => b.onclick = () => { rec.help = Number(b.dataset.bandhelp); save(); buzz(20);
         $$("[data-bandhelp]", card).forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); });
@@ -3191,11 +3215,12 @@
         $$('[name="gq"]', bg).forEach(r => r.onchange = () => { const [k, w] = r.value.split(":"); gear = k; wide = w === "1"; draw(); const on = $('[name="gq"]:checked', bg); if (on) on.focus(); });
         const easier = alts.find(e => e.id === ex.easier), harder = alts.find(e => e.id === ex.harder);
         const rest = alts.filter(e => e !== easier && e !== harder);
-        const row = (e, tag) => `<li><div class="libitem"><img loading="lazy" src="${thumb(e.videos[0].id)}" alt=""><div class="grow"><b>${esc(e.name)}</b><div class="small muted">${tag ? `<span class="pill ${tag[1]}">${tag[0]}</span> ` : ""}${LVL[e.lvl]}</div></div>
+        const row = (e, tag) => `<li><div class="libitem"><button class="peek" data-peek="${e.id}" aria-label="Watch ${esc(e.name)}"><span class="peekpic"><img loading="lazy" src="${thumb(e.videos[0].id)}" alt=""><i>${I.play}</i></span><span class="grow"><b>${esc(e.name)}</b><span class="small muted" style="display:block">${tag ? `<span class="pill ${tag[1]}">${tag[0]}</span> ` : ""}${LVL[e.lvl]}</span></span></button>
           <button class="btn small" data-pick="${e.id}">Use this</button></div></li>`;
         $("#opts", bg).innerHTML = alts.length ? `<p class="lbl">${part ? "Options that go easier on your " + esc(partName(part).toLowerCase()) : gear ? "Pick what to do instead. The first ones don't need " + mine(gear) + "." : dislike ? "Pick one you'd rather do. It works the same muscles." : "Other moves for the same muscles"}</p><ul class="list">${easier ? row(easier, ["Easier version", "green"]) : ""}${rest.map(e => row(e)).join("")}${harder && !part ? row(harder, ["Harder version", "gold"]) : ""}</ul>`
           : `<div class="banner warn small" style="margin-top:12px">Nothing else fits that with your current equipment. Skipping it is fine. A set of resistance bands opens up a lot of gentle options, and you can add them in Update my info.</div>`;
         $$("[data-pick]", bg).forEach(b => b.onclick = () => choose(b.dataset.pick));
+        $$("[data-peek]", bg).forEach(b => b.onclick = () => playVideo(EX[b.dataset.peek].videos[0].id, b.dataset.peek));
         const has = part && (P().limits || []).includes(part);
         $("#remember", bg).innerHTML = part && !has ? `<label class="check"><input type="checkbox" id="rem"><span>Work around my ${esc(partName(part).toLowerCase())} in every workout from now on</span></label>` : "";
       };
@@ -3514,7 +3539,7 @@
       ${comebackOn() ? `<div class="banner info small"><b>Comeback week</b> until ${fmtDate(S.comeback.until)}. Everything below is 2 sets and a little easier. Your full plan comes back after.</div>` : ""}
       ${readyBanner()}
       <div class="card"><div class="row between"><h3 style="margin:0">This week</h3><button class="btn small" id="qlog">${I.check} Log a workout</button></div>${tracker()}
-        <button class="btn small ghost block" id="myw" style="margin-top:12px">${I.dumbbell} My workouts${myWorkouts().length ? ` (${myWorkouts().length})` : ", build your own"}</button><div class="planbtns"><button class="btn small ghost" id="circgo">${I.bolt} Circuit day</button><button class="btn small ghost" id="strgo">${I.heart} Guided stretch</button><button class="btn small ghost" id="awaygo">${I.walk} Somewhere else today</button></div>
+        <details class="tips" id="diffday" style="margin-top:12px"><summary>Do something different today</summary><div class="in"><button class="btn small ghost block" id="myw">${I.dumbbell} My workouts${myWorkouts().length ? ` (${myWorkouts().length})` : ", build your own"}</button><div class="planbtns"><button class="btn small ghost" id="circgo">${I.bolt} Circuit day</button><button class="btn small ghost" id="strgo">${I.heart} Guided stretch</button><button class="btn small ghost" id="awaygo">${I.walk} Somewhere else today</button></div></div></details>
         <div class="row wrap" style="margin-top:12px"><span class="pill green">${S.plan.strengthDays} strength days</span>${S.plan.moveDays ? `<span class="pill blue">${S.plan.moveDays} move day${S.plan.moveDays > 1 ? "s" : ""}</span>` : ""}<span class="pill">${S.plan.minutes} min</span>${S.plan.bmi ? `<span class="pill">BMI ${S.plan.bmi}</span>` : ""}</div></div>
       ${fold("prog", "Program", `${esc(prog ? prog.name : "Built for me")}${prog && t.program === "my_gear" ? `, ${Planner.gearOwned(p).length - (t.gearOff || []).filter(k => Planner.gearOwned(p).includes(k)).length} of ${Planner.gearOwned(p).length} pieces of equipment` : ""}`, `<div class="row between"><p class="lbl" style="margin:0">Your program</p><button class="btn small ghost" id="progmore" aria-expanded="false">Change</button></div>
         <div class="progpick closed" id="progseg" role="radiogroup" aria-label="Program">${[["", { name: "Built for me" }], ...Planner.programsFor(p)].map(([k, v]) => { const on = k ? !!prog && t.program === k : !prog, ic = PROG_ICON[k] || I.star;
@@ -3687,7 +3712,10 @@
   // ---------- Library ----------
   routes.library = () => {
     const groups = [["all", "All"], ["mine", "Fits me"], ["squat", "Legs"], ["hinge", "Hips"], ["push", "Push"], ["pull", "Pull"], ["core", "Core"], ["cardio", "Cardio"], ["mobility", "Stretch"], ["pullup", "Pull up"]];
-    let f = sessionStorage.getItem("libf") || "mine", qy = "";
+    let f = sessionStorage.getItem("libf") || "mine", qy = "", gq = sessionStorage.getItem("libg") || "", more = false;
+    const mineG = Planner.gearOwned(P()), restG = EQUIPMENT.map(x => x.id).filter(k => !["chair", "step"].includes(k) && !mineG.includes(k) && EXERCISES.some(e => e.eq.some(o => o.includes(k))));
+    const gOpt = k => { const n = Planner.gearName(k); return `<option value="${k}" ${gq === k ? "selected" : ""}>${esc(n[0].toUpperCase() + n.slice(1))}</option>`; };
+    const doneN = {}; S.sessions.forEach(x => (x.items || []).forEach(i => { if ((i.sets || []).length) doneN[i.id] = (doneN[i.id] || 0) + 1; }));
     const inst = !(matchMedia("(display-mode: standalone)").matches || navigator.standalone);
     const tiles = [["#/devotions", I.heart, "Devotionals", "purple"], ["#/recipes", I.book, "Simple recipes", "green"], ["#/food", I.fork, "Food habits", "orange"], ["#/guide", I.plan, "First two weeks", "blue"],
       ["#/stories", I.group, "Member stories", "pink"], ["#/story", I.flame, "Why this app exists", "gold"], ...(inst ? [["#/install", I.plus, "Install the app", "teal"]] : [])];
@@ -3697,16 +3725,24 @@
       <h3 style="margin:22px 0 10px">Exercises</h3>
       <div class="fsearch lsearch">${I.search}<input type="search" id="lq" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off"></div>
       <div class="lfilt" id="lf" role="tablist" aria-label="Filter exercises">${groups.map(([k, l]) => `<button class="${k === f ? "on" : ""}" role="tab" aria-selected="${k === f}" data-f="${k}">${l}</button>`).join("")}</div>
-      <div class="libgrid" id="ll"></div>`;
+      <label class="field lgear"><span>Equipment</span><select id="lg"><option value="">Any equipment</option><option value="none" ${gq === "none" ? "selected" : ""}>No equipment</option>${mineG.length ? `<optgroup label="Yours">${mineG.map(gOpt).join("")}</optgroup>` : ""}${restG.length ? `<optgroup label="Everything else">${restG.map(gOpt).join("")}</optgroup>` : ""}</select></label>
+      <p class="tiny muted" id="lc" aria-live="polite" style="margin:0 0 10px"></p>
+      <div class="libgrid" id="ll"></div><button class="btn block" id="lmore" style="margin-top:12px" hidden>Show all</button>`;
     const draw = () => {
-      const match = e => (f === "all" || (f === "mine" ? Planner.available(P(), e) : f === "squat" ? ["squat", "lunge", "calves"].includes(e.pattern) : f === "push" ? ["push", "shoulders", "arms"].includes(e.pattern) : f === "mobility" ? ["mobility", "skill"].includes(e.pattern) : f === "core" ? ["core", "carry"].includes(e.pattern) : e.pattern === f)) && e.name.toLowerCase().includes(qy);
-      const items = EXERCISES.filter(match);
+      const match = e => (f === "all" || (f === "mine" ? Planner.available(P(), e) : f === "squat" ? ["squat", "lunge", "calves"].includes(e.pattern) : f === "push" ? ["push", "shoulders", "arms"].includes(e.pattern) : f === "mobility" ? ["mobility", "skill"].includes(e.pattern) : f === "core" ? ["core", "carry"].includes(e.pattern) : e.pattern === f)) && (!gq || (gq === "none" ? e.eq.some(o => o.every(k => k === "chair" || k === "step")) : e.eq.some(o => o.includes(gq)))) && e.name.toLowerCase().includes(qy);
+      const found = EXERCISES.filter(match).sort((a, b) => (doneN[b.id] || 0) - (doneN[a.id] || 0)), items = more ? found : found.slice(0, 24);
+      $("#lmore").hidden = items.length === found.length; $("#lmore").textContent = `Show all ${found.length}`;
+      $("#lc").textContent = found.length ? `${found.length} ${found.length === 1 ? "exercise" : "exercises"}${found.some(e => doneN[e.id]) ? ". The ones you've done come first." : ""}` : "";
       $("#ll").innerHTML = items.length ? items.map(e => `<button class="lcard" data-open="${e.id}" style="--pc:${pat(e)[1]}"><div class="lthumb"><img loading="lazy" src="${thumb(e.videos[0].id)}" alt=""><span class="play">${I.play}</span></div>
-        <div class="lmeta">${chip(e)}<b>${esc(e.name)}</b><span class="tiny muted">${LVL[e.lvl]}${Planner.available(P(), e) ? "" : ", not in your setup"}</span></div></button>`).join("") : `<p class="muted">Nothing matches.</p>`;
+        <div class="lmeta">${chip(e)}<b>${esc(e.name)}</b><span class="tiny muted">${LVL[e.lvl]}${doneN[e.id] ? `, done ${doneN[e.id]} ${doneN[e.id] === 1 ? "time" : "times"}` : Planner.available(P(), e) ? "" : ", not in your setup"}</span></div></button>`).join("") : `<p class="muted" style="grid-column:1/-1">Nothing matches. Try All, or Any equipment.</p>`;
       $$("[data-open]").forEach(b => b.onclick = () => openExercise(b.dataset.open));
     };
-    $$("#lf [data-f]").forEach(b => b.onclick = () => { f = b.dataset.f; sessionStorage.setItem("libf", f); $$("#lf [data-f]").forEach(x => { x.classList.toggle("on", x.dataset.f === f); x.setAttribute("aria-selected", x.dataset.f === f); }); draw(); });
-    $("#lq").oninput = e => { qy = e.target.value.toLowerCase().trim(); draw(); };
+    const setF = v => { f = v; more = false; sessionStorage.setItem("libf", f); $$("#lf [data-f]").forEach(x => { x.classList.toggle("on", x.dataset.f === f); x.setAttribute("aria-selected", x.dataset.f === f); }); draw(); };
+    $$("#lf [data-f]").forEach(b => b.onclick = () => setF(b.dataset.f));
+    // Looking at something they don't own only makes sense across everything.
+    $("#lg").onchange = e => { gq = e.target.value; sessionStorage.setItem("libg", gq); setF(f === "mine" && restG.includes(gq) ? "all" : f); };
+    $("#lmore").onclick = () => { more = true; draw(); };
+    $("#lq").oninput = e => { qy = e.target.value.toLowerCase().trim(); more = false; draw(); };
     draw();
   };
 
@@ -6948,7 +6984,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 102</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 103</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
