@@ -2664,6 +2664,79 @@
 
   // The weight to fill in: the natural progression suggestion when there is one, otherwise the last weight used.
   const goWeight = it => { const t = weightTip(it); return t ? Math.round(t.lb * 10) / 10 : lastWeight(it.id); };
+  // ---------- A first weight for a lift they've never done ----------
+  // A light place to begin, in pounds: [men, women], brand new, for a first set of 10 to 15. Dumbbell numbers are for each hand,
+  // unless the move uses one dumbbell. They sit well under what published strength tables list as a beginner's best.
+  const FIRST = {
+    press: { chest_press_machine: [40, 15], db_bench: [15, 8], db_floor_press: [15, 8], incline_db_press: [12, 8], db_fly: [8, 5], db_shoulder_press: [10, 5], standing_db_press: [10, 5], arnold_press: [8, 5] },
+    tri: { pushdown: [25, 10], oh_tri_ext: [15, 8], tri_kickback: [8, 5] },
+    pull: { lat_pulldown: [50, 25], cable_row: [50, 25], db_row: [20, 10], chest_supported_row: [15, 8], db_bent_row: [15, 8], db_pullover: [15, 10] },
+    curl: { db_curl: [10, 5], hammer_curl: [12, 5] },
+    delt: { lateral_raise: [5, 3], rear_delt_fly: [5, 3], face_pull: [20, 10], kb_halo: [10, 5] },
+    legs: { leg_press: [90, 50], leg_extension: [40, 20], goblet_squat: [20, 10], db_sumo_squat: [25, 15] },
+    hinge: { leg_curl: [30, 20], kb_deadlift: [25, 15], db_rdl: [15, 10], sl_rdl: [10, 5], shrug: [25, 12] },
+    bpress: { bb_bench: [50, 25], close_grip_bench: [45, 22], bb_ohp: [35, 18] },
+    bpull: { bb_row: [50, 25], bb_curl: [30, 15] },
+    blegs: { back_squat: [70, 40], front_squat: [50, 30], bb_box_squat: [65, 40] },
+    bhinge: { bb_deadlift: [90, 55], rack_pull: [90, 55], bb_rdl: [65, 40], bb_hip_thrust: [80, 50] }
+  };
+  // Where to look for something they've already lifted, closest match first. Barbell lifts only go by other barbell lifts.
+  const FIRSTKIN = { press: ["press", "bpress", "tri"], tri: ["tri", "press", "bpress"], pull: ["pull", "bpull", "curl"], curl: ["curl", "pull", "bpull"], delt: ["delt", "press", "pull"], legs: ["legs", "blegs"], hinge: ["hinge", "bhinge", "legs"], bpress: ["bpress"], bpull: ["bpull", "bpress"], blegs: ["blegs", "bhinge"], bhinge: ["bhinge", "blegs"] };
+  const firstFam = id => Object.keys(FIRST).find(k => FIRST[k][id]);
+  const firstBase = v => { const s = P().sex; return s === "male" ? v[0] : s === "female" ? v[1] : (v[0] + v[1]) / 2; };
+  function firstFrom(id) {
+    const old = iso => (Date.now() - new Date(iso + "T12:00:00")) / 864e5 > 180;
+    for (const fam of FIRSTKIN[firstFam(id)]) for (let i = S.sessions.length - 1; i >= 0; i--) {
+      const ss = S.sessions[i]; if (old(ss.date)) break; if (ss.pain) continue;
+      for (const x of ss.items || []) { const v = x.id !== id && FIRST[fam][x.id], lb = v && Math.max(0, ...x.sets.filter(z => !z.drop).map(z => Number(z.lb) || 0)); if (lb) return { id: x.id, f: lb / firstBase(v) * (x.feel === "hard" ? .85 : 1) }; }
+    }
+    return null;
+  }
+  // Lands on something they can really pick up: a size they own, or a common one.
+  function firstRound(ex, w) {
+    const o = ownedFor(ex), k = ex.eq.flat(), stack = k.some(x => ["cable", "machines", "legmachine"].includes(x));
+    const L = o ? o.list : stack ? null : [3, 5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100];
+    if (!L) return Math.max(5, Math.floor(w / 5 + .2) * 5);
+    const dn = L.filter(x => x <= w * 1.05); return dn.length ? dn[dn.length - 1] : L[0] - w > Math.max(3, w * .3) ? 0 : L[0];
+  }
+  function firstWeight(it) {
+    const ex = EX[it.id], fam = firstFam(it.id); if (!fam || it.time || !it.reps || lastWeight(it.id)) return null;
+    // Bands or a cable, and they have bands. There's no telling which one they'll grab.
+    if (ex.eq.some(q => q.includes("bands")) && ((P().equipment || []).includes("bands") || !(P().equipment || []).includes("cable"))) return null;
+    const bar = fam[0] === "b", kin = firstFrom(it.id), base = firstBase(FIRST[fam][it.id]);
+    if (bar) {
+      const b = Number((myW() || {}).bar) || 45, w = kin ? base * Math.min(2, kin.f) * .7 : 0, up = Math.floor(w / 5) * 5;
+      if (!kin || up <= b) return { lb: b, bar: 1 };
+      const o = ownedFor(ex), dn = o && o.list.filter(x => x <= up); return { lb: o ? dn[dn.length - 1] || b : up, from: kin.id };
+    }
+    const care = Planner.cautious(P());
+    // Nothing if the lightest thing they own is a lot heavier than a safe start.
+    const lb = firstRound(ex, kin ? base * Math.max(.6, Math.min(care ? 1.5 : 2.5, kin.f)) * (FIRST[fam][kin.id] ? .85 : .75) : base * (care ? .75 : { some: 1.25, regular: 1.6 }[P().experience] || 1));
+    return lb ? { lb, from: kin && kin.id } : null;
+  }
+  const fillWeight = it => goWeight(it) || (firstWeight(it) || {}).lb || "";
+  // The setup part of the usual advice, without its own numbers, so two different weights never show at once.
+  const startWords = ex => ex.id === "bb_deadlift" ? "Raise the bar to about the middle of your shins on blocks or the rack's safety arms. Master the form before the weight climbs." : ex.start.split(/(?<=\.)\s+/).filter(x => !/\d\s*lb|\blight(er|est)?\b|\bheavier\b|could carry|empty/i.test(x)).join(" ");
+  function firstText(it) {
+    const f = firstWeight(it); if (!f) return "";
+    const ex = EX[it.id], k = ex.eq.flat(), lb = Math.round(f.lb * 10) / 10, two = k.includes("dumbbells") && !["goblet_squat", "db_sumo_squat", "kb_deadlift", "sl_rdl", "db_pullover", "oh_tri_ext", "kb_halo", "db_row", "tri_kickback"].includes(it.id);
+    return f.bar ? `Start with just the bar, about ${lb} lb. If that's too heavy, swap it for a dumbbell version.`
+      : `Try about ${lb} lb${two ? " in each hand" : ""} for your first set. ${f.from ? `That's a light guess from your ${EX[f.from].name}.` : "That's a light guess to get you started."}${k.some(x => ["cable", "machines", "legmachine"].includes(x)) ? " Machines are all marked a little differently, so pick the closest one." : ""}`;
+  }
+  // After a set on a new lift: too light, about right, or too heavy. The answer changes the sets that are left.
+  function firstAsk(it, rec) {
+    const n = rec.sets.filter(x => x.done && !x.drop).length;
+    if (!n || itemDone(rec) || rec.fit === "right" || !firstWeight(it)) return "";
+    return `<b class="small fq1">How was that weight?</b><div class="feelbtns" role="group" aria-label="How was that weight?">${[["light", "Too light"], ["right", "About right"], ["heavy", "Too heavy"]].map(([k, l]) => `<button data-fit="${k}">${l}</button>`).join("")}</div>`;
+  }
+  // Too light and then too heavy, or the other way around, means it's one step away.
+  function firstMove(it, rec, k) {
+    const ex = EX[it.id], did = rec.sets.filter(x => x.done && !x.drop), W = Number((did[did.length - 1] || {}).lb) || Number(fillWeight(it)) || 0; if (!W) return 0;
+    const o = ownedFor(ex), st = stepUp(ex, W), turn = rec.fit && rec.fit !== k; let lb = W;
+    if (k === "light") { const go = W + (turn ? st : Math.max(st, Math.floor(W * .2 / st) * st)); lb = o ? (o.list.filter(x => x > W && x <= go).pop() || o.list.find(x => x > W) || W) : go; }
+    if (k === "heavy") { const go = Math.max(firstFam(it.id)[0] === "b" ? Number((myW() || {}).bar) || 45 : Math.min(W, st), W - (turn ? st : Math.max(st, Math.ceil(W * .2 / st) * st))); lb = o ? (o.list.filter(x => x <= go).pop() || o.list[0]) : go; }
+    return Math.min(k === "heavy" ? W : 1e4, Math.round(lb * 10) / 10);
+  }
   function lastWeight(id) {
     for (let i = S.sessions.length - 1; i >= 0; i--) { const it = (S.sessions[i].items || []).find(x => x.id === id); if (it) { const ws = it.sets.map(s => Number(s.lb)).filter(Boolean); if (ws.length) return Math.max(...ws); } }
     return "";
@@ -2738,7 +2811,7 @@
   // Rest runs on the real clock, not by counting ticks. Phones can pause timers while they talk and then fire them in a burst.
   // Everything said during rest stays calm: breathing, a little water, a verse. The pep talk waits for the next set.
   const endRest = () => { clearInterval(timerInt); const el = $(".timer"); if (el) el.remove(); };
-  function restTimer(secs, after, onEnd, label, feels = []) {
+  function restTimer(secs, after, onEnd, label, feels = [], fit = null) {
     clearInterval(timerInt); let el = $(".timer");
     if (!el) { el = document.createElement("div"); el.className = "timer"; document.body.appendChild(el); }
     el.classList.toggle("between", after === null); el.classList.remove("feelonly");
@@ -2747,8 +2820,9 @@
     const left = () => Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
     const RC = 2 * Math.PI * 44, ring = () => { const a = $(".tarc", el); if (a) a.style.strokeDashoffset = (RC * (1 - Math.max(0, endAt - Date.now()) / (total * 1000))).toFixed(1); };
     const draw = () => { el.innerHTML = `<div class="tring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ttrk" cx="50" cy="50" r="44"/><circle class="tarc" cx="50" cy="50" r="44" stroke-dasharray="${RC.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><b role="timer" aria-label="Rest time left">${fmt(shown)}</b></div>
-      <div class="grow tside"><div class="tlbl">Rest</div>${feels.length && S.active ? `<div class="small"><b class="fq1">How did ${esc(EX[S.active.items[feels[0]].id].name)} feel?</b></div>${feelBtns(feels[0])}` : `<div class="small muted">Breathe slow and easy.</div>`}${label ? `<span class="tnext">Next: ${esc(label)}</span>` : ""}<div class="tbtns"><button class="btn small" id="t30">+30s</button><button class="btn small ghost" id="tskip">Skip</button></div></div>`; ring();
+      <div class="grow tside"><div class="tlbl">Rest</div>${feels.length && S.active ? `<div class="small"><b class="fq1">How did ${esc(EX[S.active.items[feels[0]].id].name)} feel?</b></div>${feelBtns(feels[0])}` : fit && fit.ask ? `<div class="tfit">${fit.ask}</div>` : `<div class="small muted">Breathe slow and easy.</div>`}${label ? `<span class="tnext">Next: ${esc(label)}</span>` : ""}<div class="tbtns"><button class="btn small" id="t30">+30s</button><button class="btn small ghost" id="tskip">Skip</button></div></div>`; ring();
       $$("[data-feel]", el).forEach(b => b.onclick = () => { const m = setFeel(b.dataset.feel); feels = feels.slice(1); draw(); if (!feels.length && m) toast(m); });
+      $$("[data-fit]", el).forEach(b => b.onclick = () => { fit.ask = `<b class="fq1">${fit.pick(b.dataset.fit)}</b>`; $(".tfit", el).innerHTML = fit.ask; });
       $("#t30", el).onclick = () => { endAt += 30000; total += 30; shown = left(); draw(); }; $("#tskip", el).onclick = () => { clearInterval(timerInt); el.remove(); if (onEnd) onEnd(true); }; };
     draw();
     timerInt = setInterval(() => {
@@ -2836,15 +2910,17 @@
       ${(() => { const t = helpTip(it) || weightTip(it); if (t) return `<div class="wtip${t.up ? " up" : ""}">${t.up ? I.up : ""}<span>${esc(t.text)}</span></div>`;
         const n = !rec.sets.some(x => x.done) && nextStep(it);
         if (n) return `<div class="wtip up">${I.up}<span class="grow">${esc(n.text)}${n.id ? `<span class="row wrap stepbtns"><button class="btn small primary" data-stepup="${n.id}">Try ${esc(EX[n.id].name)}</button><button class="btn small ghost" data-stepno>Not yet</button></span>` : ""}</span></div>`;
+        const ft = firstText(it);
+        if (ft) return `<div class="wtip">${I.dumbbell}<span>${ft.split(/(?<=\.)\s+/).map(x => `<span>${esc(x)}</span>`).join(" ")}</span></div>${startWords(ex) ? `<div class="small muted" style="margin-top:6px">${esc(startWords(ex))}</div>` : ""}`;
         return `<div class="small muted" style="margin-top:4px">${it.start ? "<b>Start with:</b> " + esc(it.start) : esc(ex.start)}</div>`; })()}</div>
       <div class="ex-body">
       ${helpRow(rec, idx)}<div class="sets"><div class="sethdr"><span>Set</span><span>${it.time ? "Seconds" : "Reps"}</span><span>${BANDED.includes(ex.id) ? "" : "Weight lb"}</span><span>Done</span></div>
       ${rec.sets.map((s, si) => `<div class="set${s.drop ? " dropset" : ""}"><span class="n">${s.drop ? "Drop" : si + 1}</span>
         <input type="number" inputmode="numeric" aria-label="Set ${si + 1} ${it.time ? "seconds" : "reps"}" data-f="reps" data-s="${si}" value="${esc(s.reps)}" placeholder="${s.drop || (burnFor(idx) && si === rec.sets.length - 1) ? "max" : esc(String(it.time || it.reps).split(" ")[0])}">
-        ${BANDED.includes(ex.id) ? `<span class="small muted" style="text-align:center">with band</span>` : `<input type="number" inputmode="decimal" aria-label="Set ${si + 1} weight" data-f="lb" data-s="${si}" value="${esc(s.lb)}" placeholder="${goWeight(it) || "0"}">`}
+        ${BANDED.includes(ex.id) ? `<span class="small muted" style="text-align:center">with band</span>` : `<input type="number" inputmode="decimal" aria-label="Set ${si + 1} weight" data-f="lb" data-s="${si}" value="${esc(s.lb)}" placeholder="${fillWeight(it) || "0"}">`}
         <button class="done ${s.done ? "on" : ""}" data-done="${si}" aria-label="Mark set ${si + 1} done" aria-pressed="${s.done}">${I.check}</button></div>`).join("")}
       </div>
-      <div class="feelwrap">${feelRow(idx)}</div>
+      <div class="firstw" data-first hidden></div><div class="feelwrap">${feelRow(idx)}</div>
       ${holdPlan(it) ? `<button class="btn small block primary" data-hold style="margin-top:6px">${I.clock} Start ${holdPlan(it).secs} second hold${holdPlan(it).sides > 1 ? ", each side" : ""}</button>` : ""}
       <button class="btn small block alldone" data-alldone style="margin-top:6px">${I.check} All sets done</button>
       <div class="row" style="margin-top:6px"><button class="btn small ghost grow" data-skipit>Skip</button><button class="btn small ghost grow" data-adjust>Swap</button><button class="btn small ghost grow" data-more aria-expanded="false">More</button></div>
@@ -3005,7 +3081,7 @@
     const hp = holdPlan(all[idx]);
     if (!s.reps) s.reps = hp ? String(hp.secs) : String(all[idx].time || all[idx].reps).match(/\d+/)?.[0] || "";
     // A blank weight means they used the same weight as last time. Save it, so their progress history stays complete.
-    if (!s.lb && !all[idx].time && !BANDED.includes(all[idx].id)) { const w = goWeight(all[idx]); if (w) s.lb = String(w); }
+    if (!s.lb && !all[idx].time && !BANDED.includes(all[idx].id)) { const w = fillWeight(all[idx]); if (w) s.lb = String(w); }
   }
 
   function swapInSession(idx, newId) {
@@ -3066,10 +3142,25 @@
         $$("[data-bandhelp]", card).forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); });
       if ($("[data-drop]", card)) $("[data-drop]", card).onclick = e => { rec.sets.push({ reps: "", lb: e.currentTarget.dataset.drop, done: false, drop: true }); setCount(rec.sets.length); save(); redraw(); };
       $$("input[data-f]", card).forEach(inp => inp.oninput = () => { rec.sets[inp.dataset.s][inp.dataset.f] = inp.value; save(); });
+      // A lift they're new to asks how the weight was after each set, until it's right.
+      const fitPick = k => {
+        const itm = allItems()[idx], lb = k === "right" ? 0 : firstMove(itm, rec, k), last = [...rec.sets].reverse().find(x => x.done && !x.drop), had = Number(last && last.lb) || 0, now = k === "right" ? had : lb;
+        buzz(20); rec.fit = k;
+        if (now) rec.sets.forEach((s, si) => { if (s.done || s.drop) return; s.lb = String(now); const inp = $(`input[data-f=lb][data-s="${si}"]`, card); if (inp) inp.value = s.lb; });
+        const said = k === "right" ? "Good. Stay right there." : lb === had ? (k === "heavy" ? "That's as light as this one goes. Do fewer reps, or tap Swap for an easier move." : "That's the heaviest you have. Add a rep or two instead.") : `Next set, try ${lb} lb.`;
+        save(); const el = $("[data-first]", card); if (el) { el.innerHTML = `<b class="small">${said}</b>`; el.hidden = false; }
+        return said;
+      };
+      const drawFirst = () => {
+        const el = $("[data-first]", card); if (!el) return;
+        const h = firstAsk(allItems()[idx], rec); el.innerHTML = h; el.hidden = !h;
+        $$("[data-fit]", el).forEach(b => b.onclick = () => { const m = fitPick(b.dataset.fit), n = $(".timer .tfit"); if (n) n.innerHTML = `<b class="fq1">${m}</b>`; });
+      };
+      drawFirst();
       $$("[data-done]", card).forEach(btn => btn.onclick = () => {
         const s = rec.sets[btn.dataset.done]; s.done = !s.done; clearMid(); stopHold();
         if (s.done) { fillReps(idx, s); $(`input[data-f=reps][data-s="${btn.dataset.done}"]`, card).value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${btn.dataset.done}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; }
-        btn.classList.toggle("on", s.done); btn.setAttribute("aria-pressed", s.done); save(); refresh();
+        btn.classList.toggle("on", s.done); btn.setAttribute("aria-pressed", s.done); save(); refresh(); drawFirst();
         const itP = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx];
         const restS = restSecs(itP && itP.heavy ? 150 : Planner.phaseFor(A.week) === 1 ? 75 : 60), name = EX[rec.id].name, doneN = rec.sets.filter(x => x.done).length;
         const nd = s.done && !s.drop && rec.sets.findIndex(x => x.drop && !x.done), drop = nd > 0 && rec.sets.every(x => x.drop || x.done);
@@ -3077,7 +3168,7 @@
         const ss = drop || (s.done && ssAfterSet(idx, restS));
         if (!ss && s.done && !itemDone(rec)) {
           const last = cheerOn() && doneN + 1 === rec.sets.length;
-          restTimer(restS, last ? `Rest's up. ${pickCheer("lastset").replace("{n}", name)}` : `Rest's up. Set ${doneN + 1} of ${name}. Go when you're ready.`, skipped => midSetCue(idx, skipped ? 20 : 25));
+          restTimer(restS, last ? `Rest's up. ${pickCheer("lastset").replace("{n}", name)}` : `Rest's up. Set ${doneN + 1} of ${name}. Go when you're ready.`, skipped => midSetCue(idx, skipped ? 20 : 25), "", [], { ask: firstAsk(itP, rec), pick: fitPick });
           say(`Set ${doneN} done. ${cheerOn() ? pickCheer("setdone") : ""} Rest ${restS} seconds.`);
         }
         if (s.done) buzz(itemDone(rec) ? [30, 60, 30] : 25);
@@ -3088,7 +3179,7 @@
       if ($("[data-alldone]", card)) $("[data-alldone]", card).onclick = () => {
         rec.sets.forEach((s, si) => { s.done = true; fillReps(idx, s); const inp = $(`input[data-f=reps][data-s="${si}"]`, card); if (inp) inp.value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${si}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; });
         $$("[data-done]", card).forEach(b => { b.classList.add("on"); b.setAttribute("aria-pressed", "true"); });
-        save(); refresh(); buzz([30, 60, 30]); exerciseRest(idx);
+        save(); refresh(); drawFirst(); buzz([30, 60, 30]); exerciseRest(idx);
         if (isFocus()) autoAdvance();
         else { const nx = card.closest(".wstep") && card.closest(".wstep").nextElementSibling; const ex = nx && $(".ex", nx); if (ex) ex.scrollIntoView({ behavior: "smooth", block: "start" }); }
       };
@@ -3782,7 +3873,7 @@
   function openExercise(id) {
     const ex = EX[id];
     modal(`<span class="pill">${esc(ex.pattern)}</span><h2 style="margin-top:8px">${esc(ex.name)}</h2>
-      <p class="small"><b>Start with:</b> ${esc(ex.start)}</p>${!Planner.available(P(), ex) ? `<div class="banner info small">Not in your plan right now because of your equipment, limitations, or floor setting.</div>` : ""}
+      <p class="small"><b>Start with:</b> ${(() => { const ft = Planner.available(P(), ex) && firstText({ id: ex.id, reps: (ex.dose || {}).reps }); return ft ? esc(ft + (startWords(ex) ? " " + startWords(ex) : "")) : esc(ex.start); })()}</p>${!Planner.available(P(), ex) ? `<div class="banner info small">Not in your plan right now because of your equipment, limitations, or floor setting.</div>` : ""}
       ${exNote(id) ? `<p class="exnote">${I.log}<span>${esc(exNote(id))}</span></p>` : ""}
       ${videos(ex)}${tips(ex).replace("<details class=\"tips\">", "<details class=\"tips\" open>")}
       ${formOk(ex.id) ? `<button class="btn small block ghost" data-form style="margin:8px 0">${I.coach} Check my form with the camera${FORM_EVERYONE ? "" : ` <span class="pill">Beta</span>`}</button>` : ""}
@@ -6741,7 +6832,7 @@
       else if (!A.half && done * 2 >= live.length) { A.half = true; save(); extra = pickCheer("half"); }
     }
     const cues = EX[it.id].cues || [], tip = S.settings.vtips !== false && cues.length ? ` Tip. ${cues[(S.sessions.length + idx) % cues.length]}` : "";
-    const hold = holdPlan(it), wt = helpTip(it) || weightTip(it), ns = !wt && nextStep(it), heavy = wt ? ` ${wt.voice}` : ns ? ` ${ns.voice}` : "";
+    const hold = holdPlan(it), wt = helpTip(it) || weightTip(it), ns = !wt && nextStep(it), fw = !wt && !ns && firstWeight(it), heavy = wt ? ` ${wt.voice}` : ns ? ` ${ns.voice}` : fw ? (fw.bar ? " Start with just the bar." : ` Try about ${fw.lb} pounds for your first set.`) : "";
     const warm = warmups(it) ? " Do your warm-up sets first." : "";
     say(`${lead || ""} ${extra} ${started ? "Next up" : "First up"}, ${EX[it.id].name}. ${amount(it)}.${heavy}${warm}${tip}${hold ? " Tap start hold and I'll count you in." : ""}`);
     midSetCue(idx, 40);
@@ -7129,7 +7220,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 108</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 109</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
