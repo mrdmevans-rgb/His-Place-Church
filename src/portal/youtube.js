@@ -12,3 +12,11 @@ export function cleanYouTube(url) {
   const id = youTubeId(url)
   return id ? `https://www.youtube.com/watch?v=${id}` : ''
 }
+
+// SongSelect (CCLI). With a CCLI song number, go straight to the song; without one, search by title.
+// Leaders sign in with the church's SongSelect account there. We never copy lyrics into the portal.
+export function songSelectUrl(song) {
+  const n = String(song?.ccli || '').replace(/\D/g, '')
+  if (n) return `https://songselect.ccli.com/songs/${n}`
+  return `https://songselect.ccli.com/search/results?search=${encodeURIComponent(song?.title || '')}`
+}
