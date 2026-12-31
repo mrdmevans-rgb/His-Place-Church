@@ -29,6 +29,7 @@ import Messages, { MESSAGES_READ } from './member/Messages'
 import { MemberPrayer, Directory, Care, HelpBoard, Gatherings, Reading } from './member/Community'
 import { SermonNotes } from './member/Sermon'
 import Praise from './member/Praise'
+import WorshipSongs from './member/Songs'
 import Invite from './member/Invite'
 import Fitness, { rememberFit, wantsFit } from './member/Fitness'
 import Visitors from './pages/Visitors'
@@ -61,6 +62,7 @@ const NAV = [
   { to: '/portal/words', label: 'Bible words', icon: Languages, show: (m) => m.isMember, under: 'Study' },
   { to: '/portal/bible-check', label: 'Bible check', icon: ListChecks, show: (m) => m.isMember, under: 'Study' },
   { to: '/portal/verses', label: 'Verse of the week', icon: Quote, show: (m) => m.isMember, under: 'Devotionals' },
+  { to: '/portal/worship-songs', label: 'Worship songs', icon: Music, show: (m) => m.isMember, under: 'Devotionals' },
   { to: '/portal/couples', label: 'For couples', icon: Heart, show: (m) => m.isMember, under: 'Devotionals' },
   { to: '/portal/men', label: 'For men', icon: Mountain, show: (m) => m.isMember, under: 'Devotionals' },
   { to: '/portal/ladies', label: 'For ladies', icon: Flower2, show: (m) => m.isMember, under: 'Devotionals' },
@@ -408,6 +410,7 @@ function Layout() {
                 <Route path="toolkit" element={<Toolkit />} />
                 <Route path="bible-check" element={<BibleCheck />} />
                 <Route path="praise" element={<Praise />} />
+                <Route path="worship-songs" element={<WorshipSongs />} />
                 <Route path="walk-with-me" element={<WalkWithMe />} />
                 <Route path="walk-with-me/:memberId" element={<WalkWithMe />} />
                 <Route path="discipleship" element={<MyDiscipleship />} />
