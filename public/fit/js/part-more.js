@@ -1,8 +1,9 @@
 /* Renewed Strength: settings, the account page, prayer walk, printouts, and other pages people open now and then. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("more", 117, K => {
+RS_PART("more", 118, K => {
   "use strict";
   const {
+    APP_V,
     APP, KEY, DAYS, app, blank, save, esc, $, $$, todayISO, weekStart, ago, colorFor, I, toast, modal, verseCard, P, currentWeight, week, labelsList,
     isoOf, partName, calendarModal, GUIDE, plusDays, routes, go, render, simple, drawTabs, setSimple, bigTile, header, disclaimerHTML, draftDrop,
     isStandalone, restPick, restWord, restModal, myWeightsModal, liftLog, gentleRows, seasonYear, inHolidaySeason, holidayOn, holidayOnNow, api,
@@ -655,7 +656,7 @@ RS_PART("more", 117, K => {
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 116</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version ${APP_V}</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); K.S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

@@ -1,8 +1,9 @@
 /* Renewed Strength: the plan, the exercise library, and progress. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("plan", 117, K => {
+RS_PART("plan", 118, K => {
   "use strict";
   const {
+    stallNow, bindStall,
     app, save, esc, $, $$, todayISO, fmtDate, uid, weekStart, thumb, I, toast, modal, P, currentWeight, strengthCount, week, labelsList, nextLabel,
     wName, pat, chip, LVL, PUSH_OPTS, isoOf, repsTxt, partName, PHASES, phaseBar, tracker, bindTracker, readyBanner, bindReady, tuneSet, daysAgo,
     BADGES, pctLost, weighsLike, badgeProgress, medal, streakWeeks, keepNow, keepState, bindKeep, calendarModal, plusDays, routes, render, header,
@@ -495,6 +496,7 @@ RS_PART("plan", 117, K => {
         ${cur ? `<div class="row wrap" style="margin-top:10px;gap:16px"><div><div class="tiny muted">Current</div><b style="font-size:1.4rem">${cur} lb</b></div>${lost ? `<div><div class="tiny muted">Since start</div><b style="font-size:1.4rem;color:${lost > 0 ? "var(--green)" : "var(--text)"}">${lost > 0 ? "-" : "+"}${Math.abs(lost)} lb</b>${lost >= 5 ? ` <button class="linkbtn small" id="sharelb">Share</button>` : ""}</div>` : ""}${p.goalLb && !keepNow() ? `<div><div class="tiny muted">Goal</div><b style="font-size:1.4rem">${p.goalLb} lb</b></div>` : ""}</div>` : ""}
         ${lost >= 4 ? `<p class="small" style="margin:10px 0 0">${pctLost() >= 1 ? `That's ${pctLost()}% of your starting weight. ` : ""}It's like setting down ${weighsLike(lost)} you used to carry everywhere.</p>` : ""}
         ${keepRow()}
+        ${stallNow() ? `<button class="linkbtn small" data-stall style="margin-top:8px">Scale stuck? Here's what's going on</button>` : ""}
         ${journeyOk() && !keepNow() ? `<div class="seg wvseg" role="tablist" aria-label="Weight view"><button data-wv="t" class="${wMode() === "t" ? "on" : ""}">Trend</button><button data-wv="j" class="${wMode() === "j" ? "on" : ""}">Journey to my goal</button></div>` : ""}
         <div id="wview">${journeyOk() && !keepNow() && wMode() === "j" ? goalMap() : ws.length > 1 ? chart(ws) : emptyBox(I.log, "purple", "Log your weight once a week, same time of day, to see your trend here. The scale bounces around day to day, so watch the trend, not single numbers.")}</div></div>
       ${moveWeekCard()}
@@ -512,7 +514,7 @@ RS_PART("plan", 117, K => {
     if ($("#hshow")) $("#hshow").onclick = () => { $(".hmore").hidden = false; $("#hshow").remove(); };
     bindBadgeRow();
     $("#addw").onclick = logWeight;
-    bindKeep(); $("#mmapbtn").onclick = muscleModal; $("#calbtn").onclick = calendarModal; $("#ckbtn").onclick = checkModal;
+    bindKeep(); bindStall(); $("#mmapbtn").onclick = muscleModal; $("#calbtn").onclick = calendarModal; $("#ckbtn").onclick = checkModal;
     $$("[data-lift]").forEach(b => b.onclick = () => historyModal(b.dataset.lift, true));
     if ($("#goalset")) $("#goalset").onclick = () => goalModal();
     $$("[data-wv]").forEach(b => b.onclick = () => { try { sessionStorage.setItem("wmode", b.dataset.wv); } catch (e) { } $$("[data-wv]").forEach(x => x.classList.toggle("on", x === b));

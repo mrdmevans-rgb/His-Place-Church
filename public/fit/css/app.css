@@ -1692,3 +1692,8 @@ html.simple .next .mini { display: none; }
 .mvline .bar { display: block; }
 .mvline .bar i { display: block; }
 .next .row { align-items: stretch; }
+/* v118: what moved while the scale didn't */
+.stallw { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.stallw li { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: .92rem; background: var(--card2); border-radius: 12px; padding: 10px 12px; }
+.stallw svg { width: 20px; height: 20px; flex: none; color: var(--green); }
+.stallt { padding-left: 20px; margin: 6px 0 0; display: grid; gap: 8px; }

@@ -369,6 +369,66 @@
     let low = w[0]; w.forEach(x => { if (x.lb < low.lb - 0.2) low = x; });
     return daysAgo(low.date) >= 21;
   }
+  // Lifting, and the scale won't move. Water in working muscles hides fat loss, so this shows sooner than the plain plateau note.
+  function stallNow() {
+    const p = P(), cur = currentWeight(); if (!cur || S.settings.keep || tooThin(cur) || p.goalLb && cur <= p.goalLb) return null;
+    if (!(p.goalLb && p.goalLb < cur) && !(p.goals || []).some(g => g === "weight" || g === "lose")) return null;
+    const w = S.weights.filter(x => x && x.lb && x.date <= todayISO()).sort((a, b) => a.date < b.date ? -1 : 1), z = w[w.length - 1];
+    if (w.length < 3 || daysAgo(z.date) > 10 || careNote()) return null;
+    const days = [...new Set(liftDays())]; if (days.filter(d => daysAgo(d) <= 21).length < 3) return null;
+    let low = w[0]; w.forEach(x => { if (x.lb <= low.lb - 0.5) low = x; });
+    const flat = daysAgo(low.date), up = z.lb - low.lb, since = w.filter(x => x.date > low.date);
+    if (flat < 14 || since.length < 2 || up > Math.max(5, low.lb * 0.03)) return null;
+    return { since: low.date, flat, up: up >= 1.5, long: flat >= 42, lifts: days.filter(d => d > low.date).length };
+  }
+  // What did move while the scale sat still. Only things they logged themselves.
+  function stallWins(x) {
+    const out = [], first = {}, best = {};
+    S.sessions.filter(s => s.type === "strength" && !s.quick && s.date > x.since).sort((a, b) => a.date < b.date ? -1 : 1).forEach(s => (s.items || []).forEach(it => {
+      const lb = Math.max(0, ...(it.sets || []).map(z => Number(z.lb) || 0)); if (!lb || !EX[it.id]) return;
+      if (!first[it.id]) first[it.id] = lb; best[it.id] = Math.max(best[it.id] || 0, lb); }));
+    const top = Object.keys(best).filter(k => best[k] > first[k]).sort((a, b) => best[b] / first[b] - best[a] / first[a])[0];
+    if (x.lifts) out.push([I.dumbbell, x.lifts === 1 ? "1 strength workout since the scale stopped" : `${x.lifts} strength workouts since the scale stopped`]);
+    if (top) out.push([I.bolt, `${EX[top].name}: ${first[top]} to ${best[top]} pounds`]);
+    const m = measList().filter(z => z.waist && daysAgo(z.date) <= 120), a = m[0], b = m[m.length - 1], inch = a && b && a !== b ? Math.round((a.waist - b.waist) * 10) / 10 : 0;
+    if (inch >= 0.5 && b.date > x.since) out.push([I.star, `${inch} ${inch === 1 ? "inch" : "inches"} off your waist`]);
+    const lost = lostLb(); if (lost >= 3) out.push([I.heart, `Still down ${lost} pounds from where you started`]);
+    return out;
+  }
+  const stallList = x => { const l = stallWins(x); return l.length ? `<ul class="stallw">${l.map(([ic, t]) => `<li>${ic}<span>${esc(t)}</span></li>`).join("")}</ul>` : ""; };
+  function stallCard() {
+    const x = stallNow(); if (!x || S.settings.stallSeen && daysAgo(S.settings.stallSeen) < 14) return "";
+    return `<div class="card" id="stallc"><div class="vlabel">When the scale won't move</div><h3>The scale's stuck. You're not.</h3>
+      <p class="small">${x.long ? "It's been a while since the scale moved, and that's discouraging when you're putting in the work. The lifting still counts. Let's look at what might help."
+        : "This gets to a lot of people when they're lifting. Working muscles hold on to extra water while they repair, so the scale can sit still, or even creep up, while your body's changing for the better."}</p>
+      ${stallList(x)}<div class="row" style="margin-top:12px"><button class="btn small primary grow" id="stallgo">What's going on?</button><button class="btn small ghost grow" id="stallok">Got it</button></div></div>`;
+  }
+  function stallModal() {
+    const x = stallNow(), faith = S.settings.faith !== false;
+    modal(`<h2>When the scale won't move</h2><p class="small">You're doing hard things, and it stings when the number doesn't show it. Here's what's probably happening.</p>
+      ${x ? stallList(x) : ""}
+      <h3 style="margin-top:16px">Why it happens</h3><ul class="small stallt">
+        <li><b>Water.</b> Muscles hold extra fluid while they repair and store fuel. It often adds 1 to 3 pounds, and it usually settles in a few weeks to a month.</li>
+        <li><b>Better weight loss.</b> Lifting helps you hold on to muscle, so more of what you lose is fat. The scale can't tell the difference.</li>
+        <li><b>A lighter body burns less.</b> The more you've lost, the slower it goes, even when you're doing everything right.</li></ul>
+      <h3 style="margin-top:16px">What to do</h3><ul class="small stallt">
+        <li><b>Keep lifting.</b> Don't quit the thing that's helping.</li>
+        <li><b>Measure your waist once a month.</b> It can drop when the scale doesn't.</li>
+        <li><b>Weigh in once a week.</b> Same day, same time. Watch the month, not the morning.</li>
+        <li><b>Add a little walking.</b> Ten more minutes a few days a week is a good start.</li></ul>
+      <details class="tips"${x && x.long ? " open" : ""} style="margin-top:14px"><summary>If it's been more than six weeks</summary><div class="in small"><p style="margin-top:0">Water probably isn't the whole story by then. Log everything you eat and drink for one week, including the bites and sips that are easy to forget. Lifting can make you hungrier than you realize.</p>
+        <p style="margin-bottom:0">Then pick one small change and give it a few weeks. Please don't skip meals or slash your food. Your muscles need fuel, and so do you.</p></div></details>
+      <p class="small muted" style="margin-top:12px">Call your doctor if you gain several pounds in a few days, or you're swelling or short of breath. If the scale stays stuck, ask whether a medicine you take could be part of it.</p>
+      ${faith ? `<p class="small" style="margin-top:12px"><i>"And let us not be weary in well doing: for in due season we shall reap, if we faint not."</i> Galatians 6:9 (KJV)</p>` : ""}
+      <div class="row" style="margin-top:14px"><button class="btn grow" id="stallm">Measure my waist</button><button class="btn grow" id="stallf">Log my food</button></div>`, (bg, close) => {
+      $("#stallm", bg).onclick = () => { close(); measModal(); };
+      $("#stallf", bg).onclick = () => { close(); go("#/foodlog"); };
+    });
+  }
+  function bindStall() {
+    $$("[data-stall]").concat($("#stallgo") || []).forEach(b => b.onclick = stallModal);
+    if ($("#stallok")) $("#stallok").onclick = () => { S.settings.stallSeen = todayISO(); save(); $("#stallc").remove(); };
+  }
   // The date of the latest strength workout if it felt very hard or rough (pain gets its own advice).
   function hardDay() {
     const s = S.sessions.filter(x => x.type === "strength").slice(-1)[0];
@@ -393,7 +453,7 @@
     if (gap >= 7) return { t: "Welcome back" + name, m: `It's been ${gap} days, and that's okay. No lectures here. The best workout is the one you do today, so start small and you're back.`, short: true, why: true };
     if (gap >= 3 && !doneToday) return { t: "Time to get moving again", m: `${gap} days since your last workout. Momentum fades fast and comes back fast too. Ten minutes today restarts it.`, short: true, why: true };
     if (hardDay() === yIso && !doneToday) { const [t, m] = Coach.tough(cf, seed); return { t, m }; }
-    if (plateauNow() && !doneToday) { const [t, m] = Coach.plateau(cf, seed); return { t, m, why: true }; }
+    if (plateauNow() && !stallNow() && !doneToday) { const [t, m] = Coach.plateau(cf, seed); return { t, m, why: true }; }
     if (missedY && !doneToday) return { t: "Yesterday slipped by", m: "One missed day is a blip, not a pattern. Don't try to make it up. Just do today's and keep the rhythm going.", short: true, why: true };
     if (st.workouts >= st.tW && st.tW) return { t: "Weekly goal: done", m: doneToday ? "You hit your goal this week. Anything else is a bonus. Rest is part of the plan, so enjoy it." : "You've done everything the plan asked this week. An easy walk is a nice bonus, but you've earned some rest." };
     if (st.tW - st.workouts === 1 && !doneToday) return { t: "One more and the week is yours", m: `You're ${st.workouts} for ${st.tW} this week. One more workout and you've kept every promise you made yourself.` };
@@ -539,7 +599,7 @@
     return { week: isoOf(weekStart()), done: st.workouts, goal: st.tW, moves: S.activities.filter(a => inThisWeek(a.date)).length, last: dates[dates.length - 1] || null,
       streak: streakWeeks(), lost: lostLb() || 0, days: P().dayList || [], off: movesList().filter(m => m.from >= todayISO()).map(m => m.from).concat(walkDays()), on: movesList().filter(m => m.to >= todayISO()).map(m => m.to), next: nextLabel(), mins: S.plan.minutes, name: P().name || "",
       total: strengthCount(), wins: winsList().length, why: P().why || "", start: S.plan.startDate, hard: hardDay(), faith: S.settings.faith === false ? 0 : 1,
-      plateau: plateauNow() ? 1 : 0, ready: readyForMore() === "step" ? 1 : 0, pause: (lastBreak() || {}).until || null,
+      plateau: stallNow() ? 2 : plateauNow() ? 1 : 0, ready: readyForMore() === "step" ? 1 : 0, pause: (lastBreak() || {}).until || null,
       vc: S.sessions.filter(x => x.voice && daysAgo(x.date) <= 30).length, vo: S.settings.voice ? 1 : 0, tired: S.sessions.filter(x => daysAgo(x.date) <= 30 && (x.skipped || []).some(k => k.why === "tired")).length };
   }
 
@@ -1195,6 +1255,7 @@
       ${above}
       ${flagged}
       ${dayCard}
+      ${stallCard()}
       ${below}
       <div class="smtiles">${mileGo() ? `<button class="smtile" data-gt="mile" style="--hue:var(--h-green)"><span class="pic">${I.walk}</span><span class="ptxt"><b>My first mile</b><small>${mileMins()} minutes at a time</small></span></button>` : bigTile("", I.walk, "Log a walk", "Or anything active", "green", "slog")}
       ${S.settings.faith !== false ? bigTile("#/devotions", I.book, "Today's devotional", "A verse and a short read", "purple") + bigTile("#/pray", I.heart, "Prayer", "Take a few minutes with God", "pink") : ""}
@@ -1218,6 +1279,7 @@
       <div class="card tweek"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a day to log or move a workout.</p>${moveLine()}</div>
       </div>
       ${tall ? daveWelcome() + chairHint() : ""}
+      ${stallCard()}
       ${below}
       ${keepCard()}
       ${yearCard()}
@@ -1235,7 +1297,7 @@
         !standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : "",
         !S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""])}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
-    bindMore(); bindFirstWeek(); bindKeep(); bindCare();
+    bindMore(); bindFirstWeek(); bindKeep(); bindCare(); bindStall();
     if ($("#clrok")) $("#clrok").onclick = () => { if (clearedBy()) render(); };
     if ($("#clrfix")) $("#clrfix").onclick = () => healthCheckModal();
     if ($("#slog")) $("#slog").onclick = () => logActivity();
@@ -5331,6 +5393,7 @@
     more: "settings account install docreport printplan story prayerwalk holiday guide voicetest legal feedback logweight pray more writeback" };
   const partGot = {}, partIn = new Set(); let partAsk = 0;
   const KIT = {
+    get APP_V() { return APP_V; }, get stallNow() { return stallNow; }, get bindStall() { return bindStall; },
     get APP() { return APP; }, get KEY() { return KEY; }, get DAYS() { return DAYS; }, get app() { return app; }, get blank() { return blank; },
     get S() { return S; }, set S(v) { S = v; }, get save() { return save; }, get esc() { return esc; }, get $() { return $; }, get $$() { return $$; },
     get todayISO() { return todayISO; }, get fmtDate() { return fmtDate; }, get uid() { return uid; }, get weekStart() { return weekStart; }, get ago() { return ago; },

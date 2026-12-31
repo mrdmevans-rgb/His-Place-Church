@@ -1,6 +1,6 @@
 /* Renewed Strength: the admin pages. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("admin", 117, K => {
+RS_PART("admin", 118, K => {
   "use strict";
   const {
     APP, app, esc, $, $$, fmtDate, ago, I, toast, modal, isoOf, routes, go, header, api, communityReady, skel, ANN_LINKS, FORM_EVERYONE, refreshMe
