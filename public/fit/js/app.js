@@ -1,6 +1,9 @@
 /* Renewed Strength: main app. Vanilla JS. Data is saved on the device and synced to the person's account. */
 (() => {
   "use strict";
+  // Every piece has to be here before the app starts. index.html asks for a missing one again, then offers a Try again button.
+  if (window.RS_MISS && window.RS_MISS().length) return;
+  window.RS_ON = true;
   const APP = "Renewed Strength";
   const KEY = "renewed.v1";
   const API = (window.RS_CONFIG && window.RS_CONFIG.api) || "api/";
@@ -810,6 +813,7 @@
     return k + (home ? ", home screen" : ", browser"); };
   function oops(msg, stack) {
     try {
+      if (/bot\b|crawl|spider|lighthouse/i.test(navigator.userAgent)) return; // Search engines skip files, so theirs aren't real problems.
       if (!navigator.onLine || oopsSent.size >= 5 || !/^https?:$/.test(location.protocol)) return;
       if (/failed to fetch|load failed|networkerror|network connection|aborted|AbortError|NotAllowedError|not allowed by the user agent|ResizeObserver|^Script error|isn't reachable|importing a module/i.test(msg || "")) return;
       const at = /\/fit\/(?:js|vendor)\/([\w./-]+?\.js)[^:\s)]*:(\d+)(?::(\d+))?/.exec(stack || "");
@@ -4496,9 +4500,9 @@
   const errPage = p => ({ log: "Progress", foodlog: "Food", partners: "Community", community: "Groups", devotions: "Devotionals", prayerwalk: "Prayer walk", pray: "Prayer" }[p] || (p ? p[0].toUpperCase() + p.slice(1) : "Unknown"));
   function errCard(r) {
     if (!r || !r.list) return "";
-    const open = r.list.filter(x => !x.done), item = x => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b class="small">${esc(errPage(x.page))} page</b> <span class="tiny muted">${x.times === 1 ? "once" : x.times + " times"}, last ${ago(x.last)}</span>
-      <div class="tiny errmsg" translate="no">${esc(x.msg)}</div><div class="tiny muted">${esc(x.phone)}, version ${x.version}</div></div><button class="btn small ghost" data-errdone="${x.id}">Fixed</button></div></li>`;
-    return `<div class="card" id="errcard"><h3>Things that broke (${open.length})</h3>${open.length ? `<p class="tiny muted" style="margin:0">Problems the app ran into on somebody's phone in the last 90 days. It doesn't say whose. Copy them and send them to whoever fixes the app.</p>
+    const open = r.list.filter(x => !x.done), item = x => `<li><div class="row between" style="align-items:flex-start;gap:10px"><div class="grow"><b class="small">${x.page === "email" ? "Email" : esc(errPage(x.page)) + " page"}</b> <span class="tiny muted">${x.times === 1 ? "once" : x.times + " times"}, last ${ago(x.last)}</span>
+      <div class="tiny errmsg" translate="no">${esc(x.msg)}</div><div class="tiny muted">${x.version ? `${esc(x.phone)}, version ${x.version}` : "On the server"}</div></div><button class="btn small ghost" data-errdone="${x.id}">Fixed</button></div></li>`;
+    return `<div class="card" id="errcard"><h3>Things that broke (${open.length})</h3>${open.length ? `<p class="tiny muted" style="margin:0">Problems the app ran into in the last 90 days, including emails that didn't go out. It doesn't say who it happened to. Copy them and send them to whoever fixes the app.</p>
       <ul class="list">${open.slice(0, 5).map(item).join("")}</ul>${open.length > 5 ? `<details class="tips"><summary>${open.length - 5} more</summary><div class="in"><ul class="list">${open.slice(5).map(item).join("")}</ul></div></details>` : ""}<button class="btn small block" id="errcopy" style="margin-top:10px">${I.copy} Copy the details</button>`
       : `<p class="small muted" style="margin:0">Nothing's broken that we know of.</p>`}${r.reminders === undefined ? "" : Date.now() / 1000 - r.reminders < 3 * 3600 ? `<p class="small muted" style="margin:10px 0 0" id="beat">Reminders are running on time.</p>`
         : `<div class="banner warn small" style="margin:12px 0 0" id="beat"><b>Reminders have stopped.</b> ${r.reminders ? `They last ran ${ago(r.reminders)}` : "They haven't run yet"}, and they should run every hour. Let whoever fixes the app know.</div>`}</div>`;
@@ -7220,7 +7224,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 109</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 110</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -7417,7 +7421,7 @@
       <button class="btn ghost block" data-close>Close</button>`, (bg, close) => {
       $("#fsend", bg).onclick = async () => {
         const who = $("#fwho", bg).value.trim(); if (!who) return toast("Enter your username or email.");
-        try { $("#fsend", bg).disabled = true; await api("forgot", { who }); $("#fsend", bg).outerHTML = `<div class="banner info small">If that account has an email, a sign-in link is on its way. It works for an hour. Check your spam folder too.</div>`; }
+        try { $("#fsend", bg).disabled = true; await api("forgot", { who }); $("#fsend", bg).outerHTML = `<div class="banner info small">If that account has an email, a sign-in link is on its way. It works for an hour. Check your spam folder too. If nothing shows up in a few minutes, ask someone who helps run the app for a sign-in link.</div>`; }
         catch (e) { toast(e.message); if ($("#fsend", bg)) $("#fsend", bg).disabled = false; }
       };
       $("#fcgo", bg).onclick = async () => {

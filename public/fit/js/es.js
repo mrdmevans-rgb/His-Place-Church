@@ -1074,6 +1074,7 @@
 "Next set, try {n} lb.": "En la próxima serie, prueba con {n} lb.",
 "That's as light as this one goes. Do fewer reps, or tap Swap for an easier move.": "Es lo más ligero posible. Haz menos repeticiones o toca Cambiar para un ejercicio más fácil.",
 "That's the heaviest you have. Add a rep or two instead.": "Es lo más pesado que tienes. Mejor agrega una o dos repeticiones.",
+"If that account has an email, a sign-in link is on its way. It works for an hour. Check your spam folder too. If nothing shows up in a few minutes, ask someone who helps run the app for a sign-in link.": "Si esa cuenta tiene un correo, ya va en camino un enlace para entrar. Funciona por una hora. Revisa también tu carpeta de spam. Si no te llega nada en unos minutos, pídele un enlace para entrar a alguien que ayude con la app.",
 "Sit to Stand": "Sentarse y pararse",
 "Box Squat to Bench": "Sentadilla al banco",
 "Wall Squat": "Sentadilla en la pared",

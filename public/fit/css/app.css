@@ -1,6 +1,6 @@
 :root {
   --bg: #000; --bg2: #111214; --card: #1b1c1f; --card2: #26272b; --line: #2f3035;
-  --text: #f5f5f7; --muted: #a1a1a8; --faint: #6e6e76;
+  --text: #f5f5f7; --muted: #a1a1a8; --faint: #92929b;
   --red: #ff4f5e; --green: #9be15d; --blue: #3ec7e0; --gold: #ffc542; --purple: #a98bff;
   --accent: var(--green); --danger: #ff6b6b; --onacc: #0b1a00;
   --radius: 18px; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
@@ -8,7 +8,7 @@
 }
 :root[data-theme="light"] {
   --bg: #f2f2f7; --bg2: #e9e9ee; --card: #fff; --card2: #f2f2f6; --line: #dcdce2;
-  --text: #111; --muted: #5a5a63; --faint: #8b8b94; --accent: #2f9e44; --green: #2f9e44; --blue: #0a8aa6; --red: #e0283a; --gold: #b07d00;
+  --text: #111; --muted: #5a5a63; --faint: #666670; --accent: #237d37; --green: #237d37; --onacc: #fff; --blue: #08728a; --red: #e0283a; --gold: #b07d00;
   color-scheme: light;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -1461,7 +1461,9 @@ html.easy .ugring::before { transition: none; transform: none; }
 .ugring .tarc { filter: none; }
 .week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .week .wd { min-width: 0; }
-.week .wd .dn, .week .wd .dt { font-size: clamp(9px, 2.5vw, 12px); letter-spacing: 0; white-space: nowrap; }
+.week .wd .dn, .week .wd .dt { font-size: clamp(11px, 3.3vw, 14px); letter-spacing: -.01em; white-space: nowrap; text-transform: none; color: var(--muted); }
+.week .wd.today .dn { color: var(--text); }
+.week .wd.done .dt { color: var(--greentext); }
 .week .wd i { width: min(100%, 44px); height: auto; aspect-ratio: 1; box-sizing: border-box; }
 .week .wd.today i { box-shadow: none; }
 .week .wd i { line-height: 1; font-size: clamp(13px, 4vw, 18px); overflow: hidden; }
@@ -1638,3 +1640,43 @@ html.simple .next .mini { display: none; }
 .dayone li { display: flex; gap: 12px; align-items: center; }
 .dayone img { width: 72px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; background: #333; }
 .dayone li > span > span { display: block; }
+
+/* v110: easier to read. In light mode, colored words get a darker shade of the same color. */
+:root { --greentext: var(--green); }
+:root[data-theme="light"] { --greentext: color-mix(in srgb, var(--green) 68%, #000); }
+:root[data-theme="light"] .chip { color: color-mix(in srgb, var(--pc) 42%, #000); }
+:root[data-theme="light"] .pill.green { color: var(--greentext); }
+:root[data-theme="light"] .pill.blue { color: color-mix(in srgb, var(--blue) 75%, #000); }
+:root[data-theme="light"] .pill.gold { color: color-mix(in srgb, var(--gold) 65%, #000); }
+:root[data-theme="light"] .pill.red { color: color-mix(in srgb, var(--red) 75%, #000); }
+/* On small phones, or with the bigger text sizes, the page title gets its own row so a word never splits in two. */
+@media (max-width: 365px) {
+  .top:not(.gr) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
+  .top:not(.gr):has(> .iconbtn) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .top:not(.gr) > .grow { display: contents; }
+  .top:not(.gr) h1 { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 480px) {
+  html:is(.ts1, .ts2, .ts3, .easy) .top:not(.gr) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
+  html:is(.ts1, .ts2, .ts3, .easy) .top:not(.gr):has(> .iconbtn) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  html:is(.ts1, .ts2, .ts3, .easy) .top:not(.gr) > .grow { display: contents; }
+  html:is(.ts1, .ts2, .ts3, .easy) .top:not(.gr) h1 { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 365px) {
+  .prow .libitem { gap: 8px; }
+  .prow .libitem img { width: 44px; height: 34px; }
+  .prow .btn.small { padding-left: 9px; padding-right: 9px; font-size: .78rem; }
+  .prow .libitem b { font-size: .9rem; }
+  .jtile { padding-left: 8px; padding-right: 6px; gap: 8px; }
+  .jtile b { font-size: .8rem; letter-spacing: -.01em; }
+}
+@media (max-width: 480px) {
+  html:is(.ts1, .ts2, .ts3) .prow { flex-wrap: wrap; }
+  html:is(.ts1, .ts2, .ts3) .prow .libitem { flex: 1 1 100%; }
+  html:is(.ts2, .ts3) .prow .libitem img { width: 52px; height: 40px; }
+  html:is(.ts2, .ts3) .jtile b { font-size: .74rem; letter-spacing: -.02em; }
+  html:is(.ts2, .ts3) .jtile { gap: 7px; padding-left: 8px; padding-right: 6px; }
+}
+:root[data-theme="light"] .logbtn { color: #fff; }
+:root[data-theme="light"] .daypick button.on { color: var(--greentext); }
+@media (max-width: 480px) { .card.tight.row.between { flex-wrap: wrap; } .card.tight.row.between > .grow { flex: 1 1 9.5rem; } }
