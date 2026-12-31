@@ -1,6 +1,6 @@
 /* Renewed Strength: food: the log, the week, recipes, and ideas. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("food", 118, K => {
+RS_PART("food", 119, K => {
   "use strict";
   const {
     app, save, esc, $, $$, todayISO, uid, I, toast, modal, isoOf, urgeHelp, roughDay, routes, go, render, header, inHolidaySeason, restingPerDay,
@@ -362,7 +362,7 @@ RS_PART("food", 118, K => {
         res.innerHTML = (setHits.length ? `<div class="row between"><p class="lbl">Your meals</p><button class="linkbtn small" id="msedit">Edit</button></div><ul class="list">${setHits.map(([x, i]) => `<li><button class="fentry" data-mset="${i}"><span class="grow"><b class="small">${I.star} ${esc(x.name)}</b><span class="tiny muted">${esc(x.items.map(it => it.name).join(", "))}</span></span>${macShown("cal") ? `<span class="tiny muted">${Math.round(setCal(x)).toLocaleString()} cal</span>` : ""}</button></li>`).join("")}</ul>` : "")
           + (mineHits.length ? `<p class="lbl">Your foods</p><ul class="list">${mineHits.map(([f, i]) => mine(f, i)).join("")}</ul>` : "")
           + (state === "loading" ? `<div class="thinking"><i></i><span>Searching the food database...</span></div>` : "")
-          + (state === "error" ? `<div class="banner warn small" style="margin-top:10px">${esc(found.err || "The food database didn't answer.")} You can describe it or type it in below.</div>` : "")
+          + (state === "error" ? `<div class="banner warn small" style="margin-top:10px">${esc(found.err || "The food database didn't answer.")} You can describe it or type it in below.<div><button class="btn small" id="fsagain" style="margin-top:8px">Try again</button></div></div>` : "")
           + (gen.length ? `<p class="lbl">Common foods</p><ul class="list">${gen.map(([f, i]) => usda(f, i)).join("")}</ul>` : "")
           + (br.length ? `<p class="lbl">Brands</p><ul class="list">${br.map(([f, i]) => usda(f, i)).join("")}</ul>` : "")
           + (state === "done" && !found.length && !mineHits.length ? `<p class="small muted" style="margin-top:10px">No matches for that. Try fewer words, like "strawberries frozen", or describe it below.</p>` : "")
@@ -371,6 +371,7 @@ RS_PART("food", 118, K => {
         bind();
       };
       draw("", "");
+      bg.addEventListener("click", e => { if (e.target.id === "fsagain") $("#asrch", bg).dispatchEvent(new Event("input")); });
       $("#asrch", bg).oninput = e => {
         const q = e.target.value.trim(); clearTimeout(timer); found = [];
         if (q.length < 3) return draw(q, "");
@@ -380,7 +381,7 @@ RS_PART("food", 118, K => {
         draw(q, "loading");
         timer = setTimeout(async () => {
           const my = ++seq;
-          try { const r = await api("food_search", { q }); if (my !== seq) return; found = r.foods || []; fdcCache[key] = found; draw(q, "done"); }
+          try { const r = await api("food_search", { q }); if (my !== seq) return; found = r.foods || []; if (!r.part) fdcCache[key] = found; draw(q, "done"); }
           catch (err) { if (my !== seq) return; found = []; found.err = err.message; draw(q, "error"); }
         }, 450);
       };
