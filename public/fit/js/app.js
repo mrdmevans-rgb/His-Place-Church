@@ -1880,7 +1880,7 @@
     const no = (S.settings.stepNo || {})[it.id]; if (no != null && strengthCount() - no < 3) return null;
     const four = Planner.lifter(p) || (Planner.drive(p) === "all" && p.experience === "regular");
     const cap = Math.min(four ? 4 : 3, Planner.maxLevel(p, Planner.phaseFor(week())) + (Planner.cautious(p) ? 0 : 1));
-    const alts = Planner.alternatives(p, it.id).filter(e => e.lvl > ex.lvl && e.lvl <= cap);
+    const alts = Planner.alternatives(p, it.id).filter(e => e.lvl > ex.lvl && e.lvl <= cap && (e.id === ex.harder || Planner.likeness(it.id, e.id) === 0));
     const nx = alts.find(e => e.id === ex.harder) || alts.find(e => e.pattern === ex.pattern) || alts[0];
     const when = need === 1 ? "last time" : "two workouts in a row";
     if (!nx) return { text: `You hit all ${top} reps on every set ${when}. To make it tougher without changing moves, take 3 slow seconds on the way down.`, voice: `You hit every rep ${when}. Take 3 slow seconds on the way down to make it tougher.` };
@@ -2242,7 +2242,7 @@
   // A timed trip from station to station. It uses the same equipment, limits and health answers as every other workout.
   // Heavy bars, pull ups and floor moves stay out, because those don't mix with a clock and tired legs.
   const CIRC_SLOTS = [["squat", "lunge"], ["push", "shoulders"], ["cardio"], ["pull"], ["core", "carry"], ["hinge", "arms", "calves"]];
-  const CIRC_NO = ["skull_crusher", "db_pullover", "oh_tri_ext", "kb_halo", "bench_dip", "bulgarian_split_squat", "walking", "incline_walk", "stair_climber", "bike_intervals"];
+  const CIRC_NO = ["wood_chop", "suitcase_carry", "lm_rotation", "skull_crusher", "db_pullover", "oh_tri_ext", "kb_halo", "bench_dip", "bulgarian_split_squat", "walking", "incline_walk", "stair_climber", "bike_intervals"];
   const circItems = ss => ss && ss.circuit ? ss.circuit.st.map((id, i) => ({ id, sets: Array.from({ length: Math.floor(ss.circuit.done / ss.circuit.st.length) + (i < ss.circuit.done % ss.circuit.st.length ? 1 : 0) }, () => ({ reps: 1 })) })).filter(x => EX[x.id]) : [];
   const circLine = h => `${h.circuit.done} station${h.circuit.done === 1 ? "" : "s"} finished: ${h.circuit.st.map(id => EX[id] ? esc(EX[id].name) : "").filter(Boolean).join(", ")}`;
   function circPool() {
@@ -3449,11 +3449,14 @@
         $("#gearq", bg).innerHTML = ask.length ? `<p class="lbl">What should I leave out?</p><div class="choices">${ask.map(([k, w]) => `<label class="choice"><input type="radio" name="gq" value="${k}:${w}" ${k === gear && !!w === wide ? "checked" : ""}><span>${w ? `Everything that uses ${mine(k)}` : gears.length > 1 ? `Only this exercise, because of ${mine(k)}` : "Only this exercise"}</span></label>`).join("")}</div>
           <p class="tiny muted" style="margin:6px 0 0">${wide ? `Nothing in your plan will use ${mine(gear)}. You can bring it back on the Plan page.` : `Your other exercises that use ${mine(gear)} stay in your plan.`}</p>` : "";
         $$('[name="gq"]', bg).forEach(r => r.onchange = () => { const [k, w] = r.value.split(":"); gear = k; wide = w === "1"; draw(); const on = $('[name="gq"]:checked', bg); if (on) on.focus(); });
-        const easier = alts.find(e => e.id === ex.easier), harder = alts.find(e => e.id === ex.harder);
-        const rest = alts.filter(e => e !== easier && e !== harder);
-        const row = (e, tag) => `<li><div class="libitem"><button class="peek" data-peek="${e.id}" aria-label="Watch ${esc(e.name)}"><span class="peekpic"><img loading="lazy" src="${thumb(e.videos[0].id)}" alt=""><i>${I.play}</i></span><span class="grow"><b>${esc(e.name)}</b><span class="small muted" style="display:block">${tag ? `<span class="pill ${tag[1]}">${tag[0]}</span> ` : ""}${LVL[e.lvl]}</span></span></button>
+        const near = e => Planner.likeness(id, e.id), same = alts.filter(e => near(e) < 2), others = alts.filter(e => near(e) === 2);
+        const easier = same.find(e => e.id === ex.easier), harder = same.find(e => e.id === ex.harder);
+        // An easier version that only gets some of the same muscles waits its turn behind the real matches.
+        const top = easier && near(easier) === 0, rest = same.filter(e => !(top && e === easier) && e !== harder).sort((a, b) => near(a) - near(b) || (b === easier) - (a === easier));
+        const row = (e, tag) => `<li><div class="libitem"><button class="peek" data-peek="${e.id}" aria-label="Watch ${esc(e.name)}"><span class="peekpic"><img loading="lazy" src="${thumb(e.videos[0].id)}" alt=""><i>${I.play}</i></span><span class="grow"><b>${esc(e.name)}</b><span class="small muted" style="display:block">${tag ? `<span class="pill ${tag[1]}">${tag[0]}</span> ` : ""}${LVL[e.lvl]}${near(e) === 1 ? ", some of the same muscles" : ""}</span></span></button>
           <button class="btn small" data-pick="${e.id}">Use this</button></div></li>`;
-        $("#opts", bg).innerHTML = alts.length ? `<p class="lbl">${part ? "Options that go easier on your " + esc(partName(part).toLowerCase()) : gear ? "Pick what to do instead. The first ones don't need " + mine(gear) + "." : dislike ? "Pick one you'd rather do. It works the same muscles." : "Other moves for the same muscles"}</p><ul class="list">${easier ? row(easier, ["Easier version", "green"]) : ""}${rest.map(e => row(e)).join("")}${harder && !part ? row(harder, ["Harder version", "gold"]) : ""}</ul>`
+        const more = others.length ? `<ul class="list">${others.map(e => row(e)).join("")}</ul>` : "";
+        $("#opts", bg).innerHTML = !same.length && others.length ? `<p class="lbl">Nothing else you have set up works the same muscles. These fit the same spot in your workout.</p>${more}` : alts.length ? `<p class="lbl">${part ? "Options that go easier on your " + esc(partName(part).toLowerCase()) : gear ? "Pick what to do instead. The first ones don't need " + mine(gear) + "." : dislike ? "Pick one you'd rather do. It works the same muscles." : "Other moves for the same muscles"}</p><ul class="list">${top ? row(easier, ["Easier version", "green"]) : ""}${rest.map(e => row(e, e === easier ? ["Easier version", "green"] : null)).join("")}${harder && !part ? row(harder, ["Harder version", "gold"]) : ""}</ul>${more ? `<details class="tips" style="margin-top:10px"><summary>Moves for other muscles (${others.length})</summary><div class="in">${more}</div></details>` : ""}`
           : `<div class="banner warn small" style="margin-top:12px">Nothing else fits that with your current equipment. Skipping it is fine. A set of resistance bands opens up a lot of gentle options, and you can add them in Update my info.</div>`;
         $$("[data-pick]", bg).forEach(b => b.onclick = () => choose(b.dataset.pick));
         $$("[data-peek]", bg).forEach(b => b.onclick = () => playVideo(EX[b.dataset.peek].videos[0].id, b.dataset.peek));
@@ -3467,7 +3470,7 @@
       $$("[data-scope]", bg).forEach(b => b.onclick = () => { setScope(b.dataset.scope); draw(); });
       if ($("#skip", bg)) $("#skip", bg).onclick = () => { remember(); const r = S.active.items[ctx.idx]; r.skip = true; r.skipWhy = dislike ? "dislike" : part ? "hurt" : "other"; if (gear && !away && scope === "always") { tuneSet(t => markGear(t, id, gear, wide)); toast(`Skipped. ${ex.name} won't come back.`); } save(); close(); rerenderAt(ctx.idx); };
       if ($("#drop", bg)) $("#drop", bg).onclick = () => {
-        if (!confirm(`Take ${ex.name} out of your plan? Another exercise for the same muscles will take its place if one fits.`)) return;
+        if (!confirm(`Take ${ex.name} out of your plan? Another exercise will take its place if one fits.`)) return;
         tuneSet(t => { if (gear) markGear(t, id, gear, wide); else t.avoid = [...new Set([...t.avoid, id])]; delete t.swap[id]; [t.swap, t.once].forEach(m => Object.keys(m).forEach(k => { if (m[k] === id) delete m[k]; })); });
         close(); toast("Taken out. You can bring it back on this page."); render();
       };
@@ -4027,6 +4030,7 @@
   const MUSCLE_ID = { rear_delt_fly: { shoulders: 1, upperback: 1 }, face_pull: { shoulders: 1, upperback: 1 }, band_pull_apart: { shoulders: 1, upperback: 1 }, shrug: { traps: 1, forearms: .5 },
     farmer_carry: { forearms: 1, traps: 1, abs: .5 }, bird_dog: { abs: 1, lowerback: 1 }, hanging_knee_raise: { abs: 1, forearms: 1 }, db_pullover: { upperback: 1, chest: .5 }, db_fly: { chest: 1 },
     hip_thrust: { glutes: 1, hamstrings: .5 }, bb_hip_thrust: { glutes: 1, hamstrings: .5 }, glute_bridge: { glutes: 1, hamstrings: .5 }, leg_extension: { quads: 1 }, seated_knee_ext: { quads: 1 },
+    suitcase_carry: { abs: 1, forearms: 1 }, clamshell: { glutes: 1 }, standing_hip_abd: { glutes: 1 }, seated_hip_abd: { glutes: 1 }, seated_leg_raise: { quads: 1 },
     leg_curl: { hamstrings: 1 }, kb_halo: { shoulders: 1, abs: .5 }, bench_dip: { triceps: 1, chest: .5 } };
   const MUSCLE_NAME = { chest: "Chest", shoulders: "Shoulders", biceps: "Biceps", triceps: "Triceps", forearms: "Forearms and grip", abs: "Core", quads: "Front of thighs", calves: "Calves",
     traps: "Upper traps", upperback: "Upper back", lowerback: "Lower back", glutes: "Glutes", hamstrings: "Back of thighs" };
@@ -7386,7 +7390,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 114</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 115</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

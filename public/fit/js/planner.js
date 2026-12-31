@@ -25,6 +25,26 @@ const Planner = (() => {
   const GROUPS = { squat: ["squat", "lunge"], lunge: ["squat", "lunge"], hinge: ["hinge"], push: ["push", "shoulders"], shoulders: ["push", "shoulders"], pull: ["pull"],
     core: ["core"], carry: ["carry", "calves", "arms"], calves: ["carry", "calves", "arms"], arms: ["arms", "shoulders"], cardio: ["cardio"], pullup: ["pullup", "pull"], mobility: ["mobility"], skill: ["skill"] };
 
+  // What each move really works. The first list is the main job, the second gets some of the work too.
+  // Patterns alone aren't enough: a curl and a pushdown are both arms, and a clamshell sits with the core moves.
+  const SIDES = [["obliques"], ["brace"]], HIPS = [["side hips"], []], REAR = [["rear shoulders"], ["back"]], TRI = [["triceps"], []], GLUTE = [["glutes"], ["hamstrings"]];
+  const WORKS_BY = { squat: [["quads"], ["glutes"]], lunge: [["quads"], ["glutes"]], hinge: [["hamstrings", "glutes"], []], push: [["chest"], ["triceps", "shoulders"]], shoulders: [["shoulders"], ["triceps"]],
+    pull: [["back"], ["biceps", "rear shoulders"]], pullup: [["back"], ["biceps", "grip"]], arms: [["biceps"], []], core: [["brace"], []] };
+  const WORKS = { pallof: SIDES, seated_twist: SIDES, side_plank: SIDES, side_plank_knees: SIDES, wood_chop: SIDES, lm_rotation: SIDES, suitcase_carry: [["obliques"], ["brace", "grip"]],
+    bird_dog: [["brace"], ["obliques"]], dead_bug: [["brace"], ["obliques"]], hanging_knee_raise: [["brace", "hip flexors"], []],
+    standing_march: [["hip flexors"], ["brace"]], seated_march: [["hip flexors"], ["brace"]], seated_leg_raise: [["hip flexors"], ["quads"]],
+    clamshell: HIPS, seated_hip_abd: HIPS, standing_hip_abd: HIPS, leg_curl: [["hamstrings"], []], glute_bridge: GLUTE, hip_thrust: GLUTE, bb_hip_thrust: GLUTE,
+    close_grip_bench: [["triceps", "chest"], []], dip: [["triceps", "chest"], []], assisted_dip: [["triceps", "chest"], []], db_fly: [["chest"], []],
+    rear_delt_fly: REAR, face_pull: REAR, band_pull_apart: REAR, lateral_raise: [["shoulders"], []], kb_halo: [["shoulders"], ["obliques"]], lm_press: [["shoulders"], ["chest", "triceps"]],
+    pushdown: TRI, oh_tri_ext: TRI, tri_kickback: TRI, skull_crusher: TRI, bench_dip: [["triceps"], ["chest"]], hammer_curl: [["biceps"], ["grip"]],
+    farmer_carry: [["grip"], ["traps"]], shrug: [["traps"], ["grip"]], dead_hang: [["grip"], ["back"]] };
+  const works = e => WORKS[e.id] || WORKS_BY[e.pattern] || [[e.pattern], []];
+  // How close two moves are: 0 for the same main muscles, 1 for some of the same, 2 for a different job.
+  function likeness(a, b) {
+    const [m, s] = works(EX[a]), [n, t] = works(EX[b]), hit = (x, y) => x.some(k => y.includes(k));
+    return hit(m, n) ? 0 : hit(m, t) || hit(s, n) ? 1 : 2;
+  }
+
   const tune = p => Object.assign({ routine: "AB", boost: 0, mix: 0, avoid: [], swap: {}, noFit: {}, noGear: [], once: {}, program: "", extras: false }, p.tune || {});
   const program = p => { const pr = PROGRAMS[tune(p).program]; return pr && !(pr.hideIf && pr.hideIf(p)) ? pr : null; };
   // Programs this person can pick. Walk With Me is left out for people who work out seated.
@@ -144,6 +164,8 @@ const Planner = (() => {
     C: ["squat", "push", "pull", "lunge", "shoulders", "arms", "core"]
   };
   const gearName = k => { const e = (typeof EQUIPMENT !== "undefined" ? EQUIPMENT : []).find(x => x.id === k); return e ? e.label.replace(/ \(.*\)$/, "").replace(/ and squat rack with safety arms$/, "").replace(/^Gym machines$/, "machines").replace(/^Pull up assistance bands that strap.*$/, "rack assistance bands").toLowerCase() : k; };
+  // Newer moves that show up as swaps and in the library, so adding them doesn't reshuffle anybody's plan.
+  const SWAP_ONLY = ["wood_chop", "suitcase_carry", "lm_rotation"];
   function gearWeek(p0, week) {
     const t = tune(p0), off = t.gearOff || [], p = Object.assign({}, p0, { equipment: (p0.equipment || []).filter(k => !off.includes(k)) }), block = Math.floor((week - 1) / 4) + (t.gearShake || 0), phase = phaseFor(week);
     const soft = gentleStart(p, week), cap = Math.min(4, Math.max(cautious(p) ? 1 : 2, maxLevel(p, phase))), sets = week <= 2 ? 2 : 3, rest = week <= 2 ? "60 to 90 seconds" : "60 seconds";
@@ -153,7 +175,7 @@ const Planner = (() => {
     const dayP = {}; ["A", "B", "C"].forEach(l => { const only = t.gearByDay && t.gearDays && t.gearDays[l];
       const list = only ? p.equipment.filter(k => k === "chair" || k === "step" || only.includes(k)) : null;
       dayP[l] = list && list.some(k => k !== "chair" && k !== "step") ? Object.assign({}, p, { equipment: list }) : p; });
-    const ok = (e, p) => can(p, e, usedEx) && e.lvl <= cap && !usedEx.includes(e.id) && !(e.intervals && cautious(p)) && !(soft && HARDER.includes(e.id));
+    const ok = (e, p) => !SWAP_ONLY.includes(e.id) && can(p, e, usedEx) && e.lvl <= cap && !usedEx.includes(e.id) && !(e.intervals && cautious(p)) && !(soft && HARDER.includes(e.id));
     const rot = (arr, n) => arr.length ? arr.slice(n % arr.length).concat(arr.slice(0, n % arr.length)) : arr;
     ["A", "B", "C"].forEach((label, li) => {
       const items = [], p = dayP[label];
@@ -224,8 +246,8 @@ const Planner = (() => {
       items = items.map((x, i) => {
         if (can(p, EX[x.id])) return x;
         if (x.pull) return null;
-        const near = e => (e.pattern === EX[x.id].pattern ? 0 : 10) + Math.abs(e.lvl - EX[x.id].lvl);
-        const e = alternatives(p, x.id).filter(e => e.lvl <= Math.max(1, top) && !taken().includes(e.id) && !e.intervals).sort((a, b) => near(a) - near(b))[0];
+        const near = e => likeness(x.id, e.id) * 20 + (e.pattern === EX[x.id].pattern ? 0 : 10) + Math.abs(e.lvl - EX[x.id].lvl);
+        const e = alternatives(p, x.id).filter(e => kin(x.id, e) && e.id !== "hanging_knee_raise" && e.lvl <= Math.max(1, top) && !taken().includes(e.id) && !e.intervals).sort((a, b) => near(a) - near(b))[0];
         items[i] = e ? { id: e.id, sets: x.sets, ...(e.dose.time ? { time: e.dose.time } : { reps: e.dose.reps }), rest: x.rest } : null;
         return items[i];
       }).filter(Boolean);
@@ -266,8 +288,8 @@ const Planner = (() => {
       const c = EX[t.swap[x.id]];
       if (spot && c && available(p, c) && !all().includes(c.id)) return put(x, c);
       if (!blocked(p, x.id)) return x;
-      const top = Math.max(EX[x.id].lvl, maxLevel(p, phaseFor(week))), opts = alternatives(p, x.id).filter(e => e.lvl <= top && !all().includes(e.id) && !(e.intervals && cautious(p)));
-      const near = e => (e.pattern === EX[x.id].pattern ? 0 : 10) + Math.abs(e.lvl - EX[x.id].lvl);
+      const top = Math.max(EX[x.id].lvl, maxLevel(p, phaseFor(week))), opts = alternatives(p, x.id).filter(e => kin(x.id, e) && e.id !== "hanging_knee_raise" && e.lvl <= top && !all().includes(e.id) && !(e.intervals && cautious(p)));
+      const near = e => likeness(x.id, e.id) * 20 + (e.pattern === EX[x.id].pattern ? 0 : 10) + Math.abs(e.lvl - EX[x.id].lvl);
       const e = opts.sort((a, b) => near(a) - near(b))[0];
       return e ? put(x, e) : null;
     };
@@ -440,13 +462,15 @@ const Planner = (() => {
     return settle(p, buildDay(p, "A", phase, plan.minutes), week);
   }
 
-  // Other exercises for the same muscles that fit this person, easiest first.
+  const kin = (id, e) => (GROUPS[EX[id].pattern] || [EX[id].pattern]).includes(e.pattern);
+  // Other exercises that fit this person: the same main muscles first, then some of the same, then the rest of that spot in
+  // the workout. Easiest first within each. Moves from another part of the library only count when the main muscles match.
   // With a body part, only moves that go easy on it. Seated versions count as options there even for people who usually stand.
   function alternatives(p, id, part) {
-    const ex = EX[id]; const g = GROUPS[ex.pattern] || [ex.pattern];
+    const near = e => likeness(id, e.id);
     const q = part ? Object.assign({}, p, { limits: [...new Set([...(p.limits || []), part])] }) : p;
     const ok = e => available(q, e) || (!!part && e.seatOnly && available(Object.assign({}, q, { limits: [...q.limits, "balance"] }), e));
-    return EXERCISES.filter(e => e.id !== id && g.includes(e.pattern) && ok(e)).sort((a, b) => a.lvl - b.lvl);
+    return EXERCISES.filter(e => e.id !== id && (kin(id, e) || near(e) === 0 && !(cautious(p) && HARDER.includes(e.id))) && ok(e)).sort((a, b) => near(a) - near(b) || a.lvl - b.lvl);
   }
 
   // Would this exercise be allowed if we ignored one body part limit? Used to explain swaps.
@@ -468,5 +492,5 @@ const Planner = (() => {
   ];
   const COOLDOWN = ["Move slowly for 2 minutes and let your breathing settle.", "Seated hamstring stretch, 20 seconds each leg.", "A few deep breaths. You showed up today. That's the win."];
 
-  return { gearWeek, gearOwned, gearOf, without, gearName, build, workout, PROGRAMS, program, programsFor, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious, lifter };
+  return { gearWeek, gearOwned, gearOf, without, gearName, build, workout, PROGRAMS, program, programsFor, weekNumber, phaseFor, bmi, available, walkMinutes, alternatives, likeness, avoidsPart, labels, tune, maxLevel, WARMUP, WARMUP_SEATED, COOLDOWN, startTier, drive, cautious, lifter };
 })();
