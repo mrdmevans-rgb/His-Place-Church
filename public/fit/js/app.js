@@ -22,9 +22,17 @@
   let lastSaved = {};
   const snap = () => { const o = {}; STAMPED.forEach(k => { o[k] = JSON.stringify(S[k] === undefined ? null : S[k]); }); return o; };
   lastSaved = snap();
+  // Each entry somebody changes gets its own time too, so an old copy on another device can't undo the edit.
+  const ROWS = { sessions: "id", activities: "id", wins: "id", measures: "id", health: "id", breaks: "id", moves: "id", meals: "id", checks: "id", weights: "date", steps: "date", sleep: "date" };
+  let lastRows = {};
+  const rowSnap = mark => { const all = {}; Object.keys(ROWS).forEach(k => { const m = new Map(), old = lastRows[k]; (S[k] || []).forEach(x => { if (!x || x[ROWS[k]] == null) return; let j = JSON.stringify(x); if (mark && old && old.has(x[ROWS[k]]) && old.get(x[ROWS[k]]) !== j) { x._u = Date.now() + (S.skew || 0); j = JSON.stringify(x); } m.set(x[ROWS[k]], j); }); all[k] = m; }); lastRows = all; };
+  rowSnap();
+  // Whose data is on this device. It stays put after they sign out, so the next person's account never mixes with it.
+  if (S.community && S.community.user && S.community.user.id && !S.owner) S.owner = S.community.user.id;
   const save = (touch = true) => {
+    rowSnap(touch);
     if (touch) {
-      S.changedAt = Date.now();
+      S.changedAt = Date.now(); S.dirty = 1;
       const now = snap(); S.keyAt = Object.assign({}, S.keyAt || {});
       STAMPED.forEach(k => { if (lastSaved[k] !== undefined && lastSaved[k] !== now[k]) S.keyAt[k] = Date.now() + (S.skew || 0); });
       lastSaved = now;
@@ -397,7 +405,7 @@
       <button class="btn primary block" id="ciGo" style="margin-top:8px">I'm in</button></div>`;
   }
   function bindCoach() {
-    $$("[data-short]").forEach(b => b.onclick = () => { startSession(S.active && !S.active.custom && S.active.date === todayISO() ? S.active.label : nextLabel(), 10); go("#/workout"); });
+    $$("[data-short]").forEach(b => b.onclick = () => { startSession(S.active && !S.active.custom && liveNow() ? S.active.label : nextLabel(), 10); go("#/workout"); });
     if ($("#whySave")) $("#whySave").onclick = () => { const v = $("#whyIn").value.trim(); if (!v) return toast("Write a few words first."); P().why = v; save(); toast("Saved. We'll remind you of it on the hard days."); render(); };
     if ($("#whyLater")) $("#whyLater").onclick = () => { S.settings.whyLater = true; save(); render(); };
     $$("[data-cd]").forEach(b => b.onclick = () => b.classList.toggle("on"));
@@ -1177,10 +1185,11 @@
 
   // ---------- Today ----------
   routes.today = () => {
+    saveOld();
     const p = P(), st = weekStats(), dow = new Date().getDay();
     const isDay = plannedOn(todayISO());
     const doneToday = S.sessions.some(s => s.date === todayISO());
-    const going = S.active && S.active.date === todayISO();
+    const going = liveNow();
     const brk = pauseNow();
     const stale = going && !S.active.custom && (S.active.prog || "") !== (Planner.tune(p).program || "");
     const label = going ? S.active.label : nextLabel();
@@ -1196,7 +1205,7 @@
         <a class="btn primary block" href="#/workout">${going ? "Pick up where you left off" : "Start workout"}</a>
         <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? `<button class="btn ghost grow" id="cancelw">Cancel workout</button>` : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div>
         ${!going && isDay ? `<p class="tiny muted" style="text-align:center;margin:10px 0 0">Can't make it today? <button class="linkbtn tiny" id="mvtoday">Move it to another day</button></p>` : ""}</div>`;
-    const dayCard = `${doneToday ? `<div class="card win"><div class="bigcheck">${I.check}</div><h2>You showed up today.</h2><p class="muted">That's done and logged. Hydrate, eat something good, and rest well.</p><a class="btn block" href="#/log">See your progress</a></div>` : ""}
+    const dayCard = `${savedOldCard()}${doneToday ? `<div class="card win"><div class="bigcheck">${I.check}</div><h2>You showed up today.</h2><p class="muted">That's done and logged. Hydrate, eat something good, and rest well.</p><a class="btn block" href="#/log">See your progress</a></div>` : ""}
       ${stale && !doneToday ? `<div class="banner info small"><b>This workout is from your old plan.</b> You started it before you switched programs. <button class="btn small" id="restale" style="margin-top:8px">Switch to your new plan</button></div>` : ""}
       ${brk && !doneToday && !going ? pauseCard(brk) : ""}
       ${!doneToday && !brk ? comebackCard() : ""}
@@ -1283,7 +1292,7 @@
     $$(".quick").forEach(b => b.onclick = () => quickLog(todayISO(), label));
     if ($("#inst")) $("#inst").onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
     if ($("#setupHide")) $("#setupHide").onclick = () => { S.settings.setupHide = true; save(); toast("Hidden. You'll find all of these in Settings."); render(); };
-    bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindApproved(); bindInbox(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = urgeHelp; bindDevoShare(); partnersToday(); challengesToday(); walksToday(); devoToday();
+    bindSavedOld(); bindTracker(); bindRecap(); bindReady(); bindCoach(); bindHabit(); bindWins(); bindComeback(); bindTired(); bindHoliday(); bindAnn(); bindApproved(); bindInbox(); bindInstall(); bindDave(); bindChairHint(); bindBreak(); bindGuide(); bindInvite(); if ($("#rough")) $("#rough").onclick = urgeHelp; bindDevoShare(); partnersToday(); challengesToday(); walksToday(); devoToday();
     if (!S.settings.tour && !simple()) setTimeout(() => { if ((location.hash === "#/today" || location.hash === "") && !$(".modal-bg")) tour(); }, 600);
     else setTimeout(() => { if (location.hash === "#/today" || location.hash === "") celebrateBadges(); }, 700);
   };
@@ -1353,7 +1362,30 @@
     }
     return x;
   }
+  // A workout carries on past midnight. Hours later, whatever got checked off is saved on the day it happened.
+  const setsIn = A => (A.items || []).reduce((n, it) => n + (it.skip ? 0 : it.sets.filter(x => x.done).length), 0);
+  const liveNow = () => !!S.active && (S.active.date === todayISO() || Date.now() - (S.active.at || S.active.startedAt || 0) < 3 * 36e5);
+  function saveOld() {
+    const A = S.active; if (!A || liveNow()) return;
+    const n = setsIn(A), dup = S.sessions.some(x => x.id === A.id || (x.date === A.date && x.label === A.label));
+    if (!n || dup) { S.active = null; return save(false); }
+    const plan = Number(A.short || A.mins || (S.plan || {}).minutes) || 30, took = A.at ? Math.round((A.at - A.startedAt) / 6e4) : plan;
+    const rec = closeWorkout(A, { minutes: Math.max(5, Math.min(plan, took)), pain: false, notes: "" });
+    S.savedOld = { id: rec.id, n, date: rec.date }; save();
+  }
+  function savedOldCard() {
+    const o = S.savedOld, rec = o && S.sessions.find(x => x.id === o.id); if (!rec) return "";
+    return `<div class="card tight" id="svold"><b>We saved your workout from ${esc(fmtDate(o.date))}</b><p class="small muted" style="margin:4px 0 10px">You checked off ${o.n} ${o.n === 1 ? "set" : "sets"} but didn't tap Finish, so we finished it for you. It counts.</p>
+      <div class="row"><button class="btn small primary grow" id="svok">Got it</button><button class="btn small ghost grow" id="svno">Remove it</button></div></div>`;
+  }
+  function bindSavedOld() {
+    if (!$("#svok")) return;
+    $("#svok").onclick = () => { delete S.savedOld; save(false); $("#svold").remove(); };
+    $("#svno").onclick = () => { if (!confirm("Remove that workout from your history?")) return; const id = S.savedOld.id; S.sessions = S.sessions.filter(x => x.id !== id); S.deleted = [...(S.deleted || []), id]; delete S.savedOld; save(); render(); };
+  }
+
   function startSession(label, minutes) {
+    saveOld();
     let w = planWorkout(P(), minutes ? Object.assign({}, S.plan, { minutes }) : S.plan, label, week()); const once = w.once;
     if (minutes && minutes < (S.plan.minutes || 30)) w = trimWorkout(w, minutes);
     S.active = { id: uid(), date: todayISO(), label, week: week(), startedAt: Date.now(), warm: [], w, short: minutes || 0, once, prog: Planner.tune(P()).program || "",
@@ -2841,7 +2873,7 @@
   }
 
   routes.workout = () => {
-    if (!S.active || S.active.date !== todayISO()) startSession(nextLabel(), holidayMins());
+    if (!liveNow()) { const was = S.active; startSession(nextLabel(), holidayMins()); if (was && S.savedOld && S.savedOld.id === was.id) toast(`Your workout from ${fmtDate(was.date)} is saved. Here's your next one.`); }
     const A = S.active, w = A.w, p = P();
     const all = w.items.concat(w.pullup ? [w.pullup] : []);
     const v = Faith.pick("workout", Faith.dayIndex() + 3);
@@ -3162,7 +3194,7 @@
       };
       drawFirst();
       $$("[data-done]", card).forEach(btn => btn.onclick = () => {
-        const s = rec.sets[btn.dataset.done]; s.done = !s.done; clearMid(); stopHold();
+        const s = rec.sets[btn.dataset.done]; s.done = !s.done; A.at = Date.now(); clearMid(); stopHold();
         if (s.done) { fillReps(idx, s); $(`input[data-f=reps][data-s="${btn.dataset.done}"]`, card).value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${btn.dataset.done}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; }
         btn.classList.toggle("on", s.done); btn.setAttribute("aria-pressed", s.done); save(); refresh(); drawFirst();
         const itP = A.w.items.concat(A.w.pullup ? [A.w.pullup] : [])[idx];
@@ -3181,7 +3213,7 @@
         else if (isFocus()) drawStepNav();
       });
       if ($("[data-alldone]", card)) $("[data-alldone]", card).onclick = () => {
-        rec.sets.forEach((s, si) => { s.done = true; fillReps(idx, s); const inp = $(`input[data-f=reps][data-s="${si}"]`, card); if (inp) inp.value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${si}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; });
+        A.at = Date.now(); rec.sets.forEach((s, si) => { s.done = true; fillReps(idx, s); const inp = $(`input[data-f=reps][data-s="${si}"]`, card); if (inp) inp.value = s.reps; const lbIn = $(`input[data-f=lb][data-s="${si}"]`, card); if (lbIn && s.lb) lbIn.value = s.lb; });
         $$("[data-done]", card).forEach(b => { b.classList.add("on"); b.setAttribute("aria-pressed", "true"); });
         save(); refresh(); drawFirst(); buzz([30, 60, 30]); exerciseRest(idx);
         if (isFocus()) autoAdvance();
@@ -3427,20 +3459,26 @@
       });
     });
   }
+  // Turns a workout in progress into one in their history.
+  function closeWorkout(A, f) {
+    const rec = Object.assign({ id: A.id, type: "strength", date: A.date, label: A.label, week: A.week, minutes: f.minutes, pain: f.pain, notes: f.notes }, f.effort ? { effort: f.effort, feel: f.feel } : { auto: 1 }, {
+      items: A.items.filter(it => !it.skip).map(it => Object.assign({ id: it.id, sets: it.sets.filter(s => s.done || s.reps).map(s => Object.assign({ reps: Number(s.reps) || 0, lb: Number(s.lb) || 0 }, s.drop ? { drop: 1 } : {})) }, it.feel ? { feel: it.feel } : {}, it.help || lastHelp(it.id) ? { help: it.help || lastHelp(it.id) } : {})) });
+    const skipped = A.items.filter(it => it.skip).map(it => ({ id: it.id, why: it.skipWhy || "other" }));
+    if (skipped.length) rec.skipped = skipped;
+    if (A.custom) rec.custom = A.custom;
+    if (A.extra && rec.items.some(x => x.id === A.extra && x.sets.length)) delete S.settings.extra;
+    if (S.settings.voice) rec.voice = 1;
+    S.sessions.push(rec); S.active = null;
+    S.sessions.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
+    // One time swaps have had their turn.
+    if (A.once && A.once.length) tuneSet(t => A.once.forEach(k => { delete t.once[k]; }));
+    return rec;
+  }
   function finishFlow() {
     const A = S.active; const doneSets = A.items.reduce((a, it) => a + (it.skip ? 0 : it.sets.filter(s => s.done).length), 0);
     const mins = Math.max(5, Math.min(180, Math.round((Date.now() - A.startedAt) / 6e4)));
     finishForm("fsave", `${doneSets} sets checked off.`, mins, f => {
-        const rec = { id: A.id, type: "strength", date: A.date, label: A.label, week: A.week, minutes: f.minutes, effort: f.effort, feel: f.feel, pain: f.pain, notes: f.notes,
-          items: A.items.filter(it => !it.skip).map(it => Object.assign({ id: it.id, sets: it.sets.filter(s => s.done || s.reps).map(s => Object.assign({ reps: Number(s.reps) || 0, lb: Number(s.lb) || 0 }, s.drop ? { drop: 1 } : {})) }, it.feel ? { feel: it.feel } : {}, it.help || lastHelp(it.id) ? { help: it.help || lastHelp(it.id) } : {})) };
-        const skipped = A.items.filter(it => it.skip).map(it => ({ id: it.id, why: it.skipWhy || "other" }));
-        if (skipped.length) rec.skipped = skipped;
-        if (A.custom) rec.custom = A.custom;
-        if (A.extra && rec.items.some(x => x.id === A.extra && x.sets.length)) delete S.settings.extra;
-        if (S.settings.voice) rec.voice = 1;
-        S.sessions.push(rec); S.active = null;
-        // One time swaps have had their turn.
-        if (A.once && A.once.length) tuneSet(t => A.once.forEach(k => { delete t.once[k]; }));
+        const rec = closeWorkout(A, f);
         save();
         if (f.share) shareCheckin(rec);
         afterWorkout(rec, recordBests(rec));
@@ -3563,7 +3601,8 @@
     ["Elliptical", 4, 5, 6.5], ["Rowing", 4.8, 7, 8.5], ["Swimming or water exercise", 4, 5.5, 8], ["Dancing", 3, 4.5, 6], ["Pickleball, tennis, or other sports", 4, 6, 8],
     ["Stretching", 2.3, 2.5, 3], ["Balance", 2.3, 2.5, 3], ["Yard work or chores", 3, 3.8, 5], ["Other", 2.5, 4, 6]];
   const EFFORTS = [["easy", "Easy"], ["moderate", "Moderate"], ["hard", "Hard"]];
-  const stepsList = () => S.steps || [];
+  // A cleared day stays in the list as a zero, so another device can't bring the old number back.
+  const stepsList = () => (S.steps || []).filter(x => x.n > 0);
   const stepsOn = d => (stepsList().find(x => x.date === d) || {}).n || 0;
   function restingPerDay() {
     const p = P() || {}, lb = currentWeight(); if (!lb) return 0;
@@ -3633,7 +3672,7 @@
       $("#ssave", bg).onclick = () => {
         const n = Math.round(Number($("#sn", bg).value) || 0), d = $("#sd", bg).value || todayISO();
         if (n < 0 || n > 100000) return toast("That number looks off. Check it and try again.");
-        S.steps = stepsList().filter(x => x.date !== d).concat(n ? [{ date: d, n, at: Date.now() }] : []).sort((a, b) => a.date < b.date ? -1 : 1).slice(-800);
+        S.steps = (S.steps || []).filter(x => x.date !== d).concat(n || stepsOn(d) ? [{ date: d, n, at: Date.now() }] : []).sort((a, b) => a.date < b.date ? -1 : 1).slice(-800);
         const g = Math.max(0, Math.round(Number($("#sg", bg).value) || 0)); S.settings.stepGoal = g || undefined;
         save(); close(); buzz(25);
         toast(!n ? "Cleared." : g && n >= g ? "Step goal met. Way to go." : "Saved. Every step counts.");
@@ -4120,7 +4159,7 @@
   async function api(action, body = {}) {
     const r = await fetch(API + "?a=" + action, { method: "POST", headers: { "Content-Type": "application/json", ...(S.community.token ? { "X-Token": S.community.token } : {}) }, body: JSON.stringify(body) });
     let data; try { data = await r.json(); } catch (e) { throw new Error("The community server isn't reachable right now."); }
-    if (r.status === 401 && !["login", "link_signin", "link_check", "portal_go"].includes(action)) { S.community = { token: null, user: null, group: null }; save(); }
+    if (r.status === 401 && !["login", "link_signin", "link_check", "portal_go", "logout"].includes(action)) { S.community = { token: null, user: null, group: null }; save(false); }
     if (r.status >= 500 && r.status !== 503) oops(`Server problem: ${action}`, "server");
     if (!r.ok || data.error) throw new Error(data.error || "Something went wrong.");
     return data;
@@ -4293,17 +4332,21 @@
     $("#fa").onchange = e => { S.settings.faith = e.target.checked; save(); drawTabs(); };
     $("#restart").onclick = () => { if (confirm("Start your plan over at week 1? Your history stays.")) { S.plan.startDate = todayISO(); save(); toast("Back to week 1."); } };
     $("#exp").onclick = exportData; $("#imp").onclick = importData;
-    $("#wipe").onclick = () => { if (confirm("Erase all your workouts, weights, and settings on this device? This can't be undone. Back up first if you want to keep anything.")) { localStorage.removeItem(KEY); draftDrop(); draft = null; S = blank(); syncReady = false; go("#/welcome"); } };
+    $("#wipe").onclick = () => { if (confirm("Erase all your workouts, weights, progress photos, and settings on this device? This can't be undone. Back up first if you want to keep anything. Photos aren't in the backup.")) { photosDrop(); localStorage.removeItem(KEY); draftDrop(); draft = null; S = blank(); syncReady = false; go("#/welcome"); } };
     if (c.token) {
       $("#csave").onclick = async () => { try { const r = await api("update_me", { display: $("#dn").value, share_workouts: $("#sw").checked, share_progress: $("#sp").checked }); S.community.user = r.user; save(); toast("Saved."); } catch (e) { toast(e.message); } };
       $("#lo").onclick = async () => {
-        await syncPush(); try { await api("logout"); } catch (e) {}
-        S.community = { token: null, user: null, group: null }; syncReady = false;
-        if (confirm("Signed out. Also remove your workout data from this device? Choose OK if this is a shared or public computer. It's still saved in your account.")) { localStorage.removeItem(KEY); draftDrop(); draft = null; S = blank(); save(false); toast("Signed out and cleared."); return go("#/welcome"); }
-        save(false); toast("Signed out."); render();
+        if (!syncReady) await syncPull(true);
+        const ok = await syncPush(), safe = ok || S.dirty === 0;
+        if (!safe && !confirm("Some of what you logged hasn't saved to your account yet. You may not have a signal. If you sign out now, it stays on this device and saves the next time you sign in here. Sign out anyway?")) return;
+        await pushOff(); try { await api("logout"); } catch (e) {}
+        S.community = { token: null, user: null, group: null }; syncReady = false; save(false);
+        const pics = ((await photosAll()) || []).length;
+        if (safe && confirm("You're signed out. Also remove your data from this device? Choose OK if other people use it. Your workouts are still saved in your account." + (pics ? ` Your ${pics === 1 ? "progress photo is" : pics + " progress photos are"} only on this device, so OK deletes ${pics === 1 ? "it" : "them"} for good.` : ""))) { await photosDrop(); localStorage.removeItem(KEY); draftDrop(); draft = null; S = blank(); save(false); applyTheme(); toast("Signed out and cleared."); return go("#/welcome"); }
+        toast(safe ? "Signed out." : "Signed out. What you logged is still on this device."); render();
       };
       $("#del").onclick = () => { const pw = prompt("This permanently deletes your account, your synced plan and history, and your posts and messages. Your data on this device stays until you erase it. " + (c.user.nopass ? `Type your username, ${c.user.username}, to confirm.` : "Enter your password to confirm.")); if (!pw) return;
-        api("delete_me", { password: pw }).then(() => { S.community = { token: null, user: null, group: null }; save(); toast("Account deleted."); render(); }).catch(e => toast(e.message)); };
+        api("delete_me", { password: pw }).then(() => { S.community = { token: null, user: null, group: null }; delete S.owner; save(); toast("Account deleted."); render(); }).catch(e => toast(e.message)); };
     }
   };
 
@@ -6712,7 +6755,10 @@
   const PDB = "renewed-photos";
   function photoDb() { return new Promise((res, rej) => { const r = indexedDB.open(PDB, 1); r.onupgradeneeded = () => r.result.createObjectStore("p", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
   async function photoTx(mode, fn) { const db = await photoDb(); return new Promise((res, rej) => { const t = db.transaction("p", mode), st = t.objectStore("p"); const out = fn(st); t.oncomplete = () => res(out && out.result !== undefined ? out.result : out); t.onerror = () => rej(t.error); }); }
-  const photosAll = async () => { try { return ((await photoTx("readonly", st => st.getAll())) || []).sort((a, b) => a.date < b.date ? -1 : 1); } catch (e) { return null; } };
+  // Photos are marked with whose they are, so nobody else who signs in on this device sees them.
+  const photosAll = async () => { try { return ((await photoTx("readonly", st => st.getAll())) || []).filter(p => !p.owner || p.owner === S.owner).sort((a, b) => a.date < b.date ? -1 : 1); } catch (e) { return null; } };
+  async function photosTag(owner) { const l = ((await photosAll()) || []).filter(p => !p.owner); if (l.length) try { await photoTx("readwrite", st => { l.forEach(p => { p.owner = owner; st.put(p); }); }); } catch (e) { /* no photos here */ } }
+  async function photosDrop() { const l = (await photosAll()) || []; if (l.length) try { await photoTx("readwrite", st => { l.forEach(p => st.delete(p.id)); }); } catch (e) { /* no photos here */ } }
   function shrink(file) {
     return new Promise((res, rej) => { const img = new Image(), url = URL.createObjectURL(file);
       img.onload = () => { const max = 1400, k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); c.toBlob(b => b ? res(b) : rej(new Error("Couldn't read that photo.")), "image/jpeg", .85); };
@@ -6737,7 +6783,7 @@
     const ba = $(".baslide input", box); if (ba) ba.oninput = () => ba.parentElement.style.setProperty("--cut", ba.value + "%");
     $("#pfile", box).onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
-      try { const blob = await shrink(f); await photoTx("readwrite", st => st.put({ id: uid(), date: todayISO(), blob })); toast("Saved on this device."); drawPhotos(); }
+      try { const blob = await shrink(f); await photoTx("readwrite", st => st.put(Object.assign({ id: uid(), date: todayISO(), blob }, S.owner ? { owner: S.owner } : {}))); toast("Saved on this device."); drawPhotos(); }
       catch (err) { toast(err.message || "Couldn't save that photo. Your phone may be low on space."); }
     };
     $$("[data-ph]", box).forEach(b => b.onclick = () => { const p = list.find(x => x.id === b.dataset.ph);
@@ -7229,7 +7275,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 111</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 112</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -7249,10 +7295,12 @@
     if (!remote || typeof remote !== "object") return;
     const del = new Set([...(S.deleted || []), ...(remote.deleted || [])]);
     // A device that was just set up with no workouts yet shouldn't overwrite a plan that has real history behind it.
-    const localFresh = !(S.sessions || []).length && (remote.sessions || []).length > 0;
+    // That also goes for a device that has never synced, even when neither side has a workout yet.
+    const mineN = (S.sessions || []).length, theirN = (remote.sessions || []).length;
+    const localFresh = (!mineN && theirN > 0) || (!S.serverAt && !S.restoredAt && !!remote.profile && theirN >= mineN);
     const newer = localFresh || remoteAt > (S.changedAt || 0);
     const [o, n] = newer ? [S, remote] : [remote, S];
-    const union = (a, b, key, drop) => { const m = new Map(); [...(a || []), ...(b || [])].forEach(x => { if (x && x[key] != null) m.set(x[key], x); }); return [...m.values()].filter(x => !drop || !del.has(x[key])); };
+    const union = (a, b, key, drop) => { const m = new Map(); [...(a || []), ...(b || [])].forEach(x => { if (!x || x[key] == null) return; const y = m.get(x[key]); if (!y || (x._u || 0) >= (y._u || 0)) m.set(x[key], x); }); return [...m.values()].filter(x => !drop || !del.has(x[key])); };
     S.sessions = union(o.sessions, n.sessions, "id", true).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
     S.activities = union(o.activities, n.activities, "id", true);
     S.wins = union(o.wins, n.wins, "id", true);
@@ -7271,7 +7319,7 @@
     STAMPED.forEach(k => {
       const a = mine[k] || 0, b = theirs[k] || 0;
       // With stamps on either side, the later edit of that one setting wins. Older copies fall back to the whole document's time.
-      const takeRemote = a || b ? b > a : newer;
+      const takeRemote = localFresh && remote[k] != null ? true : a || b ? b > a : newer;
       const pick = takeRemote ? remote : S;
       if (pick[k] != null) S[k] = pick[k]; else if (S[k] == null && (takeRemote ? S : remote)[k] != null) S[k] = (takeRemote ? S : remote)[k];
     });
@@ -7297,14 +7345,26 @@
   }
 
   async function syncPush(depth = 0) {
-    if (!S.community.token || !syncReady || depth > 2) return;
+    if (!S.community.token || !syncReady || depth > 2) return false;
+    const upTo = S.changedAt;
     try {
       const r = await api("sync_put", { data: pack(), base: S.serverAt || 0, stats: statsForServer(), tz: tz() });
       if (r.conflict) { merge(r.data, r.at); S.serverAt = r.at; save(false); return syncPush(depth + 1); }
-      S.serverAt = r.at; S.syncedAt = Date.now(); S.skew = Math.max(-864e5, Math.min(864e5, r.at - Date.now())); save(false);
-    } catch (e) { /* Offline or the server hiccuped. The next save or app open tries again. */ }
+      S.serverAt = r.at; S.syncedAt = Date.now(); S.skew = Math.max(-864e5, Math.min(864e5, r.at - Date.now())); if (S.changedAt === upTo) S.dirty = 0; save(false); return true;
+    } catch (e) { return false; /* Offline or the server hiccuped. The next save or app open tries again. */ }
   }
 
+  // The app can be open in two windows. When one saves, the other picks it up instead of writing its old copy back.
+  window.addEventListener("storage", e => {
+    if (e.key !== KEY) return;
+    const was = S.community.user && S.community.user.id, view = () => JSON.stringify([pack(), S.active, S.community.token]), before = view(), mine = S.active;
+    try { S = Object.assign(blank(), JSON.parse(e.newValue || "{}")); } catch (x) { return; }
+    // The window doing the workout keeps its own copy of it, since every button on that screen is tied to it.
+    const mid = mine && S.active && S.active.id === mine.id && location.hash.startsWith("#/workout"); if (mid) S.active = mine;
+    lastSaved = snap(); rowSnap();
+    if ((S.community.user && S.community.user.id) !== was) { syncReady = false; draft = null; if (S.community.token) syncPull(true); }
+    if (!mid && view() !== before && !$(".modal-bg") && !$(".circ") && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { applyTheme(); render(); }
+  });
   window.addEventListener("online", () => syncPull(true));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncPull(); });
   window.addEventListener("pagehide", () => {
@@ -7402,7 +7462,8 @@
         if (mode === "up") { body.email = $("#cem", box).value.trim(); body.display = $("#cd", box).value.trim(); body.note = $("#cnote", box).value.trim(); body.adult = $("#cadult", box).checked; body.ref = inviteRef(); if (!body.email) { $("#cem", box).focus(); return toast("Please add your email so we can tell you when you're approved."); } if (!mailC.ok()) return; if (!body.adult) return toast("Please confirm you're 18 or older."); }
         btn.disabled = true;
         const r = await api(mode === "up" ? "register" : "login", body);
-        S.community = { token: r.token, user: r.user, group: null }; save(false);
+        if (!(await claimDevice(r.user, r.token))) return;
+        S.community = { token: r.token, user: r.user, group: null }; syncReady = false; save(false); keepPush();
         if (mode === "up") { S.settings.waiting = 1; try { localStorage.removeItem("renewed.invite"); } catch (e) {} }
         await syncPull(true);
         onDone(mode);
@@ -7437,10 +7498,34 @@
       };
     });
   }
+  // Before anybody signs in: if this device still holds somebody else's data, take it off so the two never mix.
+  async function claimDevice(u, token) {
+    if (S.owner && u && S.owner !== u.id) {
+      if (S.community.token) await syncPush();
+      if (S.dirty && !confirm("Somebody else used the app on this device, and some of what they logged never saved to their account. If you sign in now, that part is gone for good. Sign in anyway?")) {
+        const keep = S.community; S.community = { token, user: null, group: null }; try { await api("logout"); } catch (e) { /* that sign in just goes unused */ } S.community = keep; save(false);
+        return false;
+      }
+      if (S.community.token) { await pushOff(); try { await api("logout"); } catch (e) { /* signed out here either way */ } }
+      await photosTag(S.owner);
+      localStorage.removeItem(KEY); draftDrop(); draft = null; S = blank(); applyTheme();
+    }
+    S.owner = u.id;
+    try { if (localStorage.getItem("renewed.pushwas") === String(u.id)) { localStorage.removeItem("renewed.pushwas"); localStorage.removeItem("renewed.pushday"); pushHere(true); } } catch (e) { /* reminders can be turned on in Settings */ }
+    return true;
+  }
+  // Signing out stops this device from getting that person's notifications.
+  async function pushOff() {
+    try {
+      const reg = "serviceWorker" in navigator && await navigator.serviceWorker.getRegistration(), s = reg && reg.pushManager && await reg.pushManager.getSubscription();
+      if (!s) return;
+      try { await api("push_unsub", { endpoint: s.endpoint }); } catch (e) { /* the server drops it when a message bounces */ }
+      await s.unsubscribe(); pushHere(false); if (S.owner) localStorage.setItem("renewed.pushwas", String(S.owner));
+    } catch (e) { /* nothing was turned on here */ }
+  }
   async function finishLinkSignin(r, to) {
-    // Someone else was signed in on this device. Their data is saved in their account, so clear it off this one.
-    if (S.community.user && S.community.user.id !== r.user.id) { try { await syncPush(); } catch (e) {} localStorage.removeItem(KEY); draftDrop(); draft = null; S = blank(); }
-    S.community = { token: r.token, user: r.user, group: null }; syncReady = false; save(false);
+    if (!(await claimDevice(r.user, r.token))) return;
+    S.community = { token: r.token, user: r.user, group: null }; syncReady = false; save(false); keepPush();
     await syncPull(true);
     toast(r.changed ? "New password saved. You're signed in." : "You're signed in.");
     goIn(to);
@@ -7610,7 +7695,7 @@
   };
 
   function exportData() {
-    const data = { ...S, community: { token: null, user: null, group: null }, serverAt: 0, syncedAt: 0, exportedAt: new Date().toISOString(), app: APP };
+    const data = { ...S, community: { token: null, user: null, group: null }, serverAt: 0, syncedAt: 0, owner: undefined, dirty: undefined, exportedAt: new Date().toISOString(), app: APP };
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `renewed-strength-backup-${todayISO()}.json`; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -7619,7 +7704,11 @@
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json";
     inp.onchange = async () => {
       try { const d = JSON.parse(await inp.files[0].text()); if (!Array.isArray(d.sessions)) throw 0;
-        const keepC = S.community; S = Object.assign(blank(), d, { community: keepC, active: null }); save(); toast("Restored."); go("#/today");
+        await syncPull(true);
+        const keepC = S.community, keepO = S.owner, gone = new Set([...(S.deleted || []), ...(d.deleted || [])]);
+        // Anything in the backup that was deleted later comes back under a new id, or the next sync would delete it again.
+        Object.keys(ROWS).filter(k => ROWS[k] === "id").forEach(k => { if (Array.isArray(d[k])) d[k].forEach(x => { while (x && x.id && gone.has(x.id)) x.id += "r"; }); });
+        S = Object.assign(blank(), d, { community: keepC, owner: keepO, active: null, restoredAt: Date.now(), serverAt: 0 }); save(); toast("Restored."); go("#/today");
       } catch (e) { toast("That file doesn't look like a backup."); }
     };
     inp.click();
@@ -7673,6 +7762,7 @@
   // ---------- Boot ----------
   applyTheme();
   if (S.plan && S.profile) { const fresh = Planner.build(S.profile, S.plan.startDate); S.plan = Object.assign(fresh, { startDate: S.plan.startDate }); }
+  if (S.profile && S.plan) saveOld();
   render();
   // The year of devotionals is the biggest file, so it loads after the first screen is up, then fills in.
   (() => {
