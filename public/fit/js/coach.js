@@ -80,7 +80,13 @@
     ], seed);
   };
 
-  const plateau = (f, seed) => pick([
+  // Somebody who's lifting gets told why the scale stalls, not just that it does.
+  const stall = (f, seed) => pick([
+    () => [`The scale's stuck. You're not.`, `Working muscles hold extra water while they repair, and that can hide what you're losing. Keep lifting. Open the app to see what's changed.`],
+    () => [`Don't let the scale fool you${hi(f)}`, `It can't tell water and muscle from fat. Try a tape measure around your waist this week.`],
+    () => f.faith && [`Don't grow weary`, `"Let us not be weary in well doing." Galatians 6:9. The scale's quiet right now, but the work you're putting in counts.`]
+  ], seed);
+  const plateau = (f, seed) => f.lift ? stall(f, seed) : pick([
     () => [`The scale's been stubborn`, `It happens to everyone, and it doesn't mean it isn't working. Keep showing up. Your body is still changing.`],
     () => [`Stalls are normal${hi(f)}`, `Weight often holds steady for a few weeks, then drops. Watch your other wins too: energy, sleep, how your clothes fit.`],
     () => f.wins > 0 && [`Look how far you've come`, `The scale's quiet lately, but you've logged ${f.wins} ${plural(f.wins, "win", "wins")} beyond it. Those are real. Add another this week.`],

@@ -111,7 +111,7 @@ function cleanStats(s) {
     lost: Math.max(-999, Math.min(999, Math.round((Number(s.lost) || 0) * 10) / 10)), days: Array.isArray(s.days) ? s.days.map(Number).filter((d) => d >= 0 && d <= 6).slice(0, 7) : [],
     next: /^[ABC]$/.test(s.next) ? s.next : 'A', mins: n(s.mins, 120), name: clean(s.name, 30),
     total: n(s.total, 10000), wins: n(s.wins, 10000), why: clean(s.why, 160), start: date(s.start), hard: date(s.hard),
-    faith: s.faith === 0 ? 0 : 1, plateau: s.plateau ? 1 : 0, ready: s.ready ? 1 : 0, pause: date(s.pause),
+    faith: s.faith === 0 ? 0 : 1, plateau: n(s.plateau, 2), ready: s.ready ? 1 : 0, pause: date(s.pause),
     vc: n(s.vc, 100), vo: s.vo ? 1 : 0, tired: n(s.tired, 100),
     off: dates(s.off), on: dates(s.on) }
 }
@@ -2222,7 +2222,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           const base = s.pause && (!s.last || s.pause > s.last) ? s.pause : s.last
           const gap = base ? daysBetween(base, ln.iso) : 0
           const seed = Number(ln.iso.replace(/-/g, '')) + u.id
-          const f = { name: (s.name || '').split(' ')[0], why: s.why, lost: s.lost, streak: gap > 13 ? 0 : s.streak, moves: s.week === mondayOf(ln.iso, ln.dow) ? s.moves || 0 : 0, total: s.total || 0, done, goal, next: s.next, mins: s.mins, gap, faith: s.faith !== 0, wins: s.wins || 0 }
+          const f = { name: (s.name || '').split(' ')[0], why: s.why, lost: s.lost, streak: gap > 13 ? 0 : s.streak, moves: s.week === mondayOf(ln.iso, ln.dow) ? s.moves || 0 : 0, total: s.total || 0, done, goal, next: s.next, mins: s.mins, gap, faith: s.faith !== 0, wins: s.wins || 0, lift: s.plateau === 2 }
           const mine = log.get(u.id) || []
           const said = (k, days) => mine.some((r) => r.kind === k && daysBetween(r.day, ln.iso) < days)
           const daysIn = s.start ? daysBetween(s.start, ln.iso) : -1
