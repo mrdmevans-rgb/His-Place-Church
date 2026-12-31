@@ -34,7 +34,7 @@ const EXERCISES = [
     watch: ["Stop if you feel pinching or sharp pain in the knee."],
     easier: "sit_to_stand", harder: "box_squat" },
 
-  { id: "goblet_squat", name: "Goblet Squat", pattern: "squat", lvl: 1, eq: [["dumbbells"], ["kettlebell"]], stress: [],
+  { id: "goblet_squat", name: "Goblet Squat", pattern: "squat", lvl: 1, eq: [["dumbbells"], ["kettlebell"]], stress: ["knees"],
     dose: { reps: "10" },
     start: "A light dumbbell or kettlebell, around 10 to 20 lb. Squat to a bench at first if depth is tough.",
     videos: [V("zsN2WvklwDk", "Dumbbell Goblet Squat: Correct Form and Common Mistakes", "Janice Liang"), V("CkFzgR55gho", "How to Perform Dumbbell Goblet Squat", "Physique Development")],
@@ -592,7 +592,7 @@ const EXERCISES = [
     watch: ["No bench? Hinge forward with a hand on a sturdy chair."],
     easier: null, harder: "oh_tri_ext" },
 
-  { id: "db_sumo_squat", name: "Dumbbell Sumo Squat", pattern: "squat", lvl: 1, eq: [["dumbbells"], ["kettlebell"]], stress: [],
+  { id: "db_sumo_squat", name: "Dumbbell Sumo Squat", pattern: "squat", lvl: 1, eq: [["dumbbells"], ["kettlebell"]], stress: ["knees"],
     dose: { reps: "10" },
     start: "One dumbbell or kettlebell, around 10 to 25 lb, held between your legs.",
     videos: [V("EdErFpqOP8Q", "How to perform Dumbbell Sumo Squats", "Tevis Toro"), V("0KRfKPWGTrA", "How To: Single Dumbbell Sumo Squat", "Live Lean TV Daily Exercises")],

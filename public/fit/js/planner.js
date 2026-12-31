@@ -39,7 +39,8 @@ const Planner = (() => {
     fullbody_pullup: {
       name: "Full Body and First Pull Up",
       blurb: "Two full body workouts, A and B, that you alternate three days a week. Each one finishes with pull up practice and a short battle rope round.",
-      labels: ["A", "B"], minutes: 30, warmupMinutes: 4,
+      labels: ["A", "B"], minutes: 30, warmupMinutes: 4, fixed: true,
+      hideIf: p => (p.limits || []).includes("seated") || !(p.equipment || []).includes("pullupbar"),
       days: {
         A: [it("goblet_squat", 3, "10", "15 to 20 lb dumbbell or kettlebell"), it("db_bench", 3, "10", "15 lb each hand"), it("db_row", 3, "10 each arm", "15 to 20 lb"), it("plank", 3, "20 seconds", "Bodyweight")],
         B: [it("db_rdl", 3, "10", "15 lb each hand"), it("incline_db_press", 3, "10", "10 to 15 lb each hand"), it("lat_pulldown", 3, "10", "The lightest load that lets you do 10 smooth reps"), it("dead_bug", 3, "8 each side", "Bodyweight")]
@@ -145,14 +146,14 @@ const Planner = (() => {
   const gearName = k => { const e = (typeof EQUIPMENT !== "undefined" ? EQUIPMENT : []).find(x => x.id === k); return e ? e.label.replace(/ \(.*\)$/, "").replace(/ and squat rack with safety arms$/, "").replace(/^Gym machines$/, "machines").replace(/^Pull up assistance bands that strap.*$/, "rack assistance bands").toLowerCase() : k; };
   function gearWeek(p0, week) {
     const t = tune(p0), off = t.gearOff || [], p = Object.assign({}, p0, { equipment: (p0.equipment || []).filter(k => !off.includes(k)) }), block = Math.floor((week - 1) / 4) + (t.gearShake || 0), phase = phaseFor(week);
-    const cap = Math.min(4, Math.max(2, maxLevel(p, phase))), sets = week <= 2 ? 2 : 3, rest = week <= 2 ? "60 to 90 seconds" : "60 seconds";
+    const soft = gentleStart(p, week), cap = Math.min(4, Math.max(cautious(p) ? 1 : 2, maxLevel(p, phase))), sets = week <= 2 ? 2 : 3, rest = week <= 2 ? "60 to 90 seconds" : "60 seconds";
     const m = Number(p.minutes) || 30, count = m <= 20 ? 4 : m <= 30 ? 5 : m <= 45 ? 6 : 7;
     const usedEx = [], usedGear = new Set(), days = {}, cardio = {};
     // Optional: a different set of gear for each workout. With it off, every workout draws from everything they've checked.
     const dayP = {}; ["A", "B", "C"].forEach(l => { const only = t.gearByDay && t.gearDays && t.gearDays[l];
       const list = only ? p.equipment.filter(k => k === "chair" || k === "step" || only.includes(k)) : null;
       dayP[l] = list && list.some(k => k !== "chair" && k !== "step") ? Object.assign({}, p, { equipment: list }) : p; });
-    const ok = (e, p) => can(p, e, usedEx) && e.lvl <= cap && !usedEx.includes(e.id) && !(e.intervals && cautious(p));
+    const ok = (e, p) => can(p, e, usedEx) && e.lvl <= cap && !usedEx.includes(e.id) && !(e.intervals && cautious(p)) && !(soft && HARDER.includes(e.id));
     const rot = (arr, n) => arr.length ? arr.slice(n % arr.length).concat(arr.slice(0, n % arr.length)) : arr;
     ["A", "B", "C"].forEach((label, li) => {
       const items = [], p = dayP[label];
@@ -184,14 +185,14 @@ const Planner = (() => {
         });
       }
       // Pull up bar owners get hang and pull up practice on B.
-      if (label === "B" && (p.equipment || []).includes("pullupbar")) {
+      if (label === "B" && !soft && (p.equipment || []).includes("pullupbar")) {
         const ids = can(p, EX.rack_pullup) ? ["rack_pullup"] : week <= 3 ? ["dead_hang"] : week <= 8 ? ["negative_pullup", "scap_pull", "dead_hang"] : ["band_pullup", "negative_pullup", "scap_pull", "dead_hang"];
         const id = ids.find(x => EX[x] && can(p, EX[x]) && EX[x].lvl <= Math.max(cap, 3));
         if (id) { usedGear.add("pullupbar"); gearOf(p, EX[id]).forEach(k => usedGear.add(k)); items.push({ id, sets: 3, ...(EX[id].dose.time ? { time: EX[id].dose.time } : { reps: EX[id].dose.reps }), rest: id === "rack_pullup" ? "2 to 3 minutes" : "as long as you need. Stop each set with a rep or two to spare", pull: true, gear: gearOf(p, EX[id]).map(gearName).join(" and ") }); }
       }
       days[label] = items;
     });
-    const machinesFor = p => EXERCISES.filter(e => e.pattern === "cardio" && usesGear(p, e) && can(p, e) && e.lvl <= cap && !(e.intervals && cautious(p))).sort((a, b) => a.id < b.id ? -1 : 1);
+    const machinesFor = p => EXERCISES.filter(e => e.pattern === "cardio" && usesGear(p, e) && can(p, e) && e.lvl <= cap && !(e.intervals && cautious(p)) && !(soft && /rope|wave|slam/.test(e.id))).sort((a, b) => a.id < b.id ? -1 : 1);
     ["A", "B", "C"].forEach((label, li) => {
       const p = dayP[label], machines = machinesFor(p), ex = machines.length ? machines[(li + block * 3) % machines.length] : EX.walking;
       if (!ex) return; gearOf(p, ex).forEach(k => usedGear.add(k));
@@ -204,7 +205,7 @@ const Planner = (() => {
   // First exercise in the list this person has the gear for and hasn't asked to avoid.
   function choose(p, ids) {
     const t = tune(p);
-    return ids.find(id => EX[id] && !t.avoid.includes(id) && !(p.limits || []).some(l => EX[id].stress.includes(l)) && EX[id].eq.some(opt => has(p, opt))) || null;
+    return ids.find(id => EX[id] && !t.avoid.includes(id) && !(p.limits || []).some(l => EX[id].stress.includes(l)) && !(EX[id].floor && id !== "floor_transfer" && (p.limits || []).includes("floor")) && EX[id].eq.some(opt => has(p, opt))) || null;
   }
 
   function programDay(p, label, week) {
@@ -215,7 +216,21 @@ const Planner = (() => {
     items.forEach(x => { const c = EX[t.swap[x.id]]; if (c) { x.id = c.id; delete x.start; delete x.time; delete x.reps; Object.assign(x, c.dose.time ? { time: c.dose.time } : { reps: c.dose.reps }); } });
     // Bands that strap across the rack replace the loop band version wherever a program calls for one.
     if (pr.pullup) items = items.concat(pr.pullup(week).map(x => x.id === "band_pullup" && available(p, EX.rack_pullup) ? { id: "rack_pullup", sets: x.sets, reps: EX.rack_pullup.dose.reps, rest: x.rest, pull: true } : Object.assign({ pull: true }, x)));
-    const cardio = pr.rope ? pr.rope(label, week) : pr.cardio ? pr.cardio(p, label, week) : null;
+    let cardio = pr.rope ? pr.rope(label, week) : pr.cardio ? pr.cardio(p, label, week) : null;
+    // A program with a set list still has to respect what this person told us. Anything that doesn't fit gets the closest move that does.
+    if (pr.fixed) {
+      if (gentleStart(p, week)) { items = items.filter(x => !x.pull); if (cardio) cardio = null; }
+      const taken = () => items.filter(Boolean).map(x => x.id), top = maxLevel(p, phaseFor(week));
+      items = items.map((x, i) => {
+        if (can(p, EX[x.id])) return x;
+        if (x.pull) return null;
+        const near = e => (e.pattern === EX[x.id].pattern ? 0 : 10) + Math.abs(e.lvl - EX[x.id].lvl);
+        const e = alternatives(p, x.id).filter(e => e.lvl <= Math.max(1, top) && !taken().includes(e.id) && !e.intervals).sort((a, b) => near(a) - near(b))[0];
+        items[i] = e ? { id: e.id, sets: x.sets, ...(e.dose.time ? { time: e.dose.time } : { reps: e.dose.reps }), rest: x.rest } : null;
+        return items[i];
+      }).filter(Boolean);
+      if (!cardio || !available(p, EX[cardio.id])) cardio = available(p, EX.walking) ? { id: "walking", minutes: 5, note: "5 minutes at a pace where you can still talk." } : null;
+    }
     return { label, warmupMinutes: pr.warmupMinutes, items, pullup: null, cardio, program: pr.name, seated: !!pr.seated };
   }
 
@@ -276,6 +291,9 @@ const Planner = (() => {
 
   // Health flags that keep someone on the gentle start no matter how hard they want to push.
   function cautious(p) { return (bmi(p) || 0) >= 40 || Number(p.age) >= 65 || (p.screening || []).length > 0; }
+  // Newer people with a health flag get a first month with no hanging, dips, or ropes, unless they've turned the difficulty up themselves.
+  function gentleStart(p, week) { return cautious(p) && phaseFor(week) === 1 && p.experience !== "regular" && tune(p).boost <= 0; }
+  const HARDER = ["rack_pullup", "rack_chinup", "band_pullup", "negative_pullup", "dead_hang", "scap_pull", "assisted_dip", "dip", "bench_dip", "battle_waves", "rope_slam", "rope_double"];
   // How hard they want to push: "ease", "steady" (default) or "all". All in only counts without health flags.
   function drive(p) { return p.push === "ease" ? "ease" : p.push === "all" && !cautious(p) ? "all" : "steady"; }
   // Serious lifting: heavier main lifts for people who already know their way around a barbell or dumbbells.
@@ -289,9 +307,19 @@ const Planner = (() => {
     return d === "all" ? base + 0.5 : d === "ease" ? Math.max(1, base - 0.5) : base;
   }
 
-  function weekNumber(plan, date = new Date()) {
+  // Which week of the plan somebody is on. With the days they've worked out, only time spent training moves it along:
+  // it waits for the first workout, holds still while they're away, and starts over after 8 weeks off.
+  // asOf is the day they told us which week they're on, so nothing before it counts as time away.
+  function weekNumber(plan, date = new Date(), days) {
     const start = new Date(plan.startDate + "T00:00:00");
-    return Math.max(1, Math.floor((date - start) / (7 * 864e5)) + 1);
+    if (!days) return Math.max(1, Math.floor((date - start) / (7 * 864e5)) + 1);
+    const n = s => Math.round(Date.parse(s + "T00:00:00Z") / 864e5), t = Math.round((date - date.getTimezoneOffset() * 6e4) / 864e5 - 0.5), s0 = n(plan.startDate);
+    const asOf = plan.asOf && plan.asOf >= plan.startDate && n(plan.asOf) <= t ? n(plan.asOf) : null;
+    const l = [...new Set(days)].map(n).filter(d => d >= (asOf === null ? s0 : asOf) && d <= t).sort((a, b) => a - b);
+    let prev = asOf !== null ? asOf : l[0], on = asOf !== null ? asOf - s0 : 0;
+    if (prev === undefined) return 1;
+    [...l, t].forEach(d => { const gap = d - prev; if (gap <= 0) return; on = gap >= 56 ? 0 : on + Math.min(gap, 7); prev = d; });
+    return Math.max(1, Math.floor(on / 7) + 1);
   }
 
   function phaseFor(week) { return week <= 4 ? 1 : week <= 8 ? 2 : 3; }
@@ -302,7 +330,7 @@ const Planner = (() => {
     const step = d === "all" ? 1 : d === "ease" ? 0.5 : t < 2 ? 0.75 : 1;
     const base = Math.floor(t + (phase - 1) * step);
     const cap = lifter(p) || (d === "all" && p.experience === "regular" && phase >= 2) ? 4 : 3;
-    const lvl = Math.max(1, Math.min(cap, base + tune(p).boost));
+    const lvl = Math.max(1, Math.min(cap, base + (cautious(p) ? Math.min(tune(p).boost, phase === 1 ? 1 : 2) : tune(p).boost)));
     // Lifters start where their experience says, not at the beginner level.
     return lifter(p) ? Math.min(4, Math.max(lvl, p.experience === "regular" ? 4 : p.experience === "some" ? 3 : 2)) : lvl;
   }
@@ -314,7 +342,9 @@ const Planner = (() => {
   // bodyweight move, so it wins a tie and beats a bodyweight move one level up. Never past the level they're allowed.
   // "mix" rotates through other good options at or near that level.
   function pick(p, ladder, lvl, avoid, salt) {
-    const opts = LADDERS[ladder].map(id => EX[id]).filter(e => can(p, e, avoid) && e.lvl <= lvl && !avoid.includes(e.id));
+    // From a chair there aren't many ways to press, so the seated dumbbell press is open from the start.
+    const sit = (p.limits || []).includes("seated"), lv = e => sit && e.id === "db_shoulder_press" ? 1 : e.lvl;
+    const opts = (sit && ladder === "push" ? [...LADDERS.push, "db_shoulder_press"] : LADDERS[ladder]).map(id => EX[id]).filter(e => can(p, e, avoid) && lv(e) <= lvl && !avoid.includes(e.id));
     if (!opts.length) return null;
     const score = e => e.lvl + (usesGear(p, e) ? 1 : 0);
     const top = Math.max(...opts.map(score));

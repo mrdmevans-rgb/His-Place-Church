@@ -135,10 +135,42 @@
 
   // ---------- Profile math ----------
   const P = () => S.profile || {};
+  // Two answers that call for a doctor before any workout at all: chest pain, and passing out or losing balance from dizziness.
+  const RED = [1, 2];
+  const redFlags = p => p && !p.cleared ? RED.map(i => SCREEN[i]).filter(q => (p.screening || []).includes(q)) : [];
+  function setScreening(p, list) { const had = p.screening || []; if (list.some(q => !had.includes(q)) || !list.length) delete p.cleared; p.screening = list; }
+  const screenBoxes = list => SCREEN.map((q, i) => `<label class="check"><input type="checkbox" name="scr" value="${i}" ${(list || []).includes(q) ? "checked" : ""}><span>${esc(q)}</span></label>`).join("");
+  const screenRead = root => $$("input[name=scr]:checked", root).map(x => SCREEN[x.value]);
+  function healthCheckModal(done) {
+    modal(`<h2>Your health check</h2><p class="small muted">Keep this current. If something changes with your health, check it here and your plan goes easier. If something no longer applies, uncheck it.</p>${screenBoxes(P().screening)}<button class="btn primary block" id="hcs" style="margin-top:12px">Save</button>`, (bg, close) => {
+      $("#hcs", bg).onclick = () => { setScreening(P(), screenRead(bg)); dropUntouched(); save(); close(); toast("Saved. Your plan matches it."); if (done) done(); else render(); };
+    });
+  }
+  // A workout nobody has started gets rebuilt when their answers change.
+  const dropUntouched = () => { if (S.active && !S.active.items.some(it => it.skip || it.sets.some(x => x.done))) S.active = null; };
+  function clearedBy() {
+    if (!confirm("Has a doctor or nurse told you it's okay for you to exercise?")) return false;
+    P().cleared = todayISO(); save(); toast("Good. Thanks for getting that checked."); return true;
+  }
+  function holdPage() {
+    const red = redFlags(P());
+    app.innerHTML = `${header("See your doctor first", "Before you work out", { back: "#/today", noLog: true })}
+      <div class="banner stop"><b>If it's happening right now, call 911.</b> That means chest pain, pressure, or tightness, trouble breathing, or you just passed out.</div>
+      <div class="card"><p style="margin-top:0">On your health check, you told us:</p><ul>${red.map(q => `<li><b>${esc(q)}</b></li>`).join("")}</ul>
+        <p>That can be a sign of something with your heart, so please talk with a doctor before any workout, even an easy one. Call their office and tell them what you're feeling. They'd much rather hear from you now.</p>
+        <p class="small muted" style="margin-bottom:0">Your plan will be right here when you're ready. Until then, you can still log your food, read the devotional, and lean on a partner.</p></div>
+      <button class="btn primary block" id="hpok">My doctor has cleared me</button>
+      <button class="btn block" id="hpfix" style="margin-top:10px">Change my answers</button>
+      <a class="btn ghost block" href="#/today" style="margin-top:10px">Not yet</a>`;
+    $("#hpok").onclick = () => { if (clearedBy()) render(); };
+    $("#hpfix").onclick = () => healthCheckModal();
+  }
   function screeningFlags(p) { return (p.screening || []).filter(Boolean); }
   function currentWeight() { const w = [...S.weights].sort((a, b) => a.date < b.date ? -1 : 1).pop(); return w ? w.lb : Number(P().weightLb) || null; }
   function strengthCount() { return S.sessions.filter(s => s.type === "strength").length; }
-  function week() { return S.plan ? Planner.weekNumber(S.plan) : 1; }
+  const liftDays = () => S.sessions.filter(x => x.type === "strength").map(x => x.date);
+  const weekOn = iso => Planner.weekNumber(S.plan, new Date(iso + "T12:00:00"), liftDays());
+  function week() { return S.plan ? weekOn(todayISO()) : 1; }
   function labelsList() { return Planner.labels(P()); }
   // Whatever comes after the most recent strength workout, so a missed day never throws off the rotation.
   function nextLabel() {
@@ -257,7 +289,7 @@
     $$("[data-ready]").forEach(b => b.onclick = () => {
       const k = b.dataset.ready;
       if (k === "off") { S.settings.nudgeOff = strengthCount(); save(); return render(); }
-      if (k === "boost" && screeningFlags(P()).length && !confirm("Your health check flagged something. Has your doctor cleared you to work harder?")) return;
+      if (k === "boost" && Planner.cautious(P()) && !confirm("With your age, weight, or health answers, it's smart to check with your doctor before you push harder. Have they said it's okay?")) return;
       tuneSet(t => { if (k === "boost") { t.boost = Math.min(2, t.boost + 1); t.at = strengthCount(); } else t.mix += 1; });
       toast(k === "boost" ? "Stepped up. Go easy on the first session with the new moves." : "Mixed it up. Take a look at your new exercises.");
       go("#/plan");
@@ -413,7 +445,7 @@
       const days = $$("[data-cd].on").map(b => Number(b.dataset.cd));
       if (days.length < 2) return toast("Pick at least 2 days. Even 2 short sessions make a real difference.");
       const p = P(); p.dayList = days; p.days = days.length;
-      S.plan = Object.assign(Planner.build(p, S.plan.startDate), { startDate: S.plan.startDate });
+      S.plan = Object.assign(Planner.build(p, S.plan.startDate), { startDate: S.plan.startDate, ...(S.plan.asOf ? { asOf: S.plan.asOf } : {}) });
       S.settings.checkinWeek = isoOf(weekStart()); save();
       const names = [1, 2, 3, 4, 5, 6, 0].filter(d => days.includes(d)).map(d => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d]);
       const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
@@ -451,7 +483,14 @@
   function badgeProgress() { return { w: strengthCount(), p: fullWeeks(), s: streakWeeks(), l: lostLb() || 0, v: winsList().length, c: pctLost() }; }
   function newBadges() {
     const have = new Set(S.badges || []), pr = badgeProgress();
-    return BADGES.filter(b => pr[b.kind] >= b.n && !have.has(b.id));
+    const thin = tooThin(currentWeight());
+    return BADGES.filter(b => pr[b.kind] >= b.n && !have.has(b.id) && !(thin && (b.kind === "l" || b.kind === "c")));
+  }
+  // Weight badges have to match a weight they really logged, so a typo that gets fixed doesn't leave a pile behind.
+  function trimBadges() {
+    const st = Number(P().startLb), low = Math.min(...S.weights.filter(x => x && x.lb).map(x => x.lb)); if (!st || !isFinite(low)) return;
+    const most = st - low, pct = most / st * 100, by = Object.fromEntries(BADGES.map(b => [b.id, b]));
+    S.badges = (S.badges || []).filter(id => { const b = by[id]; return !b || (b.kind !== "l" && b.kind !== "c") || (b.kind === "l" ? most : pct) >= b.n - 0.05; });
   }
   const medal = (b, locked) => `<div class="medal${locked ? " locked" : ""}" style="--mc:${BADGE_LOOK[b.kind][0]}">${I[BADGE_LOOK[b.kind][1]]}</div>`;
   function celebrateBadges() {
@@ -583,7 +622,7 @@
     const side = x => x.lb > k.hi ? "high" : x.lb < k.lo ? "low" : "in", now = side(a), two = b && side(b) === now && daysAgo(b.date) <= 45;
     return { k, a, s: now === "in" ? "in" : two ? now : now + "1", late: daysAgo(a.date) > 10 };
   }
-  const atGoal = () => { const { start, goal } = journeyNums(), c = currentWeight(); return !keepNow() && goal && c && start - goal >= 5 && c <= goal && S.settings.keepNo !== goal; };
+  const atGoal = () => { const { start, goal } = journeyNums(), c = currentWeight(); return !keepNow() && goal && c && start - goal >= 5 && c <= goal && !tooThin(c) && S.settings.keepNo !== goal; };
   function keepCard() {
     if (atGoal()) return `<div class="card win"><div class="bigcheck">${I.star}</div><h2>You made it to your goal</h2><p class="small">${journeyNums().goal} pounds. Think about everything it took to get here. Now comes the part nobody talks about enough: keeping it off. Let's make a plan for that too.</p>
       <button class="btn primary block" id="keepgo">Help me keep it off</button><button class="btn ghost block" id="keepno" style="margin-top:8px">I'm still going</button></div>`;
@@ -846,7 +885,7 @@
     if (S.accepted && !S.community.token && !skipAccount && !["legal", "account", "story", "stories", "devotions", "install"].includes(name)) return go("#/account");
     if (S.accepted && !S.profile && !["setup", "legal", "account", "writeback"].includes(name)) return go("#/setup");
     if (S.accepted && S.profile && ["welcome", "disclaimer"].includes(name)) return go("#/today");
-    const fn = routes[name] || routes.today;
+    const fn = name === "workout" && S.profile && redFlags(S.profile).length ? holdPage : routes[name] || routes.today;
     drawTabs();
     const showTabs = !["welcome", "disclaimer", "setup", "ready", "workout", "story", "install"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
@@ -968,7 +1007,7 @@
       <div class="banner stop"><b>We are not doctors.</b> ${APP} is not a medical provider and doesn't give medical advice. Everything here is general information for educational purposes.</div>
       <div class="card legal small">${disclaimerFolded()}</div>
       <div class="card"><h3>Quick health check</h3><p class="small muted">Check any that apply. This doesn't diagnose anything. It just tells us to remind you to get cleared by your doctor first.</p>
-        ${SCREEN.map((q, i) => `<label class="check"><input type="checkbox" name="scr" value="${i}"><span>${esc(q)}</span></label>`).join("")}</div>
+        ${screenBoxes([])}</div>
       <div class="card">
         <label class="check"><input type="checkbox" id="a1"><span>I understand ${APP} is not medical advice, and its creators are not doctors, nurses, physical therapists, or other licensed medical providers.</span></label>
         <label class="check"><input type="checkbox" id="a2"><span>I'll talk with my doctor before starting this or any exercise program, and I'll stop and get help if something feels wrong.</span></label>
@@ -1115,7 +1154,8 @@
         <p style="font-weight:650;margin-bottom:6px">Anything we should work around? Pick all that apply.</p>
         <div class="choices">${[["knees", "Knee pain or problems"], ["hips", "Hip pain or problems"], ["back", "Low back pain"], ["shoulders", "Shoulder pain"], ["wrists", "Wrist or hand pain"], ["balance", "Balance is shaky"], ["floor", "Getting down on and up off the floor is hard"], ["seated", "I exercise seated or use a wheelchair"]].map(([v, l]) => ch("lim", v, l, "checkbox", draft.limits.includes(v))).join("")}</div>
         <label class="field" style="margin-top:16px"><span>Anything else to keep in mind? (optional)</span><textarea id="f_note" maxlength="300" placeholder="Knee replacement last year, can't raise my right arm overhead, I use a walker...">${esc(draft.limitNote || "")}</textarea><span class="tiny muted">We'll show this note at the top of every workout. The boxes above are what change the exercises, and you can swap any exercise later.</span></label>
-        ${draft.screening.length ? `<div class="banner warn" style="margin-top:16px">You checked ${draft.screening.length} item${draft.screening.length > 1 ? "s" : ""} on the health check. Please get your doctor's okay before starting. We'll also start you at the gentlest level.</div>` : ""}`,
+        <details class="card tips" style="margin-top:14px"><summary><b>Your health check</b></summary><div class="in"><p class="tiny muted" style="margin-top:0">Something changed? Check it or uncheck it here.</p>${screenBoxes(draft.screening)}</div></details>
+        ${draft.screening.length && !draft.cleared ? `<div class="banner warn" style="margin-top:16px">You checked ${draft.screening.length} item${draft.screening.length > 1 ? "s" : ""} on the health check. Please get your doctor's okay before starting. We'll also start you at the gentlest level.</div>` : ""}`,
       3: `<h2>Your goals</h2><p class="muted small">Pick as many as you like.</p>
         <div class="choices">${[["weight", "Lose weight"], ["strength", "Get stronger"], ["daily", "Move through daily life easier"], ["heart", "Heart health and energy"], ["mobility", "Less stiffness, more flexibility"], ["pullup", "Do my first pull up"], ["consistency", "Build a habit I can keep"]].map(([v, l]) => ch("goal", v, l, "checkbox", draft.goals.includes(v))).join("")}</div>`,
       4: `<h2>Your equipment</h2><p class="muted small">Check what you have access to at home or at a gym. No equipment at all? That's completely fine. A wall and a chair are enough to start.</p>
@@ -1135,7 +1175,7 @@
         const ft = Number($("#f_ft").value) || 0, inch = Number($("#f_in").value) || 0; draft.heightIn = ft ? ft * 12 + inch : "";
         draft.weightLb = Number($("#f_w").value) || ""; draft.goalLb = Number($("#f_gw").value) || ""; draft.startLb = Number($("#f_sw").value) || "";
       }
-      if (step === 2) { draft.experience = ($("input[name=exp]:checked") || {}).value || "new"; draft.push = ($("input[name=push]:checked") || {}).value || "steady"; draft.limits = $$("input[name=lim]:checked").map(x => x.value); draft.limitNote = $("#f_note").value.trim(); }
+      if (step === 2) { draft.experience = ($("input[name=exp]:checked") || {}).value || "new"; draft.push = ($("input[name=push]:checked") || {}).value || "steady"; draft.limits = $$("input[name=lim]:checked").map(x => x.value); draft.limitNote = $("#f_note").value.trim(); setScreening(draft, screenRead(app)); }
       if (step === 3) draft.goals = $$("input[name=goal]:checked").map(x => x.value);
       if (step === 4) draft.equipment = $$("input[name=eq]:checked").map(x => x.value);
       if (step === 5) { draft.dayList = $$("input[name=day]:checked").map(x => Number(x.value)); draft.days = draft.dayList.length; draft.minutes = Number($("#f_min").value); if ($("input[name=simp]")) draft.simp = $("input[name=simp]:checked").value === "1"; }
@@ -1145,6 +1185,7 @@
         if (!draft.age || draft.age < 18) return "Please enter your age. This app is for adults 18 and older.";
         if (!draft.heightIn || draft.heightIn < 48) return "Please enter your height.";
         if (!draft.weightLb) return "Please enter your current weight.";
+        if (draft.goalLb && draft.goalLb < healthyLow(draft.heightIn)) return `${draft.goalLb} pounds is under a healthy weight for your height. Try ${healthyLow(draft.heightIn)} or more, or leave it blank and ask your doctor.`;
       }
       if (step === 5 && draft.days < 2) return "Pick at least 2 days. Even 2 short sessions a week make a real difference.";
       return null;
@@ -1157,7 +1198,7 @@
       if (step < 5) return go("#/setup/" + (step + 1));
       const first = !S.profile;
       if (first) { S.settings.simple = !!draft.simp; S.settings.simpleSeen = 1; } delete draft.simp;
-      S.profile = draft; S.plan = Planner.build(draft, S.plan && !first ? S.plan.startDate : todayISO());
+      S.profile = draft; if (!first) dropUntouched(); { const asOf = !first && S.plan && S.plan.asOf; S.plan = Planner.build(draft, S.plan && !first ? S.plan.startDate : todayISO()); if (asOf) S.plan.asOf = asOf; }
       if (first && draft.weightLb) S.weights.push({ date: todayISO(), lb: draft.weightLb });
       delete S.pendingScreen; draft = null; draftDrop(); save();
       if (first) return go("#/ready"); toast("Plan updated."); go("#/today");
@@ -1169,7 +1210,7 @@
     const p = P(), label = nextLabel(), w = planWorkout(p, S.plan, label, week()), all = w.items.concat(w.pullup ? [w.pullup] : []);
     let nx = ""; for (let i = 0; i < 8 && !nx; i++) { const d = new Date(); d.setDate(d.getDate() + i); const iso = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); if (plannedOn(iso)) nx = i === 0 ? "today" : i === 1 ? "tomorrow" : d.toLocaleDateString(S.settings.lang === "es" ? "es" : undefined, { weekday: "long" }); }
     app.innerHTML = `${header(p.name ? `${p.name}, your plan's ready` : "Your plan's ready", "Here's day one", { noGear: true, noLog: true })}
-      ${(p.screening || []).length ? `<div class="banner warn small"><b>Check with your doctor first.</b> You marked something on the health check, so please get their okay before you start. Your plan will be here when you do.</div>` : ""}
+      ${(p.screening || []).length && !p.cleared ? `<div class="banner warn small"><b>Check with your doctor first.</b> You marked something on the health check, so please get their okay before you start. Your plan will be here when you do.</div>` : ""}
       <div class="card glow"><div class="row between"><h2 style="margin:0">Your first workout</h2><span class="small muted">About ${S.plan.minutes || 30} min</span></div>
         <ul class="dayone">${all.map(it => `<li><img loading="lazy" src="${thumb(EX[it.id].videos[0].id)}" alt=""><span><b>${esc(EX[it.id].name)}</b><span class="small muted">${it.sets} sets of ${esc(repsTxt(it))}</span></span></li>`).join("")}</ul>
         <p class="small muted" style="margin:12px 0 0">Every move has a video, and you can swap or skip anything.</p></div>
@@ -1217,7 +1258,7 @@
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}`;
     // On a computer, the week sits under the rings when the workout card is tall, and across the bottom when it isn't.
     const tall = !doneToday && (going || (!brk && isDay && !moveDay));
-    const flagged = screeningFlags(p).length ? `<div class="banner warn"><b>Doctor first.</b> Your health check flagged something worth asking about. Please get clearance before you push hard. <a href="#/legal">Safety info</a></div>` : "";
+    const flagged = careCard() + (screeningFlags(p).length && !p.cleared ? `<div class="banner warn"><b>Doctor first.</b> ${redFlags(p).length ? "One of your health answers needs a doctor's okay before any workout." : "Your health check flagged something worth asking about. Please get your doctor's okay before you push hard."} <span class="row wrap" style="gap:14px;margin-top:8px"><button class="linkbtn small" id="clrok">My doctor cleared me</button><button class="linkbtn small" id="clrfix">Update my health check</button></span></div>` : "");
     if (simple()) app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
       ${approvedCard()}
       ${emailAsk()}
@@ -1251,7 +1292,7 @@
         <div class="lg"><span style="color:var(--red)">Workouts</span><b><i data-cnt>${st.workouts}</i>/${st.tW}</b></div>
         <div class="lg"><span style="color:var(--green)">Active minutes</span><b><i data-cnt>${st.minutes}</i>/${st.tM}</b></div>
         <div class="lg" style="margin:0"><span style="color:var(--blue)">Active days</span><b><i data-cnt>${st.days}</i>/${st.tD}</b></div></div></div>
-        ${phaseBar()}<div class="row between tiny muted" style="margin-top:8px"><span>${streakWeeks()} week streak</span>${lost > 0 ? `<span style="color:var(--green);font-weight:700">${lost} lb down so far</span>` : ""}</div></div>
+        ${phaseBar()}<div class="row between tiny muted" style="margin-top:8px"><span>${streakWeeks()} week streak</span>${lost > 0 && !tooThin(currentWeight()) ? `<span style="color:var(--green);font-weight:700">${lost} lb down so far</span>` : ""}</div></div>
       <div class="tday">${dayCard}</div>
       <div class="card tweek"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a day to log or move a workout.</p></div>
       </div>
@@ -1271,7 +1312,9 @@
         !standalone ? `<div class="card"><h3>Put it on your home screen</h3>${installSteps()}${deferredInstall ? `<button class="btn block" id="inst" style="margin-top:10px">Install app</button>` : ""}</div>` : "",
         !S.community.token ? `<div class="card tight row between"><span class="small">Use it on your phone and your computer. An account keeps them in sync.</span><a class="btn small" href="#/account">Set up</a></div>` : ""])}
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
-    bindMore(); bindFirstWeek(); bindKeep();
+    bindMore(); bindFirstWeek(); bindKeep(); bindCare();
+    if ($("#clrok")) $("#clrok").onclick = () => { if (clearedBy()) render(); };
+    if ($("#clrfix")) $("#clrfix").onclick = () => healthCheckModal();
     if ($("#slog")) $("#slog").onclick = () => logActivity();
     if ($("#sfull")) $("#sfull").onclick = () => setSimple(false, "#/today");
     if ($("#simgo")) $("#simgo").onclick = () => setSimple(true, "#/today");
@@ -1456,6 +1499,7 @@
       return { k, name: TNAME[k] ? TNAME[k][0] : k, ver, val: c.r[k], u: (TNAME[k] || ["", ""])[1], d: prev ? c.r[k] - prev.r[k] : null, when: prev && prev.date }; });
   }
   function checkModal() {
+    if (redFlags(P()).length) return go("#/workout");
     const L = checksList(), last = L[L.length - 1], tests = checkTests(), due = last ? Math.max(0, 56 - daysAgo(last.date)) : 0;
     const res = c => `<ul class="list">${checkCompare(c).map(x => `<li class="row between"><div><b class="small">${x.name}</b>${x.ver ? `<div class="tiny muted">${esc(x.ver)}</div>` : ""}</div><div style="text-align:right"><b>${x.val}${x.u}</b>${x.d === null ? "" : `<div class="tiny" style="color:${x.d > 0 ? "var(--green)" : "var(--muted)"}">${x.d > 0 ? `${x.d}${x.u} more than last time` : x.d === 0 ? "Same as last time" : `${-x.d}${x.u} less than last time`}</div>`}</div></li>`).join("")}</ul>`;
     modal(`<h2>Strength check</h2><p class="small muted">${tests.length === 1 ? "One quick test" : `${tests.length} quick tests`}, every 8 weeks. You're only up against yourself.</p>
@@ -1674,7 +1718,7 @@
     return 5;
   }
   // Serious lifting: every 6th week of the plan is an easy week. Weights drop about 10% so joints and tendons catch up.
-  const easyWeek = (date = todayISO()) => Planner.lifter(P()) && S.plan && S.plan.startDate && Planner.weekNumber(S.plan, new Date(date + "T12:00:00")) % 6 === 0;
+  const easyWeek = (date = todayISO()) => Planner.lifter(P()) && S.plan && S.plan.startDate && weekOn(date) % 6 === 0;
   // My weights: the dumbbells, kettlebells and plates they actually own, so suggestions land on real weights.
   const DB_SIZES = [...Array.from({ length: 21 }, (_, i) => 2.5 * (i + 1)), 8, 12, ...Array.from({ length: 10 }, (_, i) => 55 + i * 5)].sort((a, b) => a - b);
   const KB_SIZES = [5, 8, 10, 13, 15, 18, 20, 25, 26, 30, 35, 40, 44, 45, 50, 53, 60, 62, 70, 80];
@@ -1755,6 +1799,10 @@
     const easyDay = h => !h.ss.pain && (h.feel ? h.feel !== "hard" : h.ss.feel !== "Rough" && !(h.ss.effort >= 8));
     const allTop = h => h.reps.length >= 2 && h.reps.every(r => r >= top);
     const lbs = n => (Math.round(n * 10) / 10) + (n === 1 ? " pound" : " pounds"), heard = `Last time you did ${lbs(W)}.`;
+    // Strength fades faster than people expect, and joints lose it too. After time off, start lighter and build back.
+    const off = daysAgo(last.ss.date);
+    if (off > 21) { const st = stepUp(ex, W), down = Math.max(Math.min(st, W), Math.floor(W * (off > 56 ? 0.5 : 0.8) / st) * st), wks = Math.round(off / 7);
+      return { lb: down, text: `Last time: ${fmt(W)}, about ${wks} weeks ago. Start back around ${fmt(down)} today and see how it feels. It comes back quicker than it did the first time.`, voice: `It's been about ${wks} weeks, so start back around ${lbs(down)} today.` }; }
     if (easyWeek()) { const st = stepUp(ex, W), down = Math.max(st, Math.round(W * 0.9 / st) * st); return { lb: down, text: `${seen} It's your easy week. Every 6th week, drop to about ${fmt(down)} and keep your reps crisp. Your joints and tendons catch up, and you'll come back stronger next week.`, voice: `${heard} It's your easy week, so drop to about ${lbs(down)} today.` }; }
     if (comebackOn()) return { lb: W, text: `${seen} It's your comeback week, so stay at ${fmt(W)} or a little lighter.`, voice: `${heard} It's your comeback week, so stay there or go a little lighter.` };
     if (last.ss.pain) return { lb: W, text: `${seen} You noted pain last time. Stay at ${fmt(W)} or go lighter, and stop if it hurts.`, voice: `${heard} You noted pain last time, so stay there or go lighter, and stop if it hurts.` };
@@ -1797,6 +1845,7 @@
     const h = repHist(it.id, 2), a = h[0]; if (!a || !a.help) return null;
     const nums = String(it.reps).match(/\d+/g) || ["5"], top = Number(nums[1] || nums[0]), rack = it.id.startsWith("rack_") || (P().equipment || []).includes("rackbands");
     const last = `Last time: ${helpName(a.help).toLowerCase()} help, ${a.reps.join(", ")} reps.`;
+    if (daysAgo(a.ss.date) > 21) return { text: `${last} That was a few weeks ago, so use more help today and build back.`, voice: "It's been a few weeks, so use more band help today." };
     const calm = x => !x.ss.pain && (x.feel ? x.feel !== "hard" : calmDay(x.ss));
     if (a.ss.pain || a.feel === "hard") return a.help < 3 ? { text: `${last} That was a tough one, so use a little more help today.`, voice: "Last time was a tough one, so use a little more band help today." } : { text: `${last} That was a tough one, so do fewer reps today and keep them clean.`, voice: "Last time was a tough one, so do fewer reps today and keep them clean." };
     const ready = h.length === 2 && h[1].help === a.help && h.every(x => x.reps.length > 1 && x.reps.every(r => r >= top) && calm(x)) && !comebackOn() && !easyWeek();
@@ -1812,7 +1861,7 @@
   function holdGoal(id, base) {
     if (comebackOn()) return base;
     const h = repHist(id, 2);
-    if (h.length < 2 || h.some(x => x.reps.length < 2 || !calmDay(x.ss))) return base;
+    if (h.length < 2 || daysAgo(h[0].ss.date) > 21 || h.some(x => x.reps.length < 2 || !calmDay(x.ss))) return base;
     const earned = Math.min(...h.map(x => Math.min(...x.reps)));
     if (earned < base) return base;
     return Math.max(base, Math.min(Math.max(base * 3, 60), 120, Math.floor(earned / 5) * 5 + 5));
@@ -1827,7 +1876,7 @@
     const calm = x => x.feel ? !x.ss.pain && x.feel !== "hard" : calmDay(x.ss);
     const top = Number(nums[1] || nums[0]), h1 = repHist(it.id, 1)[0], need = Planner.lifter(p) || (h1 && h1.feel === "easy" && !Planner.cautious(p)) ? 1 : 2;
     const h = repHist(it.id, need);
-    if (h.length < need || h.some(x => x.lb > 0 || x.reps.length < 2 || !x.reps.every(r => r >= top) || !calm(x))) return null;
+    if (h.length < need || daysAgo(h[0].ss.date) > 21 || h.some(x => x.lb > 0 || x.reps.length < 2 || !x.reps.every(r => r >= top) || !calm(x))) return null;
     const no = (S.settings.stepNo || {})[it.id]; if (no != null && strengthCount() - no < 3) return null;
     const four = Planner.lifter(p) || (Planner.drive(p) === "all" && p.experience === "regular");
     const cap = Math.min(four ? 4 : 3, Planner.maxLevel(p, Planner.phaseFor(week())) + (Planner.cautious(p) ? 0 : 1));
@@ -2225,6 +2274,7 @@
     return `Go light, about ${lbTxt(Math.min(lb, last))} lb.`;
   }
   function circuitModal() {
+    if (redFlags(P()).length) return go("#/workout");
     let mins = S.settings.circMins || 20, T = circTimes(mins), st = circPick(T.n);
     if (st.length < 3) return toast("There aren't enough moves that fit your equipment and health answers for a circuit yet.");
     modal(`<div id="cbox"></div>`, (bg, close) => {
@@ -2485,7 +2535,7 @@
   const rolls = () => (P() && P().limits || []).includes("seated");
   const mileMins = () => S.mile ? MILE[Math.min(S.mile.i || 0, MILE.length - 1)] : MILE[0];
   const mileGo = () => !!(S.mile && !S.mile.done);
-  const doctorAsk = p => screeningFlags(p).length ? `<div class="banner warn small"><b>Doctor first.</b> Your health check flagged something. Please get their okay before you start this.</div>` : "";
+  const doctorAsk = p => screeningFlags(p).length && !p.cleared ? `<div class="banner warn small"><b>Doctor first.</b> Your health check flagged something. Please get their okay before you start this.</div>` : "";
   function mileModal() {
     modal(`<div id="mlbox"></div>`, (bg, close) => {
       const draw = () => {
@@ -3498,7 +3548,7 @@
       <button class="btn ghost block" id="qwalk" style="margin-top:8px">It was a walk or cardio instead</button>
       ${date < todayISO() && plannedOn(date) && !S.sessions.some(x => x.date === date) ? `<button class="btn ghost block" id="qshift" style="margin-top:8px">Didn't get to it? Move it to another day</button>` : ""}`, (bg, close) => {
       if ($("#qshift", bg)) $("#qshift", bg).onclick = () => { close(); setTimeout(() => shiftDay(date), 50); };
-      const prev = () => { const d = $("#qd", bg).value || todayISO(); const w = Planner.workout(P(), S.plan, lab, Planner.weekNumber(S.plan, new Date(d + "T12:00:00")));
+      const prev = () => { const d = $("#qd", bg).value || todayISO(); const w = Planner.workout(P(), S.plan, lab, weekOn(d));
         $("#qprev", bg).textContent = w.items.map(i => EX[i.id].name).join(", "); };
       $$("[data-l]", bg).forEach(b => b.onclick = () => { lab = b.dataset.l; $$("[data-l]", bg).forEach(x => x.classList.toggle("on", x === b)); prev(); });
       $("#qd", bg).onchange = prev; prev();
@@ -3506,7 +3556,7 @@
       $("#qwalk", bg).onclick = () => { close(); logActivity($("#qd", bg).value); };
       $("#qsave", bg).onclick = () => {
         const d = $("#qd", bg).value || todayISO(); if (d > todayISO()) return toast("That date hasn't happened yet.");
-        const wk = Planner.weekNumber(S.plan, new Date(d + "T12:00:00")); const w = Planner.workout(P(), S.plan, lab, wk); const f = readFeedback(bg, mins);
+        const wk = weekOn(d); const w = Planner.workout(P(), S.plan, lab, wk); const f = readFeedback(bg, mins);
         const items = w.items.concat(w.pullup ? [w.pullup] : []).map(it => ({ id: it.id, sets: Array.from({ length: it.sets }, () => ({ reps: Number(String(it.time || it.reps).match(/\d+/)?.[0]) || 0, lb: 0 })) }));
         const rec = { id: uid(), type: "strength", date: d, label: lab, week: wk, minutes: f.minutes, effort: f.effort, feel: f.feel, pain: f.pain, notes: "", quick: true, items };
         S.sessions.push(rec); if (S.active && S.active.date === d && S.active.label === lab) S.active = null; save(); close();
@@ -3516,6 +3566,10 @@
     });
   }
 
+  const bmiAt = lb => { const h = Number(P().heightIn) || 0; return h && lb ? lb * 703 / (h * h) : 0; };
+  // Under the healthy range for their height. Nothing cheers for losing more past this point.
+  const tooThin = lb => { const b = bmiAt(lb); return b > 0 && b < 18.5; };
+  const healthyLow = h => Math.ceil(18.5 * h * h / 703);
   function lostLb() { const p = P(); const c = currentWeight(); return p.startLb && c ? Math.round((p.startLb - c) * 10) / 10 : null; }
 
   function afterWorkout(rec, bests = []) {
@@ -3784,7 +3838,7 @@
         <p class="lbl">Difficulty</p>
         <div class="seg" data-set="boost">${boosts.map(([v, l]) => `<button data-v="${v}" class="${t.boost === v ? "on" : ""}">${l}</button>`).join("")}</div>
         <p class="tiny muted">${boostTxt[t.boost]}</p>
-        <label class="check liftsw"><input type="checkbox" id="lifter" ${Planner.lifter(p) ? "checked" : ""} ${Planner.cautious(p) ? "disabled" : ""}><span><b>Serious lifting</b><span class="small muted" style="display:block">${Planner.cautious(p) ? "Your health answers keep this off for now. Once your doctor clears you for heavy lifting, update your health check in Update my info." : "For people who already know their way around the weights. Barbell lifts open up right away, the big lifts go to 4 sets of 6 to 8 reps with 2 to 3 minutes of rest, and the weight goes up as soon as you hit every rep."}</span></span></label>
+        <label class="check liftsw"><input type="checkbox" id="lifter" ${Planner.lifter(p) ? "checked" : ""} ${Planner.cautious(p) ? "disabled" : ""}><span><b>Serious lifting</b><span class="small muted" style="display:block">${Planner.cautious(p) ? (p.screening || []).length ? "Your health answers keep this off for now. If your doctor clears you for heavy lifting, update your health check in Update my info." : "This one stays off with your age or weight. Step it up above adds more when you're ready." : "For people who already know their way around the weights. Barbell lifts open up right away, the big lifts go to 4 sets of 6 to 8 reps with 2 to 3 minutes of rest, and the weight goes up as soon as you hit every rep."}</span></span></label>
         <p class="lbl">Variety</p>
         <div class="row"><button class="btn grow" id="mix">${I.shuffle} Mix it up</button>${t.mix ? `<button class="btn ghost grow" id="unmix">Back to original</button>` : ""}</div>
         <p class="tiny muted" style="margin-bottom:0">${t.mix ? `You're on variation ${t.mix + 1}. ` : ""}Mix it up swaps in different exercises that work the same muscles at your level. Tap it again any time for another set. To change just one exercise, tap Change next to it.</p>`, "card")}
@@ -3811,7 +3865,7 @@
     if ($("#gearday")) $("#gearday").onclick = () => gearDayModal();
     $$("[data-set] [data-v]").forEach(b => b.onclick = () => {
       const k = b.parentElement.dataset.set, v = k === "boost" ? Number(b.dataset.v) : b.dataset.v;
-      if (k === "boost" && v > t.boost && screeningFlags(p).length && !confirm("Your health check flagged something. Has your doctor cleared you to work harder?")) return;
+      if (k === "boost" && v > t.boost && Planner.cautious(p) && !confirm("With your age, weight, or health answers, it's smart to check with your doctor before you push harder. Have they said it's okay?")) return;
       tuneSet(x => { x[k] = v; if (k === "boost") x.at = strengthCount(); });
       toast(k === "routine" ? (v === "ABC" ? "Three workouts in your rotation now." : "Back to two workouts.") : "Difficulty set to " + boosts.find(z => z[0] === v)[1].toLowerCase() + ".");
       render();
@@ -3832,7 +3886,7 @@
       if (v) S.plan.startDate = todayISO();
       save(); toast(v ? "You're on " + Planner.PROGRAMS[v].name + "." : "Back to the plan built for you."); render();
     });
-    if ($("#pstart")) $("#pstart").onchange = e => { if (!e.target.value) return; S.plan.startDate = e.target.value; tuneSet(() => {}); toast("Start date saved."); render(); };
+    if ($("#pstart")) $("#pstart").onchange = e => { if (!e.target.value) return; S.plan.startDate = e.target.value; S.plan.asOf = todayISO(); tuneSet(() => {}); toast("Start date saved."); render(); };
     if ($("#mywts")) $("#mywts").onclick = () => myWeightsModal();
     if ($("#gearshake")) $("#gearshake").onclick = () => { if (!activeSafe()) return; tuneSet(x => { x.gearShake = (x.gearShake || 0) + 1; }); S.active = null; save(); toast("A whole new set of exercises is in. Watch the demos before you start."); render(); };
     if ($("#gearback")) $("#gearback").onclick = () => { if (!activeSafe()) return; tuneSet(x => { x.gearShake = 0; }); S.active = null; save(); toast("Back to this block's original exercises."); render(); };
@@ -5196,8 +5250,17 @@
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.dataset && d.dataset.fold) { try { sessionStorage.setItem("fold_" + d.dataset.fold, d.open ? "1" : "0"); } catch (x) { } } }, true);
   function logWeight() {
     const cur = currentWeight();
-    modal(`<h2>Log weight</h2><div class="twocol"><label class="field"><span>Weight (lb)</span><input type="number" id="wv" inputmode="decimal" min="70" max="1200" value="${cur || ""}"></label><label class="field"><span>Date</span><input type="date" id="wd" value="${todayISO()}" max="${todayISO()}"></label></div><button class="btn primary block" id="ws">Save</button>`, (bg, close) => {
-      $("#ws", bg).onclick = () => { const lb = Number($("#wv", bg).value); if (!lb) return toast("Enter a weight."); const d = $("#wd", bg).value || todayISO(); S.weights = S.weights.filter(x => x.date !== d).concat({ date: d, lb }); save(); close(); render(); };
+    const past = S.weights.filter(x => x && x.lb).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 20), now = () => Date.now() + (S.skew || 0);
+    modal(`<h2>Log weight</h2><div class="twocol"><label class="field"><span>Weight (lb)</span><input type="number" id="wv" inputmode="decimal" min="70" max="1200" value="${cur || ""}"></label><label class="field"><span>Date</span><input type="date" id="wd" value="${todayISO()}" max="${todayISO()}"></label></div><button class="btn primary block" id="ws">Save</button>
+      ${past.length ? `<details class="tips" style="margin-top:12px"><summary>Past weigh ins</summary><div class="in"><ul class="list">${past.map(x => `<li class="row between"><span class="small">${fmtDate(x.date)}: ${x.lb} lb</span><button class="btn small ghost" data-wdel="${x.date}">Delete</button></li>`).join("")}</ul></div></details>` : ""}`, (bg, close) => {
+      $("#ws", bg).onclick = () => {
+        const lb = Math.round(Number($("#wv", bg).value) * 10) / 10, d = $("#wd", bg).value || todayISO(); if (!lb) return toast("Enter a weight.");
+        if (lb < 70 || lb > 1200) return toast("That number looks off. Check it and try again.");
+        const near = S.weights.filter(x => x && x.lb && x.date !== d).sort((a, b) => Math.abs(dayGap(a.date, d)) - Math.abs(dayGap(b.date, d)))[0];
+        if (near && Math.abs(lb - near.lb) > near.lb * 0.1 && !confirm(`Is ${lb} right? You had ${near.lb} on ${fmtDate(near.date)}.`)) return;
+        S.weights = S.weights.filter(x => x.date !== d).concat({ date: d, lb, at: now() }); trimBadges(); save(); close(); render();
+      };
+      $$("[data-wdel]", bg).forEach(b => b.onclick = () => { const d = b.dataset.wdel; if (!confirm(`Delete your weigh in from ${fmtDate(d)}?`)) return; S.weights = S.weights.filter(x => x.date !== d); S.deleted = [...(S.deleted || []), `w|${d}|${now()}`]; trimBadges(); save(); close(); render(); });
     });
   }
   // One place to log anything, from the top of every main page.
@@ -5538,7 +5601,9 @@
     const head = DIETS[dietKey()][1].filter(macShown), keys = (head.length ? head : MACS.map(m => m[0]).filter(macShown)).slice(0, 2);
     const avg = k => logged.reduce((s, d) => s + tots[d][k], 0) / (logged.length || 1);
     const md = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }), later = dayAdd(end, 7);
-    const hits = k => { const goal = Number(g[k]) || 0; return goal ? logged.filter(d => LIMIT.includes(k) ? tots[d][k] <= goal : tots[d][k] >= goal).length : null; };
+    const hits = k => { const goal = Number(g[k]) || 0; return goal ? logged.filter(d => k === "cal" ? tots[d].cal <= goal && tots[d].cal >= Math.min(goal, calFloor()) * 0.6 : LIMIT.includes(k) ? tots[d][k] <= goal : tots[d][k] >= goal).length : null; };
+    // Under about 800 calories usually means a meal didn't get logged. If it keeps happening, say something kind.
+    const lowDays = logged.filter(d => d < today && tots[d].cal > 0 && tots[d].cal < 800).length;
     const counts = {}; all.filter(e => days.includes(e.date)).forEach(e => { const n = e.name.trim(); counts[n] = (counts[n] || 0) + 1; });
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
     app.innerHTML = `${header("Food log", end === today ? "This week" : md(days[0]) + " to " + md(end))}
@@ -5550,6 +5615,7 @@
         ${keys.map(k => { const h = hits(k); return `<div class="wtile"><span>Avg ${esc(k === "cal" ? "calories" : MAC[k][1].toLowerCase())}</span><b>${macTxt(k, avg(k))}</b>${h != null ? `<small>${LIMIT.includes(k) ? "At or under" : "Hit"} goal ${h} of ${logged.length} ${logged.length === 1 ? "day" : "days"}</small>` : `<small>per logged day</small>`}</div>`; }).join("")}
       </div>
       ${keys.map(k => `<div class="card"><h3 style="margin:0 0 4px">${esc(MAC[k][1])}</h3>${weekChart(days, tots, k, Number(g[k]) || 0)}</div>`).join("")}
+      ${lowDays >= 3 ? `<div class="card"><h3>Did everything get logged?</h3><p class="small" style="margin:0">${lowDays} of these days came in under 800 calories. If a few meals didn't make it in here, no problem. If that's all you ate, your body needs more than that to heal, keep its muscle, and give you energy. Please talk with your doctor before eating that little.</p></div>` : ""}
       <div class="card"><h3 style="margin:0 0 6px">Day by day</h3><ul class="list wdays">${days.slice().reverse().map(d => `<li><a href="#/foodlog/${d}" class="fentry"><span class="grow"><b class="small">${esc(foodDay(d))}</b><span class="tiny muted">${tots[d] ? all.filter(e => e.date === d).length + " foods" : "Nothing logged"}</span></span>${tots[d] ? `<span class="fnum">${keys.map((k, i) => i ? `<small>${macTxt(k, tots[d][k])} ${k === "cal" ? "cal" : MAC[k][1].toLowerCase()}</small>` : `<b>${macTxt(k, tots[d][k])}${k === "cal" ? " cal" : ""}</b>`).join("")}</span>` : ""}<span class="chev" aria-hidden="true"></span></a></li>`).join("")}</ul></div>
       ${top.length ? `<div class="card"><h3 style="margin:0 0 6px">Most logged this week</h3><ul class="list">${top.map(([n, c]) => `<li class="row between"><span class="small">${esc(n)}</span><span class="tiny muted">${c} ${c === 1 ? "time" : "times"}</span></li>`).join("")}</ul></div>` : ""}
       <p class="tiny muted">Averages only count days with food logged. Tap any day to see it.</p>`}`;
@@ -5650,26 +5716,33 @@
   }
 
   // A starting point for calories and protein from what they've already told us. Never saved until they tap Save.
-  function goalIdea() {
+  const NOLOSE = "Your body needs steady fuel right now, so this isn't the time to cut back.";
+  function goalIdea(diet = dietKey()) {
     const p = P() || {}, lb = currentWeight(), rest = restingPerDay(); if (!lb || !rest) return null;
+    const scr = p.screening || [], b = bmiAt(lb), kidney = scr.includes(SCREEN[3]);
+    if (scr.includes(SCREEN[6])) return { ask: `${NOLOSE} Ask your doctor or midwife how much to eat, especially if you're pregnant or nursing. You can type their numbers in below.` };
+    if (tooThin(lb)) return { ask: "Your weight is on the low side for your height, so we won't suggest a number for losing. Please ask your doctor how much to eat. Most people in your spot need more, not less." };
     const days = Number((S.plan || {}).strengthDays || 0) + Number((S.plan || {}).moveDays || 0);
     const keep = Math.round(rest * Math.min(1.5, 1.2 + 0.05 * days) / 10) * 10;
-    const lose = !S.settings.keep && ((p.goals || []).includes("lose") || !(p.goals || []).length);
-    const floor = p.sex === "male" ? 1500 : p.sex === "female" ? 1200 : 1400;
+    const floor = calFloor();
+    // Losing only comes up when there's something healthy to lose. Past 65, a few extra pounds are protective.
+    const lose = !S.settings.keep && ((p.goals || []).includes("weight") || !(p.goals || []).length) && keep - floor >= 100 && !(b && b < (Number(p.age) >= 65 ? 23 : 20));
     const cut = Math.min(500, Math.round(keep * 0.2));
     const cal = lose ? Math.max(floor, Math.round((keep - cut) / 10) * 10) : keep;
     // Protein from a reference weight, so people with a lot to lose don't get a number nobody could eat.
     const h = Number(p.heightIn) || 0, healthy = h ? 25 * h * h / 703 : 0;
     const ref = healthy && lb > healthy ? healthy + 0.4 * (lb - healthy) : lb * (healthy ? 1 : 0.8);
-    const prot = Math.round(ref * 0.7 / 5) * 5;
-    const extra = dietKey() === "keto" ? { net: 25 } : dietKey() === "lowcarb" ? { net: 100 } : {};
+    // Too much protein can be hard on kidneys that are already struggling, and that box covers kidney disease.
+    const prot = kidney ? 0 : Math.round(ref * 0.7 / 5) * 5;
+    const extra = diet === "keto" ? { net: 25 } : diet === "lowcarb" ? { net: 100 } : diet === "heart" ? { na: 2300 } : diet === "diabetes" ? { fib: p.sex === "male" ? 30 : 25 } : {};
     return { keep, cal, prot, lose, perWeek: lose ? Math.round((keep - cal) * 7 / 3500 * 10) / 10 : 0, extra, guessed: !h || !Number(p.age) };
   }
+  const calFloor = () => { const x = (P() || {}).sex; return x === "male" ? 1500 : x === "female" ? 1200 : 1400; };
   function foodSettings(help) {
     const g = S.settings.macGoal || {}, hide = new Set(S.settings.hideMac || []);
     modal(`<h2>Numbers and goals</h2>
       <label class="field"><span>How I'm eating</span><select id="fdiet">${Object.entries(DIETS).map(([k, d]) => `<option value="${k}" ${dietKey() === k ? "selected" : ""}>${d[0]}</option>`).join("")}</select></label>
-      <p class="tiny muted">This picks which numbers show up big at the top. Menu help uses it too.</p>
+      <p class="tiny muted">This picks which numbers show up big at the top. Menu help uses it too.</p><div id="dietw"></div>
       <p class="lbl">Show these</p>${MACS.map(([k, l]) => `<label class="check"><input type="checkbox" data-mshow="${k}" ${hide.has(k) ? "" : "checked"}><span>${l}</span></label>`).join("")}
       <div class="row between" style="align-items:center;margin-top:14px"><p class="lbl" style="margin:0">Daily goals (optional)</p><button class="btn small" id="ghelp">${I.bolt} Help me pick</button></div>
       <div id="gidea"></div>
@@ -5677,22 +5750,27 @@
       <div class="twocol">${MACS.map(([k, l, u]) => `<label class="field"><span>${l}${u ? " (" + u + ")" : ""}</span><input type="number" min="0" inputmode="numeric" data-mgoal="${k}" value="${g[k] || ""}"></label>`).join("")}</div>
       <button class="btn primary block" id="fsave">Save</button>`, (bg, close) => {
       const showIdea = () => {
-        const x = goalIdea(), box = $("#gidea", bg);
+        const dk = $("#fdiet", bg).value, x = goalIdea(dk), box = $("#gidea", bg);
         if (!x) { box.innerHTML = `<div class="banner info small">Add your weight first, on the Progress page, and this can suggest a starting point.</div>`; return; }
+        if (x.ask) { box.innerHTML = `<div class="banner info small">${esc(x.ask)}</div>`; return; }
         const n = v => Number(v).toLocaleString();
-        box.innerHTML = `<div class="gidea"><p class="small" style="margin:0">${x.lose ? `About <b>${n(x.keep)}</b> calories a day keeps you where you are. <b>${n(x.cal)}</b> a day aims for about ${x.perWeek} ${x.perWeek === 1 ? "pound" : "pounds"} a week, which is a pace you can keep.` : `About <b>${n(x.cal)}</b> calories a day keeps you where you are while you get stronger.`} <b>${x.prot} g</b> of protein a day helps you hold on to muscle${x.lose ? " while you lose" : ""}.${x.extra.net ? ` For ${DIETS[dietKey()][0].toLowerCase()}, keep net carbs under <b>${x.extra.net} g</b>.` : ""}</p>
+        box.innerHTML = `<div class="gidea"><p class="small" style="margin:0">${x.lose ? `About <b>${n(x.keep)}</b> calories a day keeps you where you are. <b>${n(x.cal)}</b> a day aims for about ${x.perWeek} ${x.perWeek === 1 ? "pound" : "pounds"} a week, which is a pace you can keep.` : `About <b>${n(x.cal)}</b> calories a day keeps you where you are while you get stronger.`} ${x.prot ? `<b>${x.prot} g</b> of protein a day helps you hold on to muscle${x.lose ? " while you lose" : ""}.` : "Your health check mentions diabetes, kidney, or lung disease, so ask your doctor how much protein is right for you before you set a number."}${x.extra.net ? ` For ${DIETS[dk][0].toLowerCase()}, keep net carbs under <b>${x.extra.net} g</b>.` : ""}${x.extra.na ? ` For your heart, stay under <b>${n(x.extra.na)} mg</b> of sodium. Many doctors want 1,500.` : ""}${x.extra.fib ? ` Aim for about <b>${x.extra.fib} g</b> of fiber. Ask your care team for your carb number, since it's different for everybody.` : ""}</p>
           <p class="tiny muted" style="margin:6px 0 0">${x.guessed ? "Add your height and age in Update my info for a closer number. " : ""}This is a starting point from your weight${x.guessed ? "" : ", height, and age"} and how often you work out. Check with your doctor, especially with diabetes, kidney disease, pregnancy, or medicine that's affected by what you eat. Adjust after 2 or 3 weeks based on how you feel and what the scale does.</p>
           <button class="btn small primary" id="guse" style="margin-top:8px">Use these</button></div>`;
         $("#guse", bg).onclick = () => {
           const set = (k, v) => { const i = $(`[data-mgoal="${k}"]`, bg); if (i) i.value = v; const c = $(`[data-mshow="${k}"]`, bg); if (c) c.checked = true; };
-          set("cal", x.cal); set("p", x.prot); Object.entries(x.extra).forEach(([k, v]) => set(k, v));
+          set("cal", x.cal); if (x.prot) set("p", x.prot); Object.entries(x.extra).forEach(([k, v]) => set(k, v));
           toast("Filled in. Tap Save to keep them.");
           const sv = $("#fsave", bg); if (sv) sv.scrollIntoView({ block: "center", behavior: "smooth" });
         };
       };
+      const dietWarn = () => { $("#dietw", bg).innerHTML = ["keto", "lowcarb"].includes($("#fdiet", bg).value) ? `<div class="banner warn small">If you take insulin, other diabetes medicine, or blood pressure medicine, talk with your doctor before you cut carbs. Your dose may need to change. Check with them first if you're pregnant or have kidney disease, too.</div>` : ""; };
+      $("#fdiet", bg).onchange = () => { dietWarn(); if ($("#gidea", bg).innerHTML) showIdea(); }; dietWarn();
       $("#ghelp", bg).onclick = showIdea;
       if (help) { showIdea(); setTimeout(() => { const b = $("#gidea", bg); if (b) b.scrollIntoView({ block: "center" }); }, 80); }
       $("#fsave", bg).onclick = () => {
+        const wants = Math.round(Number(($('[data-mgoal="cal"]', bg) || {}).value) || 0);
+        if (wants && wants < calFloor() && wants !== g.cal && !confirm(`${wants.toLocaleString()} calories a day is lower than most people should go without a doctor's help. Keep it only if your doctor or dietitian gave you that number. Is that the case?`)) return;
         S.settings.diet = $("#fdiet", bg).value;
         S.settings.hideMac = $$("[data-mshow]", bg).filter(x => !x.checked).map(x => x.dataset.mshow);
         const goal = {}; $$("[data-mgoal]", bg).forEach(x => { const v = Math.max(0, Math.round(Number(x.value) || 0)); if (v) goal[x.dataset.mgoal] = v; });
@@ -6702,6 +6780,35 @@
   }
   const healthList = () => (S.health || []).filter(m => !(S.deleted || []).includes(m.id)).sort((a, b) => a.date < b.date ? -1 : 1);
   const HEALTH = [["sys", "Blood pressure", m => `${m.sys}/${m.dia}`], ["a1c", "A1C", m => `${m.a1c}%`], ["rhr", "Resting pulse", m => `${m.rhr} bpm`]];
+  // What to do about a reading that shouldn't wait. The lines are the American Heart Association's for blood pressure over 180/120.
+  function healthNotes(m) {
+    const out = [];
+    if (m.sys >= 180 || m.dia >= 120) out.push({ stop: 1, t: `${m.sys} over ${m.dia} is very high`, b: "Sit quietly for five minutes, then check it again. If it's still that high and you feel okay, call your doctor today. Skip your workout until you've talked with them.", e: "Call 911 right away, and don't wait for it to come down, if you have chest pain, trouble breathing, back pain, numbness, weakness, a change in your vision, or trouble speaking." });
+    else if (m.sys && m.sys < 90) out.push({ t: `${m.sys} over ${m.dia} is on the low side`, b: "Sit down and check it again in a few minutes. Low is normal for some people. Call your doctor today if it's new for you, if you feel dizzy, weak, or lightheaded, or if you take blood pressure medicine.", e: "Call 911 if you faint, get confused, or have chest pain." });
+    if (m.rhr >= 120) out.push({ stop: 1, t: `${m.rhr} is a fast resting pulse`, b: "Rest for a few minutes and check it again. If it's still that fast, call your doctor today, and skip your workout until you've talked with them.", e: "Call 911 if you faint or have chest pain or trouble breathing." });
+    else if (m.rhr > 100) out.push({ t: `${m.rhr} is a little fast`, b: "Coffee, stress, or just moving around can do that. If your resting pulse is often over 100, let your doctor know." });
+    else if (m.rhr && m.rhr < 40) out.push({ t: `${m.rhr} is a slow resting pulse`, b: "Count it again to be sure. If it's right, and your doctor hasn't told you that's normal for you, call them today.", e: "Call 911 if you faint or have chest pain or trouble breathing." });
+    if (m.a1c >= 9) out.push({ t: `An A1C of ${m.a1c} is worth a call`, b: "It means your blood sugar has been running high. Let your doctor know soon so they can help you bring it down. Please don't change your medicine on your own." });
+    return out;
+  }
+  const noteHTML = n => `<div class="hnote" style="margin-bottom:14px"><h2 style="margin-bottom:6px">${esc(n.t)}</h2>${n.e ? `<div class="banner stop small">${esc(n.e)}</div>` : ""}<p style="margin:0">${esc(n.b)}</p></div>`;
+  // One careful word near the top of Today when their own numbers call for it. It goes away once they've seen it.
+  const heartFlag = () => [0, 5].some(i => (P().screening || []).includes(SCREEN[i]));
+  function careNote() {
+    const t = todayISO(), h = healthList().filter(m => m.date === t).pop(), bad = h && healthNotes(h).find(n => n.stop);
+    if (bad) return { k: "h" + h.id, stop: 1, t: bad.t, b: bad.b, e: bad.e };
+    const w = S.weights.filter(x => x && x.lb).sort((a, b) => a.date < b.date ? -1 : 1), a = w[w.length - 1]; if (!a || daysAgo(a.date) > 14) return null;
+    const wk = w.filter(x => x !== a && dayGap(x.date, a.date) <= 7), low = Math.min(...wk.map(x => x.lb));
+    if (wk.length && heartFlag() && a.lb - low >= 5) return { k: "g" + a.date, t: `Up ${Math.round((a.lb - low) * 10) / 10} pounds in a week`, b: "A lot of the time that's salt or water. But if you have heart failure, or your doctor told you to watch for sudden weight gain, call them today, especially if you're swelling or short of breath." };
+    if (tooThin(a.lb) && w.length > 1) return { k: "t" + a.date, t: "Your weight is on the low side for your height", b: "Please hold off on losing any more, eat a little more at each meal, and talk with your doctor about what's healthy for you. If food or the scale has been weighing on your mind, tell somebody you trust. You don't have to sort that out by yourself." };
+    const from = w.filter(x => dayGap(x.date, a.date) <= 28), f = from[0], wks = f ? dayGap(f.date, a.date) / 7 : 0, pct = wks ? (f.lb - a.lb) / f.lb * 100 / wks : 0;
+    if (from.length >= 3 && wks >= 2 && pct > (dayGap(w[0].date, a.date) < 28 ? 2 : 1.5)) return { k: "f" + a.date, t: "That's coming off fast", b: `You're down ${Math.round((f.lb - a.lb) * 10) / 10} pounds in about ${Math.round(wks)} weeks. Losing that fast can cost you muscle. Make sure you're eating enough, get protein at every meal, and keep up your strength workouts. Tell your doctor how fast it's going, especially if you take medicine for diabetes, blood pressure, or weight loss, or you weren't trying to lose.` };
+    return null;
+  }
+  const dayGap = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+  function careCard() { const n = careNote(); if (!n || S.settings.careSeen === n.k) return "";
+    return `<div class="card" id="carec"><h3>${esc(n.t)}</h3>${n.e ? `<div class="banner stop small">${esc(n.e)}</div>` : ""}<p class="small">${esc(n.b)}</p><button class="btn small" id="careok">Okay, I've read this</button></div>`; }
+  function bindCare() { if ($("#careok")) $("#careok").onclick = () => { S.settings.careSeen = careNote().k; save(); $("#carec").remove(); }; }
   function healthCard() {
     const list = healthList(), firstOf = k => list.find(m => m[k]), lastOf = k => [...list].reverse().find(m => m[k]);
     if (!list.length) return `<div class="card tight"><div class="row between" style="gap:10px"><div class="grow"><b class="small">Doctor numbers</b><div class="tiny muted">Blood pressure, A1C, and resting pulse. Only you can see these.</div></div><button class="btn small" id="addh">${I.plus} Add</button></div>
@@ -6725,11 +6832,12 @@
       $("#hs", bg).onclick = () => {
         const num = id => Number($(id, bg).value) || 0, m = { id: uid(), date: $("#hd", bg).value || todayISO() };
         const sys = num("#hsys"), dia = num("#hdia"), a1c = num("#ha1c"), rhr = num("#hrhr");
-        if (sys || dia) { if (!(sys >= 70 && sys <= 260 && dia >= 40 && dia <= 160 && sys > dia)) return toast("Check the blood pressure. Enter both numbers, top one first."); m.sys = Math.round(sys); m.dia = Math.round(dia); }
+        if (sys || dia) { if (!(sys >= 50 && sys <= 300 && dia >= 20 && dia <= 200 && sys > dia)) return toast("Check the blood pressure. Enter both numbers, top one first."); m.sys = Math.round(sys); m.dia = Math.round(dia); }
         if (a1c) { if (a1c < 3 || a1c > 20) return toast("A1C is usually between 4 and 14."); m.a1c = Math.round(a1c * 10) / 10; }
         if (rhr) { if (rhr < 30 || rhr > 200) return toast("Check the heart rate. It's beats in one minute."); m.rhr = Math.round(rhr); }
         if (!m.sys && !m.a1c && !m.rhr) return toast("Enter at least one number.");
-        S.health = (S.health || []).concat(m); save(); close(); toast("Saved."); render();
+        S.health = (S.health || []).concat(m); save(); close(); render();
+        const n = daysAgo(m.date) <= 2 ? healthNotes(m) : []; if (!n.length) toast("Saved."); else modal(`${n.map(noteHTML).join("")}<button class="btn primary block" data-close>Okay</button>`);
       };
       $$("[data-hdel]", bg).forEach(b => b.onclick = () => { if (!confirm("Delete this entry?")) return; const id = b.dataset.hdel; S.health = (S.health || []).filter(m => m.id !== id); S.deleted = [...(S.deleted || []), id]; save(); close(); render(); });
     });
@@ -7198,16 +7306,18 @@
       const day = Math.round((new Date(todayISO() + "T12:00:00") - new Date(S.comeback.start + "T12:00:00")) / 864e5) + 1;
       return `<div class="card comeback"><div class="vlabel">Comeback week, day ${Math.min(7, day)} of 7</div><h3>Easing back in</h3><p class="small">Every exercise is 2 sets this week, with easier versions where your plan has them. Rest as long as you need. The goal is to finish feeling like you could do more.</p><button class="btn small ghost" id="cbend">I'm ready for my full plan</button></div>`;
     }
-    const gap = daysAway(), lb = lastBreak();
-    const lastDay = [...S.sessions, ...S.activities].map(x => x.date).sort().pop();
+    // Somebody who kept walking still needs to ease back into strength workouts.
+    const lifts = liftDays().sort(), noLift = lifts.length ? daysAgo(lifts[lifts.length - 1]) : 0, walked = noLift >= 14 && noLift > daysAway();
+    const gap = walked ? noLift : daysAway(), lb = lastBreak();
+    const lastDay = walked ? lifts[lifts.length - 1] : [...S.sessions, ...S.activities].map(x => x.date).sort().pop();
     const justBack = lb && lb.until < todayISO() && daysAgo(lb.until) <= 3 && daysAgo(lb.from) - daysAgo(lb.until) >= 2 && gap >= 3;
     if ((gap < 7 && !justBack) || !S.plan || (S.comeback && S.comeback.declined === lastDay)) return "";
-    return `<div class="card comeback glow"><div class="vlabel">Welcome back</div><h3>It's been ${gap} days. Let's ease in.</h3>${daveCard("comeback")}<p class="small">Jumping right back to where you left off is how people get sore, discouraged, or hurt. A comeback week gives you 2 sets of everything and easier versions, then you're back on your full plan.</p>
+    return `<div class="card comeback glow"><div class="vlabel">Welcome back</div><h3>It's been ${gap} days${walked ? " since your last strength workout" : ""}. Let's ease in.</h3>${daveCard("comeback")}<p class="small">Jumping right back to where you left off is how people get sore, discouraged, or hurt. A comeback week gives you 2 sets of everything and easier versions, then you're back on your full plan.</p>
       <div class="row"><button class="btn primary grow" id="cbgo">Start my comeback week</button><button class="btn ghost" id="cbno">No thanks</button></div></div>`;
   }
   function bindComeback() {
     if ($("#cbgo")) $("#cbgo").onclick = () => { S.comeback = { start: todayISO(), until: isoOf(new Date(Date.now() + 6 * 864e5)) }; if (S.active && !S.active.items.some(it => it.sets.some(s => s.done))) S.active = null; save(); toast("Comeback week is on. Today's workout is lighter."); render(); };
-    if ($("#cbno")) $("#cbno").onclick = () => { S.comeback = { declined: [...S.sessions, ...S.activities].map(x => x.date).sort().pop() }; save(); render(); };
+    if ($("#cbno")) $("#cbno").onclick = () => { { const l = liftDays().sort().pop(), walked = l && daysAgo(l) >= 14 && daysAgo(l) > daysAway(); S.comeback = { declined: walked ? l : [...S.sessions, ...S.activities].map(x => x.date).sort().pop() }; } save(); render(); };
     if ($("#cbend")) $("#cbend").onclick = () => { S.comeback = null; if (S.active && !S.active.items.some(it => it.sets.some(s => s.done))) S.active = null; save(); toast("Back on your full plan."); render(); };
   }
 
@@ -7275,7 +7385,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 112</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 113</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -7315,6 +7425,9 @@
     S.sleep = union(o.sleep, n.sleep, "date", false).sort((x, y) => x.date < y.date ? -1 : 1);
     S.deleted = [...del].slice(-1000);
     S.badges = [...new Set([...(S.badges || []), ...(remote.badges || [])])];
+    // Deleted weigh ins are remembered by day and time, so logging that day again still works.
+    const wdel = {}; S.deleted.forEach(x => { const m = /^w\|(\d{4}-\d\d-\d\d)\|(\d+)$/.exec(x); if (m) wdel[m[1]] = Math.max(wdel[m[1]] || 0, Number(m[2])); });
+    S.weights = S.weights.filter(x => !(wdel[x.date] >= Math.max(x.at || 0, x._u || 0)));
     const mine = Object.assign({}, S.keyAt || {}), theirs = remote.keyAt || {};
     STAMPED.forEach(k => {
       const a = mine[k] || 0, b = theirs[k] || 0;
@@ -7325,6 +7438,7 @@
     });
     S.keyAt = {}; STAMPED.forEach(k => { const t = Math.max(mine[k] || 0, theirs[k] || 0); if (t) S.keyAt[k] = t; });
     S.settings = Object.assign(blank().settings, S.settings || {});
+    if (S.profile) trimBadges();
     if (newer) S.changedAt = remoteAt;
   }
 
@@ -7761,7 +7875,7 @@
 
   // ---------- Boot ----------
   applyTheme();
-  if (S.plan && S.profile) { const fresh = Planner.build(S.profile, S.plan.startDate); S.plan = Object.assign(fresh, { startDate: S.plan.startDate }); }
+  if (S.plan && S.profile) { const fresh = Planner.build(S.profile, S.plan.startDate); S.plan = Object.assign(fresh, { startDate: S.plan.startDate, ...(S.plan.asOf ? { asOf: S.plan.asOf } : {}) }); }
   if (S.profile && S.plan) saveOld();
   render();
   // The year of devotionals is the biggest file, so it loads after the first screen is up, then fills in.
