@@ -85,8 +85,9 @@ export default function Documents() {
     reload()
   }
 
-  const Item = ({ d, admin }) => (
-    <div className="p-card">
+  // A plain function, not a component made inside this one, so the reason box keeps its text and focus while typing.
+  const item = ({ d, admin }) => (
+    <div className="p-card" key={d.id}>
       <div className="p-item-head">
         <h3>{d.title}</h3>
         <span className="p-badges">
@@ -122,7 +123,7 @@ export default function Documents() {
       {me.isAdmin && pending.length > 0 && (
         <section className="p-section">
           <h2 className="p-section-title">Waiting for your approval ({pending.length})</h2>
-          <div className="p-list">{pending.map((d) => <Item key={d.id} d={d} admin />)}</div>
+          <div className="p-list">{pending.map((d) => item({ d, admin: true }))}</div>
         </section>
       )}
       <div className="p-toolbar">
@@ -133,7 +134,7 @@ export default function Documents() {
       </div>
       <Notice tone="error">{error}</Notice>
       {loading ? <p className="p-muted">Loading...</p> : shown.length === 0 ? <Empty>No documents in this folder yet.</Empty> : (
-        <div className="p-list">{shown.filter((d) => !(me.isAdmin && d.status === 'pending')).map((d) => <Item key={d.id} d={d} />)}</div>
+        <div className="p-list">{shown.filter((d) => !(me.isAdmin && d.status === 'pending')).map((d) => item({ d }))}</div>
       )}
     </>
   )
