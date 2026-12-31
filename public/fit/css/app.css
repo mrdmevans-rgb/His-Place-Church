@@ -1680,3 +1680,4 @@ html.simple .next .mini { display: none; }
 :root[data-theme="light"] .logbtn { color: #fff; }
 :root[data-theme="light"] .daypick button.on { color: var(--greentext); }
 @media (max-width: 480px) { .card.tight.row.between { flex-wrap: wrap; } .card.tight.row.between > .grow { flex: 1 1 9.5rem; } }
+@media (max-width: 480px) { .cstat { gap: 8px; } .cstat .btn.small { padding-left: 9px; padding-right: 9px; } } @media (max-width: 365px) { .cstat img { width: 48px; height: 34px; } .cstat b { font-size: .84rem; } }
