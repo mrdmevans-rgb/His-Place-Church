@@ -860,6 +860,21 @@ check('a new message after a delete shows up', lambda: sql("select body from pub
 check('the member can still reply after a delete', lambda: sql("insert into public.direct_messages (recipient, body) values (%s, 'Thanks')", (WORSHIP,), as_user=MEM), 'ok')
 check('messages still cannot be deleted outright', lambda: sql("delete from public.direct_messages where recipient = %s", (MEM,), as_user=MEM), 'denied')
 
+
+# ---------------- member song list (0050) ----------------
+sql("insert into public.songs (title, artist, notes, created_by) values ('Test Song', 'Test Artist', 'team only note', %s)", (WORSHIP,), as_user=WORSHIP)
+YT = 'https://www.youtube.com/watch?v=abcdefghijk'
+check('a leader can add a YouTube link', lambda: sql("update public.songs set youtube_url = %s where title = 'Test Song'", (YT,), as_user=WORSHIP), lambda n: n == 1)
+check('a link that is not YouTube is refused', lambda: sql("update public.songs set youtube_url = 'https://example.com/watch?v=abcdefghijk' where title = 'Test Song'", as_user=WORSHIP), 'denied')
+check('a script link is refused', lambda: sql("update public.songs set youtube_url = 'javascript:alert(1)' where title = 'Test Song'", as_user=WORSHIP), 'denied')
+check('a member can see the song list', lambda: sql("select title, artist, youtube_url from public.member_songs() where title = 'Test Song'", as_user=MEM), lambda r: r == [('Test Song', 'Test Artist', YT)])
+check('the member list leaves out notes, keys and charts', lambda: sql("select * from public.member_songs() limit 1", as_user=MEM) and [d.name for d in conn.execute("select * from public.member_songs() limit 0").description], lambda c: c == ['id', 'title', 'artist', 'youtube_url'])
+check('members still cannot read the songs table', lambda: sql("select count(*) from public.songs", as_user=MEM), lambda r: r[0][0] == 0)
+check('members cannot change songs', lambda: sql("update public.songs set youtube_url = '' where title = 'Test Song'", as_user=MEM), 'denied')
+check('an applicant gets no songs', lambda: sql("select count(*) from public.member_songs()", as_user=APPL), lambda r: r[0][0] == 0)
+check('an inactive account gets no songs', lambda: sql("select count(*) from public.member_songs()", as_user=OFF), lambda r: r[0][0] == 0)
+check('anon cannot ask for the song list', lambda: sql("select count(*) from public.member_songs()", anon=True), 'denied')
+
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail else ''))

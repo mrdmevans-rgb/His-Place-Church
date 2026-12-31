@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase, FILE_BUCKET, TEAMS, teamLabel, friendlyError } from '../supabase'
 import { Badge, Collection, fmtDate, fmtDateTime, useMe, usePeople, daysUntil, Notice } from '../ui'
+import { cleanYouTube, youTubeId } from '../youtube'
 
 const teamOptions = TEAMS
 const withTeam = (t) => (t ? <Badge>{teamLabel(t)}</Badge> : <Badge>Everyone</Badge>)
@@ -126,7 +127,7 @@ export function Songs() {
     <Collection
       table="songs"
       title="Song library"
-      intro="Keys, tempos, CCLI numbers, and chord charts for the worship team."
+      intro="Keys, tempos, CCLI numbers, and chord charts for the worship team. Members see the title, artist, and YouTube video for each song on their Worship songs page."
       addLabel="Add a song"
       order="title"
       ascending
@@ -139,9 +140,10 @@ export function Songs() {
         { name: 'song_key', label: 'Key we sing it in', half: true, placeholder: 'For example: G' },
         { name: 'tempo', label: 'Tempo (BPM)', half: true },
         { name: 'ccli', label: 'CCLI song number', half: true },
+        { name: 'youtube_url', label: 'YouTube video (members can watch this)', placeholder: 'Paste the YouTube link' },
         { name: 'notes', label: 'Notes (arrangement, who leads, etc.)', type: 'textarea', rows: 3 },
       ]}
-      prepare={(v) => ({ title: v.title, artist: v.artist, song_key: v.song_key, tempo: v.tempo, ccli: v.ccli, notes: v.notes })}
+      prepare={(v) => ({ title: v.title, artist: v.artist, song_key: v.song_key, tempo: v.tempo, ccli: v.ccli, notes: v.notes, youtube_url: cleanYouTube(v.youtube_url) })}
       canEdit={() => true}
       canDelete={(r) => r.created_by === me.profile.id || me.isPastoral}
       emptyText="No songs yet. Add the songs your team sings."
@@ -150,6 +152,7 @@ export function Songs() {
           <div className="p-item-head"><h3>{r.title}</h3>{r.song_key && <Badge tone="info">Key of {r.song_key}</Badge>}</div>
           <div className="p-meta">{[r.artist, r.tempo && `${r.tempo} BPM`, r.ccli && `CCLI ${r.ccli}`].filter(Boolean).join(' · ')}</div>
           {r.notes && <p className="p-pre">{r.notes}</p>}
+          {youTubeId(r.youtube_url) && <p className="p-meta"><a className="p-link" href={r.youtube_url} target="_blank" rel="noopener noreferrer">Watch on YouTube</a></p>}
           <ChartButtons song={r} onChange={reload} />
         </>
       )}
