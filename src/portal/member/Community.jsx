@@ -517,13 +517,16 @@ export function Reading() {
     const { error } = await supabase.from('reading_weeks').delete().eq('id', w.id)
     setMsg(error ? friendlyError(error) : 'Deleted.'); reload()
   }
-  const StaffActions = ({ w }) => (me.isStaff ? (
+  // These are plain functions, not components made inside this one. A component made here would be a new one
+  // every time the page refreshes (the menu checks for new messages each minute), and React would throw away
+  // the comment box and whatever someone was typing in it.
+  const staffActions = (w) => (me.isStaff ? (
     <span className="p-run-actions">
       <button className="p-link" onClick={() => { setEditing(w); setMsg(''); window.scrollTo(0, 0) }}>Edit</button>
       <button className="p-link danger" onClick={() => remove(w)}>Delete</button>
     </span>
   ) : null)
-  const Week = ({ w, big, label }) => {
+  const week = ({ w, big, label }) => {
     const readers = done.filter((x) => x.week_id === w.id)
     const iDid = readers.some((x) => x.user_id === me.profile.id)
     const toggle = async () => {
@@ -547,7 +550,7 @@ export function Reading() {
       setDayOverride((o) => { const n = { ...o }; delete n[key]; return n })
     }
     return (
-      <div className="p-card">
+      <div className="p-card" key={w.id}>
         <div className="p-item-head"><h3>{label || `Week of ${fmtDate(w.week_of)}: `}{w.passage}</h3>{!label?.startsWith('Starting') && <Badge tone="info">{readers.length} read it</Badge>}</div>
         {w.note && <p className="p-pre">{w.note}</p>}
         <DayList w={w} isCurrent={big} doneDays={doneDays} onToggle={big ? toggleDay : null} readersByDay={big ? readersByDay : {}} sharing={sharing} onShare={big ? share : null} />
@@ -561,7 +564,7 @@ export function Reading() {
         {readers.length > 0 && <div className="p-meta">Read by {readers.map((r) => name(r.user_id)).filter(Boolean).join(', ')}</div>}
         {big && me.profile.remind_hour == null && <p className="p-small m-remind-hint">Want a daily nudge? <Link to="/portal/account#reminders">Get a reading reminder on your phone</Link></p>}
         {big && <><h4 className="p-sub">What stood out to you?</h4><Thread table="reading_comments" fk="week_id" parentId={w.id} placeholder="Share what stood out to you" days={w.days?.length ? w.days : null} defaultDay={todayReading(w)} /></>}
-        <StaffActions w={w} />
+        {staffActions(w)}
       </div>
     )
   }
@@ -572,20 +575,20 @@ export function Reading() {
       </PageHead>
       <Notice tone="success">{msg}</Notice>
       {editing && <div className="p-card"><Form key={editing === 'new' ? 'new' : editing.id} fields={fields} initial={editing === 'new' ? {} : { ...editing, days: dayLines(editing.days), day_questions: questionLines(editing.days) }} onSubmit={save} onCancel={() => setEditing(null)} submitLabel="Save" /></div>}
-      {current ? <Week w={current} big label="This week: " />
-        : next ? <Week w={next} label={`Starting ${fmtDate(next.week_of)}: `} />
+      {current ? week({ w: current, big: true, label: 'This week: ' })
+        : next ? week({ w: next, label: `Starting ${fmtDate(next.week_of)}: ` })
         : <Empty>No reading planned yet.{me.isStaff ? ' Use "Plan a week" to start.' : ''}</Empty>}
       {upcoming.filter((w) => w !== next).length > 0 && (
         <details className="m-older">
           <summary>The year ahead ({upcoming.filter((w) => w !== next).length} weeks)</summary>
           <ul className="m-plan">
             {upcoming.filter((w) => w !== next).map((w) => (
-              <li key={w.id}><span className="m-day">{fmtDate(w.week_of)}</span><span>{w.passage}</span><StaffActions w={w} /></li>
+              <li key={w.id}><span className="m-day">{fmtDate(w.week_of)}</span><span>{w.passage}</span>{staffActions(w)}</li>
             ))}
           </ul>
         </details>
       )}
-      {past.length > 0 && <details className="m-older"><summary>Past weeks</summary><div className="p-list">{past.map((w) => <Week key={w.id} w={w} />)}</div></details>}
+      {past.length > 0 && <details className="m-older"><summary>Past weeks</summary><div className="p-list">{past.map((w) => week({ w }))}</div></details>}
     </>
   )
 }
