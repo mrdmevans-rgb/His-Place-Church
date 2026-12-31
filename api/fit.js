@@ -290,7 +290,7 @@ export default async function handler(req, res) {
     if (await pushTo(ids, { title, body, url: '/fit/#/admin', tag: 'waiting' }, 'admin')) return
     // Nobody's phone got it, so it goes by email instead.
     const mail = (await run(db.from('fit_users').select('id, email').in('id', ids))).filter((x) => x.email)
-    if (mail.length) await sendEmails(mail.map((x) => coachEmail(x, title, 'They signed up over a day ago. Open the app and go to Admin to approve them.', 'admin')))
+    if (mail.length) await sendMail('sign up waiting', mail.map((x) => coachEmail(x, title, 'They signed up over a day ago. Open the app and go to Admin to approve them.', 'admin')))
   }
   // Removes a member and everything tied to them. Groups they own pass to the longest standing other member.
   async function removeUser(id) {
@@ -614,7 +614,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     const onPhone = new Set((await run(db.from('fit_push').select('user_id').in('user_id', people.map((x) => x.id)))).map((x) => x.user_id))
     const mail = people.filter((x) => !onPhone.has(x.id) && x.email && prefsOf(x).mail && prefsOf(x).church)
     if (!mail.length) return sent
-    try { await sendEmails(mail.map((x) => coachEmail(x, title, body, 'challenge'))) } catch (e) { console.error('challenge email:', e?.message || e); return sent }
+    try { await sendMail('church challenge', mail.map((x) => coachEmail(x, title, body, 'challenge'))) } catch (e) { console.error('challenge email:', e?.message || e); return sent }
     // Counts as today's email, so the coach doesn't send another one on top of it.
     for (const x of mail) await db.from('fit_push_log').insert({ user_id: x.id, kind: 'challenge', day: localNow(x.tz).iso })
     return sent
@@ -733,9 +733,37 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
     }
   }
 
+  // Every email goes out through here. If one doesn't, it's noted with the other problems on the Admin page,
+  // without saying who it was for. The caller still hears about it, so nothing claims an email went out when it didn't.
+  async function sendMail(kind, list) {
+    try {
+      const out = await sendEmails(list)
+      if (list.length && !out.sent) await noteProblem(`Email didn't go out (${kind}): ${out.skipped || 'the email service sent nothing'}`, 'server', 'email', 'Server', 0)
+      return out
+    } catch (e) {
+      const raw = String(e?.message || e), why = (/"message"\s*:\s*"([^"]+)"/.exec(raw) || [])[1], code = (/said (\d{3})/.exec(raw) || [])[1]
+      await noteProblem(`Email didn't go out (${kind}): ${why ? `${code ? code + ' ' : ''}${why}` : raw}`.replace(/[^\s<>"(]+@[^\s<>")]+/g, '...'), 'server', 'email', 'Server', 0)
+      throw e
+    }
+  }
+  // One line per problem, with a count. Trouble saving it never gets in the way of what somebody was doing.
+  async function noteProblem(msg, place, page, phone, version) {
+    try {
+      msg = clean(msg, 200).replace(/[\r\n]+/g, ' ')
+      const sig = sha([msg, place, page, version].join('|')), now = new Date().toISOString()
+      const hit = await run(db.from('fit_errors').select('id, times').eq('sig', sig).maybeSingle())
+      // Email trouble that comes back after somebody marked it fixed shows up again.
+      if (hit) return await run(db.from('fit_errors').update({ times: hit.times + 1, last_seen: now, phone, ...(page === 'email' ? { done: false } : {}) }).eq('id', hit.id))
+      await db.from('fit_errors').delete().lt('last_seen', new Date(Date.now() - 90 * 864e5).toISOString())
+      const { count } = await db.from('fit_errors').select('id', { count: 'exact', head: true })
+      // If two phones hit the same thing at once, the second one is dropped. The next one counts.
+      if ((count || 0) < 300) await db.from('fit_errors').insert({ sig, msg, place, page, phone, version, last_seen: now })
+    } catch (e) { console.error('problem log:', e?.message || e) }
+  }
+
   // Account news somebody is waiting on: we got your sign up, you're in, this address works. A mail hiccup never blocks the request.
   async function hello(t, title, body, label) {
-    try { return (await sendEmails([coachEmail(t, title, body, 'account', label ? await mailAct(t.id, label) : null)])).sent || 0 } catch (e) { console.error('account email:', e?.message || e); return 0 }
+    try { return (await sendMail('account news', [coachEmail(t, title, body, 'account', label ? await mailAct(t.id, label) : null)])).sent || 0 } catch (e) { console.error('account email:', e?.message || e); return 0 }
   }
 
   // Each day is counted on the person's own calendar, not London's.
@@ -796,15 +824,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const msg = one(b.msg, 200), place = one(b.place, 80), phone = one(b.phone, 40), page = String(b.page || '').replace(/[^a-z]/gi, '').slice(0, 24)
         const version = Number.isInteger(b.version) && b.version > 0 && b.version < 10000 ? b.version : 0
         if (!msg) throw new Fail('Nothing to report.')
-        const sig = sha([msg, place, page, version].join('|')), now = new Date().toISOString()
-        const hit = await run(db.from('fit_errors').select('id, times').eq('sig', sig).maybeSingle())
-        if (hit) await run(db.from('fit_errors').update({ times: hit.times + 1, last_seen: now, phone }).eq('id', hit.id))
-        else {
-          await db.from('fit_errors').delete().lt('last_seen', new Date(Date.now() - 90 * 864e5).toISOString())
-          const { count } = await db.from('fit_errors').select('id', { count: 'exact', head: true })
-          // If two phones hit the same thing at once, the second one is dropped. The next one counts.
-          if ((count || 0) < 300) await db.from('fit_errors').insert({ sig, msg, place, page, phone, version, last_seen: now })
-        }
+        await noteProblem(msg, place, page, phone, version)
         return json(res, 200, { ok: true })
       }
       case 'admin_errors': {
@@ -1384,7 +1404,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             const ch = (await run(db.from('fit_challenges').select('title, start_date').gte('end_date', today).order('start_date', { ascending: true }).limit(1)))[0]
             const when = ch && new Date(ch.start_date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
             const more = !ch ? '' : ch.start_date === HOLD ? ` We're also getting people together for a church challenge called ${ch.title}. You can say you're in from your Today screen.` : ch.start_date > today ? ` We've also got a church challenge coming up called ${ch.title}. It starts ${when}, and you can join from your Today screen.` : ` We're in the middle of a church challenge called ${ch.title}, and there's still time to join from your Today screen.`
-            mailedTo = (await sendEmails([coachEmail(t, "You're in", `Hi ${t.display}. Your Renewed Strength account has been approved, so partners, the forum, groups, and church challenges are open to you now.${more} We're glad you're here.`, 'approved', await mailAct(id, 'Open the app'))])).sent || 0
+            mailedTo = (await sendMail("you're approved", [coachEmail(t, "You're in", `Hi ${t.display}. Your Renewed Strength account has been approved, so partners, the forum, groups, and church challenges are open to you now.${more} We're glad you're here.`, 'approved', await mailAct(id, 'Open the app'))])).sent || 0
           } catch (e) { console.error('approval email:', e?.message || e) }
         }
         const inv = await run(db.from('fit_config').select('value').eq('key', 'invite:' + id).maybeSingle())
@@ -1471,7 +1491,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           if (await pushTo([f.user_id], { title, body: text, url: '/fit/#/writeback', tag: 'fbr' + id }, 'admin')) via = 'push'
           else if (process.env.RESEND_API_KEY) {
             const t = await run(db.from('fit_users').select('id, display, email, push_prefs').eq('id', f.user_id).maybeSingle())
-            if (t && t.email && prefsOf(t).mail) { const m = await sendEmails([coachEmail(t, title, reply, 'reply', await mailAct(f.user_id, 'Write back', 'writeback'))]); if (m.sent) via = 'email' }
+            if (t && t.email && prefsOf(t).mail) { const m = await sendMail('answer to a note', [coachEmail(t, title, reply, 'reply', await mailAct(f.user_id, 'Write back', 'writeback'))]); if (m.sent) via = 'email' }
           }
         } catch (e) { console.error('feedback reply:', e?.message || e) }
         return json(res, 200, { ok: true, via })
@@ -1748,7 +1768,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             const l = await makeLink(u.id, 'email', 1)
             const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
             const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-            await sendEmails([{
+            await sendMail('password help', [{
               from: `Renewed Strength <${addr}>`, to: [u.email], subject: 'Your Renewed Strength sign-in link',
               html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:20px;color:#222"><h2 style="margin:0 0 12px">Hi ${e(u.display)},</h2><p>Here's your link to get back into Renewed Strength. Tap it and you're signed in. You can pick a new password right after.</p><p style="margin:22px 0"><a href="${l.link}" style="background:#9be15d;color:#111;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Sign me in</a></p><p>Using the app from your iPhone home screen? Open it, tap Sign in, then Forgot your password, then I have a sign-in code. Your username is <b>${e(u.username)}</b> and your code is <b style="font-size:20px;letter-spacing:2px">${l.code}</b></p><p style="color:#777;font-size:13px">This works for the next hour. If you didn't ask for it, you can ignore this email and nothing changes.</p></div>`,
               text: `Hi ${u.display},\n\nTap this link to sign in to Renewed Strength:\n${l.link}\n\nUsing the app from your iPhone home screen? Open it, tap Sign in, then Forgot your password, then I have a sign-in code.\nUsername: ${u.username}\nCode: ${l.code}\n\nThis works for the next hour. If you didn't ask for it, you can ignore this email.`
@@ -1884,7 +1904,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         let devices = 0, emailed = 0
         await run(db.from('fit_config').upsert({ key: 'announce', value: JSON.stringify({ id: Date.now(), title, body, link }) }, { onConflict: 'key' }))
         try { devices = await pushTo(byPush.map((x) => x.id), { title, body, url: '/fit/#/' + LINKS[link], tag: 'broadcast' }, 'admin') } catch (e) { console.error('broadcast push:', e?.message || e) }
-        try { if (byMail.length) emailed = (await sendEmails(byMail.map((x) => coachEmail(x, title, body, 'all')))).sent || 0 } catch (e) { console.error('broadcast email:', e?.message || e) }
+        try { if (byMail.length) emailed = (await sendMail('message to everyone', byMail.map((x) => coachEmail(x, title, body, 'all')))).sent || 0 } catch (e) { console.error('broadcast email:', e?.message || e) }
         return json(res, 200, { ok: true, ...counts, devices, emailed })
       }
       case 'admin_checkin': {
@@ -1903,7 +1923,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         let via = null
         try {
           if (await pushTo([id], { title: `A note from ${u.display}`, body, url: '/fit/#/writeback', tag: 'checkin' }, 'admin')) via = 'push'
-          else if (t.email && prefsOf(t).mail && process.env.RESEND_API_KEY) { await sendEmails([coachEmail(t, `A note from ${u.display}`, `${body}\n\nWant to answer? Use the button below and it'll go straight to ${u.display}.`, true, await mailAct(id, 'Write back', 'writeback'))]); via = 'email' }
+          else if (t.email && prefsOf(t).mail && process.env.RESEND_API_KEY) { await sendMail('personal note', [coachEmail(t, `A note from ${u.display}`, `${body}\n\nWant to answer? Use the button below and it'll go straight to ${u.display}.`, true, await mailAct(id, 'Write back', 'writeback'))]); via = 'email' }
         } catch (e) { console.error('checkin:', e?.message || e) }
         if (!via) {
           await db.from('fit_push_log').delete().eq('user_id', id).eq('kind', 'checkin').eq('day', day)
@@ -2165,7 +2185,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             else mails.push(coachEmail(u, title, body, false))
           }
         }
-        if (mails.length) { try { mailed = (await sendEmails(mails)).sent || 0 } catch (e) { console.error('coach email:', e?.message || e) } }
+        if (mails.length) { try { mailed = (await sendMail('encouragement', mails)).sent || 0 } catch (e) { console.error('coach email:', e?.message || e) } }
         if (Math.random() < 0.05) await db.from('fit_push_log').delete().lt('day', addDays(localNow().iso, -40))
         return json(res, 200, { ok: true, users: users.length, sent, mailed })
       }
