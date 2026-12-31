@@ -362,18 +362,35 @@ export default async function handler(req, res) {
     return out
   }
   const fdcName = (d) => { const t = clean(d, 90); return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : 'Food' }
-  async function fdcGet(path) {
-    const r = await fetch(`${FDC}${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(fdcKey())}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) })
-    if (r.status === 429) throw new Fail('The food database is busy right now. Try again in a little while, or type it in.', 503)
-    if (!r.ok) throw new Fail("The food database didn't answer. Try again, or type it in.", 502)
-    return r.json()
+  // The outside food databases stall now and then, so anything that looks temporary gets one more try.
+  // 503 means "not our problem, try later" and stays out of the error report. A refused key is 502, so it does get reported.
+  const FOOD_DOWN = "The food database didn't answer. Try again in a minute, or type it in."
+  async function foodFetch(url, headers) {
+    for (let go = 1; ; go++) {
+      let r = null
+      try { r = await fetch(url, { headers, signal: AbortSignal.timeout(6000) }); if (r.ok) return await r.json() } catch (e) { r = null; console.error('food database:', e?.name || 'error') }
+      if (r) console.error('food database:', r.status)
+      if (r && r.status === 404) return null
+      if (r && r.status === 429) throw new Fail('The food database is busy right now. Try again in a little while, or type it in.', 503)
+      if (r && (r.status === 401 || r.status === 403)) throw new Fail(FOOD_DOWN, 502)
+      if (go === 2) throw new Fail(FOOD_DOWN, 503)
+      await new Promise((ok) => setTimeout(ok, 300))
+    }
   }
+  const fdcGet = (path) => foodFetch(`${FDC}${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(fdcKey())}`, { Accept: 'application/json' })
   async function foodSearch(q) {
-    const enc = encodeURIComponent(q)
-    const [gen, brand] = await Promise.all([
+    // Quotes, slashes, plus signs and such mean something special to their search, so only plain words go out.
+    const words = q.replace(/[^\p{L}\p{M}\p{N}\s'.%&]/gu, ' ').replace(/\s+/g, ' ').trim()
+    if (words.length < 2) return { foods: [] }
+    const enc = encodeURIComponent(words)
+    const got = await Promise.allSettled([
       fdcGet(`/foods/search?query=${enc}&pageSize=10&dataType=${encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS)')}`),
-      fdcGet(`/foods/search?query=${enc}&pageSize=6&dataType=Branded`).catch(() => ({ foods: [] }))
+      fdcGet(`/foods/search?query=${enc}&pageSize=6&dataType=Branded`)
     ])
+    // One half is better than nothing. Only fail when neither one answered.
+    const bad = got.filter((x) => x.status === 'rejected')
+    if (bad.length === 2) throw (bad.find((x) => x.reason?.status === 502) || bad[0]).reason
+    const [gen, brand] = got.map((x) => x.value || { foods: [] })
     const seen = new Set()
     const pick = (f, kind) => {
       const per100 = fdcPer100(f.foodNutrients)
@@ -390,10 +407,12 @@ export default async function handler(req, res) {
       }
       return item
     }
-    return [...(gen.foods || []).map((f) => pick(f, 'generic')), ...(brand.foods || []).map((f) => pick(f, 'brand'))].filter(Boolean).slice(0, 14)
+    const foods = [...(gen.foods || []).map((f) => pick(f, 'generic')), ...(brand.foods || []).map((f) => pick(f, 'brand'))].filter(Boolean).slice(0, 14)
+    return bad.length ? { foods, part: 1 } : { foods }
   }
   async function foodPortions(id) {
     const d = await fdcGet(`/food/${id}`)
+    if (!d) return { name: '', portions: [] }
     const portions = []
     for (const x of d.foodPortions || []) {
       const g = Number(x.gramWeight)
@@ -408,10 +427,7 @@ export default async function handler(req, res) {
 
   async function upcLookup(code) {
     const url = `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,serving_size,serving_quantity,nutriments`
-    const r = await fetch(url, { headers: { 'User-Agent': 'RenewedStrength/1.0 (church fitness app)' }, signal: AbortSignal.timeout(8000) })
-    if (r.status === 404) return null
-    if (!r.ok) throw new Fail('The food database is busy. Try again in a minute, or type it in.', 502)
-    const j = await r.json()
+    const j = await foodFetch(url, { 'User-Agent': 'RenewedStrength/1.0 (church fitness app)' })
     if (!j || j.status !== 1 || !j.product) return null
     const pr = j.product, nu = pr.nutriments || {}
     const has = (suffix) => ['energy-kcal', 'proteins', 'carbohydrates', 'fat'].some((k) => nu[`${k}_${suffix}`] != null)
@@ -1215,7 +1231,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         await auth(); await throttle('fsearch', 240, 3600)
         const q = clean(b.q, 80)
         if (q.length < 2) return json(res, 200, { foods: [] })
-        return json(res, 200, { foods: await foodSearch(q) })
+        return json(res, 200, await foodSearch(q))
       }
       case 'food_portions': {
         await auth(); await throttle('fportion', 240, 3600)
