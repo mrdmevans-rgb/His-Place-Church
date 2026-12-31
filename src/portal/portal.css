@@ -666,3 +666,4 @@
 .m-song-text h3 { margin: 0 0 2px; font-size: 1.02rem; }
 .m-song-text .p-meta { margin: 0 0 6px; }
 .m-song-text .p-link { display: inline-flex; align-items: center; gap: 4px; }
+.p-song-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
