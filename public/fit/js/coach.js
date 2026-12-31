@@ -64,6 +64,10 @@
       () => f.faith && [`Well done this week`, `${f.done} workouts. "Thou hast been faithful over a few things." Matthew 25:21. Rest well tonight.`],
       () => f.lost >= 5 && [`What a week`, `${f.done} workouts this week and ${lb(f.lost)} pounds down overall. Take a minute to be proud of that.`]
     ], seed);
+    if (!f.done && f.moves > 0) return pick([
+      () => [`You kept moving this week${hi(f)}`, `You logged ${f.moves} ${plural(f.moves, "walk or activity", "walks and activities")}. That's good for your heart. If you feel up to it, add one short strength workout next week.`],
+      () => [`That movement counts`, `${f.moves} ${plural(f.moves, "time", "times")} this week, you got up and moved. Keep that going, and try one 10 minute workout when you're ready.`]
+    ], seed);
     if (f.done > 0) return pick([
       () => [`Your week in review`, `${f.done} of ${f.goal} workouts. Every one counts. Pick your days for next week and go after it.`],
       () => [`Every workout counts`, `You showed up ${f.done} ${plural(f.done, "time", "times")} this week. Next week, aim for just one more.`],
