@@ -236,9 +236,26 @@
   }
 
   // Monday to Sunday: what's done, what's missed, and what's coming, with the workout letter on each planned day.
+  // Which of the days left this week are for a strength workout. When somebody has more exercise days than workouts, the
+  // workouts spread out so muscles get a day off in between, and the days around them are for walking.
+  function liftSet() {
+    const t = todayISO(), end = plusDays(isoOf(weekStart()), 6), left = Math.max(0, (S.plan ? S.plan.strengthDays : 3) - weekStats().workouts), did = liftDays().filter(d => d <= t).sort().pop();
+    const cand = []; for (let d = t; d <= end; d = plusDays(d, 1)) if (plannedOn(d) && !(d === t && did === t)) cand.push(d);
+    if (cand.length <= left) return new Set(cand);
+    if (!left) return new Set();
+    const day = d => Math.round(Date.parse(d + "T12:00:00Z") / 864e5); let best = [], top = -1;
+    const walk = (from, got) => {
+      if (got.length === left) { const all = (did ? [did] : []).concat(got).map(day), gap = all.slice(1).reduce((n, x, i) => n + Math.min(2, x - all[i]), 0); if (gap > top) { top = gap; best = got; } return; }
+      for (let i = from; i < cand.length; i++) walk(i + 1, got.concat(cand[i]));
+    };
+    walk(0, []); return new Set(best);
+  }
+  // Has a plan and hasn't done a workout yet. Any day is a good day for the first one.
+  const firstUp = () => !!S.plan && !S.sessions.length;
+
   function weekDays() {
     const p = P(), ws = weekStart(), today = todayISO(), L = labelsList();
-    let left = Math.max(0, (S.plan ? S.plan.strengthDays : 3) - weekStats().workouts), li = L.indexOf(nextLabel());
+    const lifts = liftSet(), born = S.plan && S.plan.startDate, fresh = firstUp(); let li = L.indexOf(nextLabel());
     const doneToday = S.sessions.some(s => s.date === today) || S.activities.some(a => a.date === today);
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(ws); d.setDate(d.getDate() + i);
@@ -248,16 +265,18 @@
       if (ss.length) { state = "done"; tag = ss.map(s => s.custom ? "mine" : s.label).join(" "); }
       else if (acts.length) { state = "done"; tag = "Move"; }
       else if (iso < today) { state = planned ? "missed" : "rest"; }
-      else if (planned && !(iso === today && doneToday)) { if (left > 0) { tag = L[li % L.length]; li++; left--; } else tag = "Move"; state = "up"; }
+      else if (planned && !(iso === today && doneToday)) { if (lifts.has(iso)) { tag = L[li % L.length]; li++; } else tag = "Move"; state = "up"; }
       else state = "rest";
+      // Nothing was planned before they signed up, and a brand new person has nothing to rest from yet.
+      if (fresh && !ss.length && !acts.length && (born && iso < born || state === "rest" && iso === today)) { state = "rest"; tag = "none"; }
       return { iso, dow, state, tag, today: iso === today, past: iso <= today };
     });
   }
   function tracker() {
     return `<div class="week">${weekDays().map(x => {
       const inner = x.state === "done" ? I.check : x.state === "up" && x.tag !== "Move" ? esc(x.tag) : x.state === "up" ? I.walk : "";
-      const below = x.state === "done" ? (x.tag === "Move" ? "Moved" : "Did " + x.tag) : x.state === "missed" ? "Open" : x.state === "rest" ? "Rest" : x.tag === "Move" ? "Walk" : "Lift";
-      return `<button class="wd ${x.state}${x.today ? " today" : ""}" data-day="${x.iso}" ${x.past || x.state === "up" ? "" : "disabled"} aria-label="${DAYS[x.dow]}, ${x.state === "missed" ? "planned workout not logged. Tap to log it or move it" : below}${!x.past && x.state === "up" ? ". Tap to move it" : ""}">
+      const below = x.state === "done" ? (x.tag === "Move" ? "Moved" : "Did " + x.tag) : x.state === "missed" ? "Open" : x.state === "rest" ? x.tag === "none" ? "" : "Rest" : x.tag === "Move" ? "Walk" : "Train";
+      return `<button class="wd ${x.state}${x.today ? " today" : ""}" data-day="${x.iso}" ${x.past || x.state === "up" ? "" : "disabled"} aria-label="${DAYS[x.dow]}, ${x.state === "missed" ? "planned workout not logged. Tap to log it or move it" : below || "nothing planned"}${!x.past && x.state === "up" ? ". Tap to move it" : ""}">
         <span class="dn">${x.today ? "Today" : DAYS[x.dow]}</span><i>${inner}</i><span class="dt">${below}</span></button>`; }).join("")}</div>`;
   }
   function bindTracker() {
@@ -521,11 +540,14 @@
   }
 
   // ---------- What partners see ----------
+  // Walking days before the next strength workout, so a workout reminder doesn't go out on one. Days after it could
+  // still turn into workout days if that one gets missed, so those keep their reminder.
+  function walkDays() { const next = [...liftSet()].sort()[0]; return next ? weekDays().filter(x => x.state === "up" && x.iso < next).map(x => x.iso) : []; }
   function statsForServer() {
     if (!S.profile || !S.plan) return null;
     const st = weekStats(), dates = [...S.sessions, ...S.activities].map(x => x.date).sort();
     return { week: isoOf(weekStart()), done: st.workouts, goal: st.tW, moves: S.activities.filter(a => inThisWeek(a.date)).length, last: dates[dates.length - 1] || null,
-      streak: streakWeeks(), lost: lostLb() || 0, days: P().dayList || [], off: movesList().filter(m => m.from >= todayISO()).map(m => m.from), on: movesList().filter(m => m.to >= todayISO()).map(m => m.to), next: nextLabel(), mins: S.plan.minutes, name: P().name || "",
+      streak: streakWeeks(), lost: lostLb() || 0, days: P().dayList || [], off: movesList().filter(m => m.from >= todayISO()).map(m => m.from).concat(walkDays()), on: movesList().filter(m => m.to >= todayISO()).map(m => m.to), next: nextLabel(), mins: S.plan.minutes, name: P().name || "",
       total: strengthCount(), wins: winsList().length, why: P().why || "", start: S.plan.startDate, hard: hardDay(), faith: S.settings.faith === false ? 0 : 1,
       plateau: plateauNow() ? 1 : 0, ready: readyForMore() === "step" ? 1 : 0, pause: (lastBreak() || {}).until || null,
       vc: S.sessions.filter(x => x.voice && daysAgo(x.date) <= 30).length, vo: S.settings.voice ? 1 : 0, tired: S.sessions.filter(x => daysAgo(x.date) <= 30 && (x.skipped || []).some(k => k.why === "tired")).length };
@@ -840,6 +862,12 @@
     });
   }
 
+  // Walking and cardio this week, on the way to the 150 minutes health guidelines suggest. Lifting and stretching don't count here.
+  function moveLine() {
+    const m = S.activities.filter(a => inThisWeek(a.date) && !/^(Stretching|Balance)$/.test(a.kind || "")).reduce((n, a) => n + (Number(a.minutes) || 0), 0), pct = Math.min(100, Math.round(m / 150 * 100));
+    return `<details class="mvline"><summary><span class="row between small"><b>Walking and cardio</b><span class="muted">${fmtN(m)} of 150 minutes</span></span><span class="bar" role="progressbar" aria-label="Walking and cardio minutes this week" aria-valuemin="0" aria-valuemax="150" aria-valuenow="${Math.min(150, m)}"><i style="width:${pct}%"></i></span></summary>
+      <p class="tiny muted" style="margin:8px 0 0">${m >= 150 ? "You made it. That's the weekly amount health guidelines suggest for most adults." : "Health guidelines suggest most adults build up to 150 minutes a week at an easy to moderate pace. You don't have to be there yet. Ten minutes at a time adds up, and so does anything you do in a chair."}</p></details>`;
+  }
   function rings(st) {
     const r = [{ v: st.workouts / st.tW, c: "var(--red)", rr: 58 }, { v: st.minutes / Math.max(1, st.tM), c: "var(--green)", rr: 44 }, { v: st.days / Math.max(1, st.tD), c: "var(--blue)", rr: 30 }];
     const arcs = r.map(x => { const L = 2 * Math.PI * x.rr, f = Math.min(1, x.v || 0);
@@ -942,7 +970,7 @@
       ${bigTile("#/log", I.log, "Progress", "What you've done so far", "purple")}
       ${bigTile("#/foodlog", I.fork, "Food", "What you're eating", "orange")}
       ${bigTile("#/library", I.lib, "Library", "Exercise videos and recipes", "teal")}
-      ${bigTile("#/challenges", I.star, "Church challenges", "Goals we go after together", "gold")}
+      ${bigTile("#/challenges", I.star, "Challenges", "Goals we go after together", "gold")}
       ${bigTile("#/walks", I.walk, "Church walks", "Meet up and walk", "green")}
       ${bigTile("#/forum", I.chat, "Forum", "Ask, share, encourage", "blue")}
       ${bigTile("#/community", I.group, "Groups", "Smaller circles", "pink")}
@@ -960,7 +988,7 @@
     if ($("#prreq")) $("#prreq").onclick = () => { sessionStorage.setItem("fcat", "prayer"); go("#/forum"); };
   };
 
-  const header = (title, sub, opts = {}) => `<div class="top${opts.greet ? " gr" : ""}">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Back">${I.back}</a>` : ""}<div class="grow"><div class="date">${esc(sub || new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</div><h1 style="margin:0"${opts.greet ? ' class="greet"' : ""}>${esc(title)}</h1></div><div class="topbtns">${opts.back || opts.noLog || simple() ? "" : `<button class="logbtn" data-logmenu aria-label="Log something">${I.plus}<span>Log</span></button>`}${S.community.user && S.community.user.admin && !opts.noAdmin ? `<a class="iconbtn admbtn" href="#/admin" aria-label="Admin">${I.shield}</a>` : ""}${opts.noGear ? "" : `<a class="iconbtn" href="#/settings" aria-label="Settings">${I.gear}</a>`}</div></div>`;
+  const header = (title, sub, opts = {}) => `<div class="top${opts.greet ? " gr" : ""}">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Back">${I.back}</a>` : ""}<div class="grow"><div class="date">${esc(sub || new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</div><h1 style="margin:0"${opts.greet ? ' class="greet"' : ""}>${esc(title)}</h1></div><div class="topbtns">${opts.back || opts.noLog || !S.profile || simple() ? "" : `<button class="logbtn" data-logmenu aria-label="Log something">${I.plus}<span>Log</span></button>`}${S.community.user && S.community.user.admin && !opts.noAdmin ? `<a class="iconbtn admbtn" href="#/admin" aria-label="Admin">${I.shield}</a>` : ""}${opts.noGear ? "" : `<a class="iconbtn" href="#/settings" aria-label="Settings">${I.gear}</a>`}</div></div>`;
 
   // ---------- Welcome & legal ----------
   const SUNRISE = `<svg class="sunrise" viewBox="0 0 400 170" role="img" aria-label="An eagle over mountains at sunrise">
@@ -977,7 +1005,7 @@
       ${SUNRISE}
       <h1 style="margin-top:20px">Start from the ground up. You won't be doing it alone.</h1>
       <a class="btn primary block big" href="#/disclaimer">Get started</a>
-      <div class="row wrap herolinks"><a class="linkbtn small" href="#/account">I already have an account</a><button class="linkbtn small" data-portalin>Use my church portal sign in</button></div>
+      <div class="row wrap herolinks"><a class="linkbtn small" href="#/account">I already have an account</a></div>
       <p class="muted">A free, faith based fitness coach for real beginners. Tell it about your body, your goals, your equipment, and your schedule, and it builds a plan with videos, form tips, and an optional group to keep you accountable.</p></div>
       <a class="card storyteaser" href="#/story"><div class="storynums small"><div><b>557</b><span>lb</span></div><div class="arrow">${ARROW}</div><div><b>282</b><span>lb</span></div></div><div class="grow"><b>Built by someone who's been there</b><p class="small muted" style="margin:4px 0 0">Dave went from a 7X shirt to a 2X in about a year and a half, and he's still going. Read why he made this.</p></div></a>
       <div id="winv"></div>
@@ -989,13 +1017,12 @@
         <li>Form cues, common mistakes, and safety notes in plain language</li>
         <li>Workout logging, progress rings, and weight tracking</li>
         <li>Daily scripture and encouragement</li>
-        <li>Accountability partners, church wide challenges, and a forum for questions and prayer requests</li>
-        <li>Wins beyond the scale, one simple food habit a week, and devotionals from the church</li>
+        <li>Accountability partners, group challenges, and a forum for questions and prayer requests</li>
+        <li>Wins beyond the scale, one simple food habit a week, and devotionals</li>
         <li>No cost, no ads, and no selling your data</li></ul></div>
       ${matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "" : `<div class="card"><h3>Put it on your home screen</h3><p class="small muted">It works like an app, with no app store needed.</p>${installSteps()}</div>`}
       <a class="btn primary block" href="#/disclaimer">Get started</a>
       <a class="btn block" href="#/account" style="margin-top:10px">I already have an account</a>
-      <button class="btn block" data-portalin style="margin-top:10px">Use my church portal sign in</button>
       <p class="tiny muted" style="text-align:center;margin-top:12px">Have a backup file instead? <a href="#" id="imp">Restore it</a></p>`;
     $("#imp").onclick = e => { e.preventDefault(); importData(); };
     storiesWelcome();
@@ -1154,7 +1181,7 @@
         <p style="font-weight:650;margin-bottom:6px">Anything we should work around? Pick all that apply.</p>
         <div class="choices">${[["knees", "Knee pain or problems"], ["hips", "Hip pain or problems"], ["back", "Low back pain"], ["shoulders", "Shoulder pain"], ["wrists", "Wrist or hand pain"], ["balance", "Balance is shaky"], ["floor", "Getting down on and up off the floor is hard"], ["seated", "I exercise seated or use a wheelchair"]].map(([v, l]) => ch("lim", v, l, "checkbox", draft.limits.includes(v))).join("")}</div>
         <label class="field" style="margin-top:16px"><span>Anything else to keep in mind? (optional)</span><textarea id="f_note" maxlength="300" placeholder="Knee replacement last year, can't raise my right arm overhead, I use a walker...">${esc(draft.limitNote || "")}</textarea><span class="tiny muted">We'll show this note at the top of every workout. The boxes above are what change the exercises, and you can swap any exercise later.</span></label>
-        <details class="card tips" style="margin-top:14px"><summary><b>Your health check</b></summary><div class="in"><p class="tiny muted" style="margin-top:0">Something changed? Check it or uncheck it here.</p>${screenBoxes(draft.screening)}</div></details>
+        <details class="card tips" style="margin-top:14px"><summary><b>Your health check</b></summary><div class="in"><p class="small" style="margin-top:0">Something changed? Check it or uncheck it here.</p>${screenBoxes(draft.screening)}</div></details>
         ${draft.screening.length && !draft.cleared ? `<div class="banner warn" style="margin-top:16px">You checked ${draft.screening.length} item${draft.screening.length > 1 ? "s" : ""} on the health check. Please get your doctor's okay before starting. We'll also start you at the gentlest level.</div>` : ""}`,
       3: `<h2>Your goals</h2><p class="muted small">Pick as many as you like.</p>
         <div class="choices">${[["weight", "Lose weight"], ["strength", "Get stronger"], ["daily", "Move through daily life easier"], ["heart", "Heart health and energy"], ["mobility", "Less stiffness, more flexibility"], ["pullup", "Do my first pull up"], ["consistency", "Build a habit I can keep"]].map(([v, l]) => ch("goal", v, l, "checkbox", draft.goals.includes(v))).join("")}</div>`,
@@ -1197,7 +1224,7 @@
       collect(); const err = validate(); if (err) return toast(err);
       if (step < 5) return go("#/setup/" + (step + 1));
       const first = !S.profile;
-      if (first) { S.settings.simple = !!draft.simp; S.settings.simpleSeen = 1; } delete draft.simp;
+      if (first) { S.settings.simple = !!draft.simp; S.settings.simpleSeen = 1; if (draft.age >= 60 && !Number(S.settings.textSize)) { S.settings.textSize = 1; S.settings.bigStart = 1; applyTheme(); } } delete draft.simp;
       S.profile = draft; if (!first) dropUntouched(); { const asOf = !first && S.plan && S.plan.asOf; S.plan = Planner.build(draft, S.plan && !first ? S.plan.startDate : todayISO()); if (asOf) S.plan.asOf = asOf; }
       if (first && draft.weightLb) S.weights.push({ date: todayISO(), lb: draft.weightLb });
       delete S.pendingScreen; draft = null; draftDrop(); save();
@@ -1210,6 +1237,7 @@
     const p = P(), label = nextLabel(), w = planWorkout(p, S.plan, label, week()), all = w.items.concat(w.pullup ? [w.pullup] : []);
     let nx = ""; for (let i = 0; i < 8 && !nx; i++) { const d = new Date(); d.setDate(d.getDate() + i); const iso = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); if (plannedOn(iso)) nx = i === 0 ? "today" : i === 1 ? "tomorrow" : d.toLocaleDateString(S.settings.lang === "es" ? "es" : undefined, { weekday: "long" }); }
     app.innerHTML = `${header(p.name ? `${p.name}, your plan's ready` : "Your plan's ready", "Here's day one", { noGear: true, noLog: true })}
+      ${S.settings.bigStart && Number(S.settings.textSize) === 1 ? `<p class="small muted" style="margin:-4px 0 12px">We made the words a little bigger for you. You can change that any time in Settings, under Look and feel.</p>` : ""}
       ${(p.screening || []).length && !p.cleared ? `<div class="banner warn small"><b>Check with your doctor first.</b> You marked something on the health check, so please get their okay before you start. Your plan will be here when you do.</div>` : ""}
       <div class="card glow"><div class="row between"><h2 style="margin:0">Your first workout</h2><span class="small muted">About ${S.plan.minutes || 30} min</span></div>
         <ul class="dayone">${all.map(it => `<li><img loading="lazy" src="${thumb(EX[it.id].videos[0].id)}" alt=""><span><b>${esc(EX[it.id].name)}</b><span class="small muted">${it.sets} sets of ${esc(repsTxt(it))}</span></span></li>`).join("")}</ul>
@@ -1236,39 +1264,39 @@
     const label = going ? S.active.label : nextLabel();
     const w = going ? S.active.w : planWorkout(p, holidayMins() ? Object.assign({}, S.plan, { minutes: holidayMins() }) : S.plan, label, week());
     const ids = w.items.map(i => i.id);
-    const moveDay = isDay && st.workouts >= S.plan.strengthDays && !going;
+    const first = firstUp() && !going, lifts = liftSet(), moveDay = !first && isDay && !going && !lifts.has(todayISO());
+    const nextLift = [...lifts].sort()[0], waited = first ? daysAgo(S.plan.startDate) : 0;
     const v = doneToday ? Faith.pick("finish") : isDay ? Faith.today() : Faith.pick("rest");
     const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
     const lost = lostLb();
-    const upNext = `<div class="card next"><div class="nhero"${ids.length ? ` style="--img:url('${thumbHQ(EX[ids[0]].videos[0].id)}')"` : ""}><div class="nhero-in"><span class="pill green">${going ? "In progress" : "Up next"}</span><h2>${esc(going ? wName(S.active) : "Workout " + label)}</h2>
+    const upNext = `<div class="card next"><div class="nhero"${ids.length ? ` style="--img:url('${thumbHQ(EX[ids[0]].videos[0].id)}')"` : ""}><div class="nhero-in"><span class="pill green">${going ? "In progress" : first ? "Your first workout" : "Up next"}</span><h2>${esc(going ? wName(S.active) : "Workout " + label)}</h2>
         <div class="small">${ids.length} exercises${w.cardio ? " plus a cardio finisher" : ""}, about ${going && (S.active.short || S.active.mins) ? S.active.short || S.active.mins : holidayMins() || S.plan.minutes} min</div></div></div>
+        ${first ? `<p class="small" style="margin:12px 0 0">${waited >= 3 ? "There's nothing to catch up on. Your plan waited for you, and it starts the day you do." : "Any day's a good day to start. Go easy, and stop whenever you need to."}</p>` : ""}
         <ul class="mini">${w.items.map(i => `<li style="--pc:${pat(EX[i.id])[1]}"><span class="grow">${esc(EX[i.id].name)}</span><span class="muted">${i.sets} x ${esc(repsTxt(i))}</span></li>`).join("")}</ul>
         <a class="btn primary block" href="#/workout">${going ? "Pick up where you left off" : "Start workout"}</a>
         <div class="row" style="margin-top:8px"><button class="btn ghost grow quick">Already did it? Log it</button>${going ? `<button class="btn ghost grow" id="cancelw">Cancel workout</button>` : `<button class="btn ghost grow" data-short>${I.bolt} Only 10 min</button>`}</div>
-        ${!going && isDay ? `<p class="tiny muted" style="text-align:center;margin:10px 0 0">Can't make it today? <button class="linkbtn tiny" id="mvtoday">Move it to another day</button></p>` : ""}</div>`;
+        ${!going && !first && isDay ? `<p class="tiny muted" style="text-align:center;margin:10px 0 0">Can't make it today? <button class="linkbtn tiny" id="mvtoday">Move it to another day</button></p>` : ""}</div>`;
+    const tall = !doneToday && (going || (!brk && (first || isDay && !moveDay)));
     const dayCard = `${savedOldCard()}${doneToday ? `<div class="card win"><div class="bigcheck">${I.check}</div><h2>You showed up today.</h2><p class="muted">That's done and logged. Hydrate, eat something good, and rest well.</p><a class="btn block" href="#/log">See your progress</a></div>` : ""}
       ${stale && !doneToday ? `<div class="banner info small"><b>This workout is from your old plan.</b> You started it before you switched programs. <button class="btn small" id="restale" style="margin-top:8px">Switch to your new plan</button></div>` : ""}
       ${brk && !doneToday && !going ? pauseCard(brk) : ""}
       ${!doneToday && !brk ? comebackCard() : ""}
       ${!doneToday && !brk ? tiredCard() : ""}
-      ${!doneToday && (going || (!brk && isDay && !moveDay)) ? upNext : ""}
-      ${!doneToday && !going && !brk && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">You've hit your strength workouts this week. Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a talk test pace.</p><div class="row"><button class="btn primary grow" id="logmove">Log activity</button>${pwLink()}</div></div>` : ""}
-      ${!doneToday && !going && !brk && !isDay ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>${S.bal && !rolls() && !balToday() ? `<button class="btn block" data-gt="bal" style="margin-bottom:10px">${I.shield} Do your balance moves</button>` : `<button class="btn block" data-stretch style="margin-bottom:10px">${I.heart} Do a guided stretch</button>`}
+      ${tall ? upNext : ""}
+      ${!doneToday && !going && !brk && moveDay ? `<div class="card"><span class="pill blue">Move day</span><h2 style="margin-top:10px">Easy walk or cardio</h2><p class="muted">${nextLift ? `Your next workout is ${nextLift === plusDays(todayISO(), 1) ? "tomorrow" : dayName(nextLift)}, so your muscles get a break today.` : "You've hit your strength workouts this week."} Today's an easy ${Planner.walkMinutes(p, week())} minute walk or cardio session at a pace where you can still talk.</p><div class="row"><button class="btn primary grow" id="logmove">Log activity</button>${pwLink()}</div>${nextLift ? `<p class="tiny muted" style="text-align:center;margin:10px 0 0">Rather lift today? <a href="#/workout">Go ahead</a></p>` : ""}</div>` : ""}
+      ${!doneToday && !going && !brk && !isDay && !first ? `<div class="card"><span class="pill gold">Rest day</span><h2 style="margin-top:10px">Recover and recharge</h2><p class="muted">Your muscles get stronger while you rest. A short, easy walk is a bonus if you feel like it.</p>${S.bal && !rolls() && !balToday() ? `<button class="btn block" data-gt="bal" style="margin-bottom:10px">${I.shield} Do your balance moves</button>` : `<button class="btn block" data-stretch style="margin-bottom:10px">${I.heart} Do a guided stretch</button>`}
           <div class="row"><button class="btn grow" id="restwalk">${I.walk} Take a walk</button><a class="btn grow" href="#/workout">Work out anyway</a></div></div>` : ""}
       ${!brk && !doneToday && !going && S.plan ? `<p class="tiny muted" style="text-align:center;margin:-4px 0 12px">Sick, traveling, or hurt? <button class="linkbtn tiny" id="brkgo">Take a break</button></p>` : ""}`;
     // On a computer, the week sits under the rings when the workout card is tall, and across the bottom when it isn't.
-    const tall = !doneToday && (going || (!brk && isDay && !moveDay));
     const flagged = careCard() + (screeningFlags(p).length && !p.cleared ? `<div class="banner warn"><b>Doctor first.</b> ${redFlags(p).length ? "One of your health answers needs a doctor's okay before any workout." : "Your health check flagged something worth asking about. Please get your doctor's okay before you push hard."} <span class="row wrap" style="gap:14px;margin-top:8px"><button class="linkbtn small" id="clrok">My doctor cleared me</button><button class="linkbtn small" id="clrfix">Update my health check</button></span></div>` : "");
+    // With a workout waiting, it goes first. Only what's personal or about safety stays above it.
+    const extras = `${emailAsk()}${pollCard()}${sleepRow()}<div id="instslot">${installCard()}</div>`, news = annCard();
+    const above = `${approvedCard()}${replyCard()}${tall && first ? "" : news}${tall ? "" : extras}`, below = tall ? (first ? news : "") + extras : "";
     if (simple()) app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
-      ${approvedCard()}
-      ${emailAsk()}
-      ${replyCard()}
-      ${annCard()}
-      ${pollCard()}
-      ${sleepRow()}
-      <div id="instslot">${installCard()}</div>
+      ${above}
       ${flagged}
       ${dayCard}
+      ${below}
       <div class="smtiles">${mileGo() ? `<button class="smtile" data-gt="mile" style="--hue:var(--h-green)"><span class="pic">${I.walk}</span><span class="ptxt"><b>My first mile</b><small>${mileMins()} minutes at a time</small></span></button>` : bigTile("", I.walk, "Log a walk", "Or anything active", "green", "slog")}
       ${S.settings.faith !== false ? bigTile("#/devotions", I.book, "Today's devotional", "A verse and a short read", "purple") + bigTile("#/pray", I.heart, "Prayer", "Take a few minutes with God", "pink") : ""}
       ${bigTile("#/partners", I.chat, "Partners", "Send somebody a message", "blue")}</div>
@@ -1277,25 +1305,21 @@
       <p class="tiny muted" style="text-align:center">This is the simple view. <button class="linkbtn tiny" id="sfull">Show me everything</button></p>
       <div class="card tight small muted">Not medical advice. Check with your doctor before starting, and stop if you feel chest pain, dizziness, or sharp pain. <a href="#/legal">Read more</a></div>`;
     else app.innerHTML = `${header(greet() + (p.name ? ", " + p.name : ""), null, { greet: 1 })}
-      ${approvedCard()}
-      ${emailAsk()}
-      ${replyCard()}
-      ${annCard()}
-      ${pollCard()}
-      ${sleepRow()}
-      <div id="instslot">${installCard()}</div>
-      ${daveWelcome()}
-      ${chairHint()}
+      ${above}
+      ${tall ? "" : daveWelcome() + chairHint()}
       ${flagged}
-      <div class="tgrid${tall ? " tall" : ""}">
-      <div class="card glow tgoals"><div class="rings">${rings(st)}<div class="ring-legend">
+      <div class="tgrid${tall ? " tall" : ""}${tall && first ? " first" : ""}">
+      ${tall ? `<div class="tday">${dayCard}</div>` : ""}
+      ${tall && first ? "" : `<div class="card glow tgoals"><div class="rings">${rings(st)}<div class="ring-legend">
         <div class="lg"><span style="color:var(--red)">Workouts</span><b><i data-cnt>${st.workouts}</i>/${st.tW}</b></div>
         <div class="lg"><span style="color:var(--green)">Active minutes</span><b><i data-cnt>${st.minutes}</i>/${st.tM}</b></div>
         <div class="lg" style="margin:0"><span style="color:var(--blue)">Active days</span><b><i data-cnt>${st.days}</i>/${st.tD}</b></div></div></div>
-        ${phaseBar()}<div class="row between tiny muted" style="margin-top:8px"><span>${streakWeeks()} week streak</span>${lost > 0 && !tooThin(currentWeight()) ? `<span style="color:var(--green);font-weight:700">${lost} lb down so far</span>` : ""}</div></div>
-      <div class="tday">${dayCard}</div>
-      <div class="card tweek"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a day to log or move a workout.</p></div>
+        ${phaseBar()}<div class="row between tiny muted" style="margin-top:8px"><span>${streakWeeks()} week streak</span>${lost > 0 && !tooThin(currentWeight()) ? `<span style="color:var(--green);font-weight:700">${lost} lb down so far</span>` : ""}</div></div>`}
+      ${tall ? "" : `<div class="tday">${dayCard}</div>`}
+      <div class="card tweek"><div class="row between"><h3 style="margin:0">This week</h3><span class="small muted">${weekLine(st)}</span></div>${tracker()}<p class="tiny muted" style="margin:10px 0 0">Tap a day to log or move a workout.</p>${moveLine()}</div>
       </div>
+      ${tall ? daveWelcome() + chairHint() : ""}
+      ${below}
       ${keepCard()}
       ${yearCard()}
       ${firstWeekCard()}
@@ -1371,6 +1395,7 @@
   function iosNudge() {
     if (devKind() !== "ios" || isStandalone() || !S.community.token || $(".instsheet") || $(".modal-bg")) return;
     if (!(location.hash === "#/today" || location.hash === "" || location.hash === "#/")) return;
+    if (firstUp()) return; // it would sit on top of Start workout, and the getting started list already has it
     if (Date.now() - instGet("ios") < INST_QUIET) return;
     instSet("ios");
     const inApp = /FBAN|FBAV|Instagram|Line\/|GSA\//i.test(navigator.userAgent);
@@ -2545,7 +2570,7 @@
           box.innerHTML = `<h2>My first mile</h2><p>Not ready for workouts yet? Start here. Your first ${verb} is about as long as a trip to the mailbox, and we'll build from there until you've covered a whole mile.</p>
             ${doctorAsk(P())}<p class="lbl">What feels doable today?</p><div class="lmgrid">
             ${[[0, "3 minutes", "I'm just getting going"], [1, "5 minutes", "I can do a little"], [3, "10 minutes", "I get around okay"], [5, "15 minutes", "I'm already moving some"]].map(([i, t, s]) => `<button class="lmi" data-ml="${i}"><b>${t}</b><span>${s}</span></button>`).join("")}</div>
-            <p class="small muted" style="margin-top:12px">Aim for three to five days a week. Every minute counts toward your week and any church challenge you've joined.</p>`;
+            <p class="small muted" style="margin-top:12px">Aim for three to five days a week. Every minute counts toward your week and any challenge you've joined.</p>`;
           $$("[data-ml]", box).forEach(b => b.onclick = () => { S.mile = { i: Number(b.dataset.ml), n: 0, start: todayISO(), done: null }; save(); draw(); });
           return;
         }
@@ -4674,7 +4699,7 @@
     if (!S.community.user.admin) return go("#/partners");
     let d, st = { stories: [] }, mt = { list: [] }, fb = { list: [] }, pl = null, er = null; try { [d, st, mt, fb, pl, er] = await Promise.all([api("admin_overview"), api("admin_stories").catch(() => ({ stories: [] })), api("admin_matches").catch(() => ({ list: [] })), api("admin_feedback").catch(() => ({ list: [] })), api("admin_polls").catch(() => null), api("admin_errors").catch(() => null)]); } catch (e) { app.innerHTML = `${header("Admin", "", { back: "#/today", noAdmin: true })}<div class="card">${esc(e.message)}</div>`; return; }
     app.innerHTML = `${header("Admin", "Keep it safe and kind", { back: "#/today", noAdmin: true })}
-      <div class="row" style="gap:10px;margin-bottom:14px"><a class="btn grow" href="#/challenges">${I.star} Church challenges</a><a class="btn grow" href="#/devotions">${I.heart} Devotionals</a></div>
+      <div class="row" style="gap:10px;margin-bottom:14px"><a class="btn grow" href="#/challenges">${I.star} Challenges</a><a class="btn grow" href="#/devotions">${I.heart} Devotionals</a></div>
       <a class="btn primary block" href="#/activity" style="margin:-4px 0 10px">${I.log} Activity dashboard</a>
       <button class="btn block" id="bcast" style="margin:0 0 14px">${I.bell} Message everyone</button>
       ${fbCard(fb.list)}
@@ -4698,7 +4723,7 @@
         <li><b>${d.worn || 0}</b> skipped an exercise because they were worn out in the last 30 days.</li></ul>
         <p class="tiny muted" style="margin:8px 0 0">Counts update as members open the app. Anyone who hasn't opened it since this update isn't counted yet.</p></div>` : ""}
       <div class="card"><h3>Members (${d.members.length})</h3>${d.members.length > 6 ? `<input type="search" id="msearch" placeholder="Search by name or username" style="margin:4px 0 8px">` : ""}${reachLine(d.members)}<ul class="list">${d.members.map(m => `<li class="row between" data-mrow="${esc((m.display + " " + m.username).toLowerCase())}"><div><b class="small">${esc(m.display)}</b> <span class="tiny muted">@${esc(m.username)}${m.admin ? ", admin" : ""}${m.suspended ? ", paused" : ""}</span>${m.reach && !m.suspended ? `<div class="tiny" style="color:${{ phone: "var(--green)", none: "var(--red)" }[m.reach] || "var(--muted)"}">${REACH[m.reach]}</div>` : ""}${m.portal ? `<div class="tiny muted">Uses the church portal</div>` : ""}</div>${m.id === S.community.user.id ? `<span class="tiny muted">You</span>` : `<button class="btn small ghost" data-manage="${m.id}">Manage</button>`}</li>`).join("")}</ul>
-        <p class="tiny muted" style="margin:10px 0 0">Admins can approve sign ups, handle reports, start church challenges, and post devotionals.</p></div>`;
+        <p class="tiny muted" style="margin:10px 0 0">Admins can approve sign ups, handle reports, start challenges, and post devotionals.</p></div>`;
     const again = () => routes.admin();
     $$("[data-checkin]").forEach(b => b.onclick = () => checkIn(b));
     $$("[data-fbdone]").forEach(b => b.onclick = async () => { try { await api("admin_feedback_done", { id: Number(b.dataset.fbdone), undo: !!b.dataset.undo }); again(); } catch (e) { toast(e.message); } });
@@ -6089,15 +6114,15 @@
     const visitor = !S.accepted ? `<div class="card glow"><h3>Want one of these every day?</h3><p class="small">Renewed Strength is a free fitness coach for beginners from His Place Church. A plan built for you, short devotionals, and people cheering you on.</p><a class="btn primary block" href="#/welcome">Take a look</a></div>` : "";
     const top = `${header("Devotionals", "Faith for the journey", { back })}${daily}${S.profile && S.settings.faith !== false ? `<div class="card"><h3>Prayer walk</h3><p class="small muted">Walk, roll, or sit while a short prayer prompt comes every few minutes. Choose 10 to 30 minutes.</p><a class="btn block" href="#/prayerwalk">Take a prayer walk</a></div>` : ""}${visitor}`;
     if (!S.settings.faith) app.innerHTML = `${header("Devotionals", "Faith for the journey", { back: "#/today" })}<div class="banner info small">Daily scripture is turned off. <a href="#/settings">Turn it on in Settings</a> to see a devotional here and on your Today screen.</div>`;
-    else app.innerHTML = top + (S.community.token ? `<p class="lbl">From the church</p>${skel(2)}` : "");
+    else app.innerHTML = top + (S.community.token ? `<p class="lbl">New devotionals</p>${skel(2)}` : "");
     bindDevoShare();
     if (!S.community.token) return;
-    let r; try { r = await api("devotions"); } catch (e) { if (location.hash.startsWith("#/devotions")) app.innerHTML = (S.settings.faith ? top : header("Devotionals", "", { back: "#/today" })) + `<p class="lbl">From the church</p><div class="card small muted">${esc(navigator.onLine ? e.message : "You're offline. Posts from the church show up here when you're back online.")}</div>`; return; }
+    let r; try { r = await api("devotions"); } catch (e) { if (location.hash.startsWith("#/devotions")) app.innerHTML = (S.settings.faith ? top : header("Devotionals", "", { back: "#/today" })) + `<p class="lbl">New devotionals</p><div class="card small muted">${esc(navigator.onLine ? e.message : "You're offline. Posts from the church show up here when you're back online.")}</div>`; return; }
     if (!location.hash.startsWith("#/devotions")) return;
     r.devotions = Array.isArray(r.devotions) ? r.devotions : [];
     if (r.devotions[0]) { S.settings.devoSeen = r.devotions[0].id; save(false); }
     app.innerHTML = (S.settings.faith ? top : `${header("Devotionals", "Faith for the journey", { back: "#/today" })}`) + `
-      ${r.admin || r.devotions.length ? `<p class="lbl">From the church</p>` : ""}
+      ${r.admin || r.devotions.length ? `<p class="lbl">New devotionals</p>` : ""}
       ${r.admin ? `<button class="btn primary block" id="dvnew" style="margin-bottom:14px">${I.plus} Write a devotional</button>` : ""}
       ${r.devotions.map((d, i) => `<div class="card devo"><div class="vlabel">${new Date(d.created * 1000).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${d.by ? ", " + esc(d.by) : ""}</div><h2>${esc(d.title)}</h2>
         ${ytId(d.video) ? `<div class="video-frame" style="margin:10px 0"><iframe src="https://www.youtube-nocookie.com/embed/${ytId(d.video)}?rel=0&playsinline=1" title="${esc(d.title)}" ${i ? 'loading="lazy"' : ""} allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ""}
@@ -6173,7 +6198,7 @@
       return `<div class="card tight small" id="waitcard"><b>We got your sign up.</b> Dave or another admin will look it over soon${S.community.hasEmail ? ", and we'll email you when you're in" : ""}. You don't have to wait to work out.${S.community.hasEmail ? ` <a href="#/account">Check your email address</a>` : ""}</div>`;
     }
     if (!S.settings.waiting) return "";
-    return `<div class="card glow" id="incard"><div class="vlabel">You've been approved</div><h3>You're in, ${esc(P().name || u.display)}</h3><p class="small">Partners, the forum, groups, and church challenges are open to you now.</p><div id="inch"></div>
+    return `<div class="card glow" id="incard"><div class="vlabel">You've been approved</div><h3>You're in, ${esc(P().name || u.display)}</h3><p class="small">Partners, the forum, groups, and challenges are open to you now.</p><div id="inch"></div>
       <div class="row"><button class="btn grow" id="inpart">Find a partner</button><button class="btn ghost grow" id="inok">Got it</button></div></div>`;
   }
   // Anyone without an email on their account gets asked once in a while, since it may be the only way to reach them.
@@ -6347,12 +6372,12 @@
     const d = "M14 70 C 70 20, 110 96, 170 58 S 260 18, 306 44";
     const next = J.stops.find(x => x[0] > miles), last = [...J.stops].reverse().find(x => x[0] <= miles);
     return `<div class="journey" data-jf="${f.toFixed(4)}" data-stops="${J.stops.map(x => (x[0] / J.miles).toFixed(4)).join(",")}">
-      <svg viewBox="0 0 320 100" role="img" aria-label="${esc(J.name)}: the church is ${fmtN(Math.round(miles * 10) / 10)} of ${J.miles} miles along">
+      <svg viewBox="0 0 320 100" role="img" aria-label="${esc(J.name)}: the group is ${fmtN(Math.round(miles * 10) / 10)} of ${J.miles} miles along">
         <path class="jroad" d="${d}"/><path class="jdone" d="${d}" pathLength="1" style="stroke-dasharray:${f} 1"/>
         <g class="jstops"></g><g class="jme"><circle r="9"/><circle class="jpulse" r="9"/></g>
       </svg>
       <div class="row between tiny muted"><span>${esc(J.from)}</span><span>${esc(J.to)}</span></div>
-      <div class="jstat"><b>${fmtN(Math.round(miles * 10) / 10)}</b><span>of ${J.miles} miles as a church</span></div>
+      <div class="jstat"><b>${fmtN(Math.round(miles * 10) / 10)}</b><span>of ${J.miles} miles together</span></div>
       ${last ? `<div class="jstop"><span class="pill green">${miles >= J.miles ? "Arrived" : "Passed"}</span> <b>${esc(last[1])}.</b> ${esc(last[2])} <span class="muted">${esc(last[3])}</span></div>` : ""}
       ${next ? `<div class="tiny muted" style="margin-top:6px">Next stop: ${esc(next[1])}, ${fmtN(Math.ceil((next[0] - miles) * 10) / 10)} miles ahead. That's ${fmtN(Math.ceil((next[0] - miles) * MIN_PER_MILE))} more active minutes from everyone together.</div>` : ""}
     </div>`;
@@ -6373,7 +6398,7 @@
     const left = Math.round((new Date(c.end + "T12:00:00") - new Date(today + "T12:00:00")) / 864e5);
     return `<div class="card challenge${c.joined ? " joined" : ""}"><div class="row between"><span class="pill ${ended ? "" : upcoming ? "gold" : "green"}">${ended ? "Ended" : upcoming ? "Starts " + fmtDate(c.start) : left === 0 ? "Last day" : left + " day" + (left > 1 ? "s" : "") + " left"}</span><span class="tiny muted">${fmtDate(c.start)} to ${fmtDate(c.end)}</span></div>
       <h3 style="margin-top:10px">${esc(c.title)}</h3>${!compact && c.body ? `<p class="small">${esc(c.body)}</p>` : ""}
-      ${JOURNEYS[c.journey] ? journeyMap(c) : c.total == null ? `<p class="small muted">The total shows up once three people are in, so nobody's own numbers get out.</p>` : `<div class="chtotal"><b>${fmtN(c.total)}</b><span>${esc(METRIC[c.metric][1])}${c.goal ? " of " + fmtN(c.goal) : ""} as a church</span></div>
+      ${JOURNEYS[c.journey] ? journeyMap(c) : c.total == null ? `<p class="small muted">The total shows up once three people are in, so nobody's own numbers get out.</p>` : `<div class="chtotal"><b>${fmtN(c.total)}</b><span>${esc(METRIC[c.metric][1])}${c.goal ? " of " + fmtN(c.goal) : ""} together</span></div>
       ${c.goal ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}`}
       <div class="row between small" style="margin-top:8px"><span class="muted">${c.people} ${c.people === 1 ? "person" : "people"} in</span>${c.joined ? `<span>Your part: <b>${JOURNEYS[c.journey] ? fmtN(Math.round(c.mine / MIN_PER_MILE * 10) / 10) + " miles" : fmtN(c.mine)}</b></span>` : ""}</div>
       ${compact ? "" : `<div class="row" style="margin-top:10px">${ended ? "" : c.joined ? `<button class="btn small ghost grow" data-chleave="${c.id}">Leave</button>` : `<button class="btn small primary grow" data-chjoin="${c.id}">Join in</button>`}${S.community.user && S.community.user.admin ? `<button class="btn small ghost" data-ched="${c.id}">Edit</button><button class="btn small ghost danger" data-chdel="${c.id}">Delete</button>` : ""}</div>`}</div>`;
@@ -6383,7 +6408,7 @@
     const J = JOURNEYS[c.journey], adm = S.community.user && S.community.user.admin;
     return `<div class="card challenge${c.joined ? " joined" : ""}"><div class="row between"><span class="pill gold">Who's in?</span><span class="tiny muted">${c.days} days once we start</span></div>
       <h3 style="margin-top:10px">${esc(c.title)}</h3>${c.body ? `<p class="small">${esc(c.body)}</p>` : ""}
-      <p class="small">${J ? `${esc(J.from)} to ${esc(J.to)}, ${J.miles} miles together as a church. ` : ""}We'll start once enough of us are in.</p>
+      <p class="small">${J ? `${esc(J.from)} to ${esc(J.to)}, ${J.miles} miles together. ` : ""}We'll start once enough of us are in.</p>
       <div class="chtotal"><b>${c.people}</b><span>${c.people === 1 ? "person is in" : "people are in"}${adm && c.want ? `. You wanted ${c.want}.` : ""}</span></div>
       ${c.joined ? `<div class="small cdin">${I.check}<span>You're in. We'll show the start date here and on your Today screen.</span></div>` : ""}
       ${adm ? `<button class="btn primary block" data-chstart="${c.id}" style="margin-top:12px">Pick a start date</button>` : ""}
@@ -6403,10 +6428,10 @@
   }
   function challengeForm(c = {}) {
     const t = todayISO(), month = isoOf(new Date(Date.now() + 30 * 864e5));
-    modal(`<h2>${c.id ? "Edit challenge" : "Start a church challenge"}</h2><p class="small muted">Everyone who joins adds to one church total. Nobody's own numbers are shown to anyone else.</p>
+    modal(`<h2>${c.id ? "Edit challenge" : "Start a challenge"}</h2><p class="small muted">Everyone who joins adds to one shared total. Nobody's own numbers are shown to anyone else.</p>
       <label class="field"><span>Name</span><input type="text" id="cht" maxlength="80" value="${esc(c.title || "")}" placeholder="Renewed in January"></label>
       <label class="field"><span>Make it a journey (optional)</span><select id="chj"><option value="">No, just count a total</option>${Object.entries(JOURNEYS).map(([k, j]) => `<option value="${k}" ${c.journey === k ? "selected" : ""}>${esc(j.name)}, ${j.miles} miles</option>`).join("")}</select></label>
-      <p class="tiny muted" id="chjn">Every ${MIN_PER_MILE} active minutes anyone logs moves the whole church one mile down the road, with stops from Scripture along the way.</p>
+      <p class="tiny muted" id="chjn">Every ${MIN_PER_MILE} active minutes anyone logs moves the whole group one mile down the road, with stops from Scripture along the way.</p>
       <div id="chplain"><label class="field"><span>What it counts</span><select id="chm">${Object.entries(METRIC).map(([k, v]) => `<option value="${k}" ${c.metric === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select></label>
       <label class="field"><span>Church goal (optional)</span><input type="number" id="chg" min="0" inputmode="numeric" value="${c.goal || ""}" placeholder="1000"></label></div>
       ${c.id ? "" : `<label class="field"><span>When does it start?</span><select id="chw"><option value="1">When enough people are in</option><option value="">On a date I pick now</option></select></label>`}
@@ -6427,7 +6452,7 @@
     let r; try { r = await api("challenges"); } catch (e) { app.innerHTML = `${header("Challenges")}${commTabs("challenges")}<div class="card">${esc(e.message)}</div>`; return; }
     const live = r.challenges.filter(c => c.end >= r.today), past = r.challenges.filter(c => c.end < r.today);
     app.innerHTML = `${header("Challenges", "Stronger together")}${commTabs("challenges")}${walkLink}
-      ${r.admin ? `<button class="btn primary block" id="chnew" style="margin-bottom:14px">${I.plus} Start a church challenge</button>` : ""}
+      ${r.admin ? `<button class="btn primary block" id="chnew" style="margin-bottom:14px">${I.plus} Start a challenge</button>` : ""}
       ${live.length ? live.map(c => challengeCard(c, r.today)).join("") : `<div class="card"><h3>No challenge running right now</h3><p class="small muted" style="margin:0">${r.admin ? "When the church is ready, start one here. Everyone who joins adds to one shared total." : "When the church starts one, it'll show up here and you'll get a heads up if reminders are on."}</p></div>`}
       ${live.some(c => !c.waiting) && !S.mile && strengthCount() < 3 ? `<button class="card tight gtrow" data-gt="mile" style="--hue:var(--h-green)"><span class="pic">${I.walk}</span><span class="grow"><b>New to this?</b><span class="tiny muted">Start with short, easy walks. Every minute counts.</span></span><i class="chev"></i></button>` : ""}
       ${past.length ? `<p class="lbl">Recently finished</p>${past.map(c => challengeCard(c, r.today)).join("")}` : ""}
@@ -6510,7 +6535,7 @@
   const daysTo = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
   // A challenge that hasn't started yet: how many days are left, and a way to join early.
   function countdownCard(c, today) {
-    if (c.waiting) return `<div class="card cdown"><a class="row" href="#/challenges"><span class="cdn"><b>${c.people}</b><span>in</span></span><span class="grow"><b>${esc(c.title)}</b><span class="small muted" style="display:block">We'll start this church challenge once enough of us are in.</span></span><i class="chev"></i></a>
+    if (c.waiting) return `<div class="card cdown"><a class="row" href="#/challenges"><span class="cdn"><b>${c.people}</b><span>in</span></span><span class="grow"><b>${esc(c.title)}</b><span class="small muted" style="display:block">We'll start this challenge once enough of us are in.</span></span><i class="chev"></i></a>
       ${c.joined ? `<div class="small cdin">${I.check}<span>You're in. Know somebody who'd do this with you?</span></div>` : `<div class="row" style="gap:8px;margin-top:12px"><button class="btn small primary grow" id="cdjoin">I'm in</button><button class="btn small ghost grow" id="cdno">Not this time</button></div>`}</div>`;
     const n = daysTo(today, c.start), J = JOURNEYS[c.journey], day = new Date(c.start + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
     return `<div class="card cdown"><a class="row" href="#/challenges"><span class="cdn"><b>${n}</b><span>${n === 1 ? "day" : "days"}</span></span><span class="grow"><b>${esc(c.title)}</b><span class="small muted" style="display:block">${n === 1 ? "Starts tomorrow" : `Starts ${day}`}${J ? `. ${J.miles} miles together as a church` : ""}.</span></span><i class="chev"></i></a>
@@ -7389,8 +7414,8 @@
     const tog = (k, l) => `<label class="check"><input type="checkbox" data-pk="${k}" ${pr[k] ? "checked" : ""}><span>${l}</span></label>`;
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
-      ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 115</p>`;
+      ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New challenges and devotionals")}
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 116</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };
@@ -7560,11 +7585,12 @@
     return { fill: async () => { if (!cu.value.trim()) { own = false; await suggest(); } } };
   }
   function authForm(box, mode, onDone) {
+    if ($("#pcard")) $("#pcard").hidden = mode !== "in";
     box.innerHTML = `<div class="seg" style="margin-bottom:14px"><button data-m="up" class="${mode === "up" ? "on" : ""}">Create account</button><button data-m="in" class="${mode === "in" ? "on" : ""}">Sign in</button></div>
       ${mode === "up" ? `<label class="field"><span>Display name (what partners and the forum see)</span><input type="text" id="cd" maxlength="40" value="${esc(P().name || "")}"></label>` : ""}
       <label class="field"><span>Username</span><input type="text" id="cu" maxlength="24" autocapitalize="none" autocomplete="username" placeholder="letters, numbers, underscores"></label>
       ${mode === "up" ? `<label class="field"><span>Email (so we can tell you when you're approved and help if you forget your password)</span><input type="email" id="cem" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>` : ""}
-      ${mode === "up" ? `<label class="field"><span>A little about you (helps us approve your account)</span><input type="text" id="cnote" maxlength="300" placeholder="Your name, your church, or how you heard about us"></label>` : ""}
+      ${mode === "up" ? `<label class="field"><span>Your name, or how you heard about us (optional)</span><input type="text" id="cnote" maxlength="300" placeholder="It helps us approve your account"></label>` : ""}
       <label class="field"><span>Password</span><input type="password" id="cp" autocomplete="${mode === "up" ? "new-password" : "current-password"}" placeholder="at least 8 characters"></label>
       ${mode === "up" ? `<label class="check"><input type="checkbox" id="cadult"><span>I'm 18 or older and agree to the <a href="#/legal">terms, community rules, and privacy policy</a>.</span></label><p class="tiny muted">You'll get an email from us right away. If it doesn't show up, check your spam folder.</p>` : ""}
       <button class="btn primary block" id="cgo">${mode === "up" ? "Create account" : "Sign in"}</button>
@@ -7779,12 +7805,12 @@
           <label class="field"><span>New password</span><input type="password" id="pwn" autocomplete="new-password" placeholder="at least 8 characters"></label>
           <label class="field"><span>New password again</span><input type="password" id="pwn2" autocomplete="new-password"></label>
           <button class="btn block" id="pwgo">${c.user.nopass ? "Save password" : "Change password"}</button>
-          <p class="tiny muted" style="margin:8px 0 0"${c.user.nopass ? " hidden" : ""}>Got a temporary password from the church? Put it in as your current password, then choose your own.</p></div></details>
+          <p class="tiny muted" style="margin:8px 0 0"${c.user.nopass ? " hidden" : ""}>Got a temporary password from us? Put it in as your current password, then choose your own.</p></div></details>
         <details class="card tips" id="emcard"><summary><b>Email</b> <span class="tiny muted" id="emstate"></span></summary><div class="in">
           <p class="small" style="margin-top:0">If you ever forget your password, we'll send a sign-in link here. It's never shown to anyone.</p>
           <label class="field"><span>Email</span><input type="email" id="emv" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>
           <button class="btn block" id="emgo">Save email</button>
-          <label class="check" style="margin-top:12px"><input type="checkbox" id="emcoach" checked><span>When reminders aren't on, email me a note of encouragement now and then. Usually about once a week, never more than once a day. A church challenge you join can add up to three.</span></label></div></details>
+          <label class="check" style="margin-top:12px"><input type="checkbox" id="emcoach" checked><span>When reminders aren't on, email me a note of encouragement now and then. Usually about once a week, never more than once a day. A challenge you join can add up to three.</span></label></div></details>
         ${setupDone ? `<a class="btn block" href="#/today" style="margin-top:10px">Go to today</a>` : `<a class="btn block" href="#/disclaimer" style="margin-top:10px">Continue setting up</a>`}`;
       const emC = $("#emv") ? mailWatch($("#emv")) : null; pwShow($("#pwo"), $("#pwn"), $("#pwn2"));
       api("my_email").then(r => { S.community.hasEmail = r.email ? 1 : 0; save(false); if (!$("#emv")) return; $("#emv").value = r.email || ""; $("#emstate").textContent = r.email ? "(added)" : "(not added)"; $("#emcoach").checked = r.mail !== 0; if (!r.email) $("#emcard").open = true; }).catch(() => {});
@@ -7809,7 +7835,7 @@
         <li>Opens up accountability partners, the forum, and groups once your account is approved.</li>
         <li>Free. No ads, and we never sell your email. Your actual weight is never shown to anyone.</li></ul></div>
       <div class="card" id="authbox"></div>
-      <div class="card tight"><b class="small">Have a login for the church portal?</b><p class="tiny muted" style="margin:4px 0 10px">It works here too. No new password.</p><button class="btn block" data-portalin>Use my church portal sign in</button></div>
+      <div class="card tight" id="pcard" hidden><b class="small">Have a login for the His Place Church portal?</b><p class="tiny muted" style="margin:4px 0 10px">It works here too. No new password.</p><button class="btn block" data-portalin>Use my church portal sign in</button></div>
       <p class="tiny muted" style="text-align:center">Already have an account from another phone or computer? Tap Sign in above.</p>
       <div id="skipbox"></div>`;
     // Only offered when the server truly can't be reached, so nobody gets locked out of a workout.
