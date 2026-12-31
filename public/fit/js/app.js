@@ -6166,6 +6166,10 @@
         ${tile(r.exercise.workouts, "workouts logged")}${tile(r.exercise.moves, "walks and cardio")}${tile(r.exercise.minutes, "cardio minutes")}
         ${tile(r.exercise.people, "people logging")}${tile(r.exercise.weighins, "weigh ins")}</div>
         <p class="lbl" style="margin-top:14px">Workouts, walks, and cardio logged each day</p>${barChart(r.series, "workouts", "logged", "var(--green)")}</div>
+      ${r.food ? `<div class="card" id="foodact"><h3>Food and form check</h3><p class="tiny muted" style="margin:-4px 0 10px">Members only. Admins aren't counted.</p><div class="stiles">
+        ${tile(r.food.people, "people used the food log")}${tile(r.food.entries, "foods logged")}${tile(r.food.menu, "people got menu help")}
+        ${tile(r.food.photo, "people used plate or label photos")}${tile(r.food.describe, "people described a meal")}${tile(r.food.form, "people checked their form", FORM_EVERYONE ? "" : "only admins see it so far")}</div>
+        ${r.food.from > r.start ? `<p class="tiny muted" style="margin:10px 0 0">Menu help, photos, described meals, form checks, and prayer walks started counting on ${esc(new Date(r.food.from + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" }))}.</p>` : ""}</div>` : ""}
       <div class="card"><h3>Devotionals</h3><div class="stiles">
         ${tile(r.faith.readers, "people opened Devotionals")}${r.faith.walkers != null ? tile(r.faith.walkers, "people took a prayer walk") : ""}${tile(r.faith.sharers, "people shared something")}${tile(r.faith.posts, "posted by the church")}</div>
         <p class="tiny muted" style="margin:10px 0 0">The daily devotional also shows on everyone's Today screen, so many people read it without opening the Devotionals page.</p></div>
@@ -6175,7 +6179,7 @@
         ${tile(r.community.stories, "stories shared")}${tile(r.install, "people viewed install steps")}</div></div>
       <div class="card"><h3>Haven't been on in 2 weeks (${r.quiet.length})</h3>
         ${r.quiet.length ? `<p class="small muted" style="margin-top:-4px">A short note from you can mean a lot. Check in sends it as a notification, or by email if that's all they have. After you send one, there's a week's wait before the next.</p><ul class="list">${r.quiet.map(q => `<li class="row between" style="gap:10px"><div class="grow"><b class="small">${esc(q.display)}</b> <span class="tiny muted">@${esc(q.username)}</span><div class="tiny muted">Last on ${esc(ago(q.last_seen))}</div></div>${q.again ? notedTag(q) : q.push || q.email ? `<button class="btn small" data-checkin="${q.id}" data-name="${esc(q.display)}">Check in</button>` : `<span class="tiny muted" style="text-align:right;max-width:120px">No reminders or email yet</span>`}</li>`).join("")}</ul>` : `<p class="small muted" style="margin:0">Everyone's been on in the last two weeks.</p>`}</div>
-      <p class="tiny muted">Counts are people and totals only. Nobody's weight, posts, or devotional reading is tracked by name here.</p>`;
+      <p class="tiny muted">Counts are people and totals only. Nobody's weight, food, posts, or devotional reading shows by name here.</p>`;
     $$("[data-checkin]").forEach(b => b.onclick = () => checkIn(b));
     $$(".chart").forEach(c => { const tip = $(".ctip", c); $$(".bhit", c).forEach(g => { const show = () => { tip.textContent = g.dataset.tip; $$(".bhit.on", c).forEach(x => x.classList.remove("on")); g.classList.add("on"); }; g.addEventListener("mouseenter", show); g.addEventListener("click", show); }); });
   };
@@ -6955,6 +6959,7 @@
     const hp = it ? holdPlan(it) : null, nums = it ? String(it.reps || "").match(/\d+/g) : null;
     stopHold(); clearMid();
     loadForm().then(() => {
+      track("form");
       FormCheck.open({
         id, name: EX[id].name, esc, icons: I, say: t => say(t, true),
         target: hp ? hp.secs : (nums ? Number(nums[nums.length - 1]) : 0),
@@ -7224,7 +7229,7 @@
     box.innerHTML = head + `${tog("remind", "Workout day reminder")}
       <label class="field" style="margin:0 0 6px 36px"><span class="small">Send it at</span><select id="phour">${Array.from({ length: 17 }, (_, i) => i + 5).map(h => `<option value="${h}" ${pr.hour === h ? "selected" : ""}>${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select></label>
       ${tog("evening", "Evening check in if I haven't logged a planned workout (7 PM)")}${tog("missed", "A nudge if I've been away 3 days or more, or haven't started yet")}${tog("weekly", "Sunday evening week in review")}${tog("coach", "Coach notes: milestones, a word after a tough workout, help when the scale stalls, and when you're ready for more")}${tog("social", "When partners cheer, nudge, or message me, and replies to my forum posts")}${tog("church", "New church challenges and devotionals")}
-      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 110</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn small grow" id="ptest">Send a test</button><button class="btn small ghost grow" id="poff">Turn off on this device</button></div><p class="small" style="opacity:.6;margin-top:10px">App version 111</p>`;
     const savePrefs = async () => { const np = { hour: Number($("#phour", box).value) }; $$("[data-pk]", box).forEach(c => np[c.dataset.pk] = c.checked); S.settings.push = np; save(); try { await api("push_prefs", { prefs: np, tz: tz() }); toast("Saved."); } catch (e) { toast(e.message); } };
     $$("[data-pk]", box).forEach(c => c.onchange = savePrefs); $("#phour", box).onchange = savePrefs;
     $("#ptest", box).onclick = async () => { try { await api("push_sub", { sub: sub.toJSON(), tz: tz(), test: true }); toast("Sent. It should pop up in a few seconds."); } catch (e) { toast(e.message); } };

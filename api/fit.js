@@ -717,7 +717,9 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
 
   // ---------- Activity log for the admin dashboard ----------
   // One row per person per day per kind, so it counts people, not clicks. Never blocks the real request.
-  const ACT_KINDS = new Set(['open', 'devo', 'share', 'install', 'prayerwalk', 'print'])
+  const ACT_KINDS = new Set(['open', 'devo', 'share', 'install', 'prayerwalk', 'print', 'menu', 'plate', 'label', 'describe', 'form'])
+  // The day prayer walks, photo help, and form checks could first be counted (migration 0048).
+  const COUNTED_FROM = '2026-12-31'
   // An encouragement email in the app's colors, with a one tap way to stop them.
   function coachEmail(t, title, body, personal, act) {
     const go = act || { label: 'Open Renewed Strength', href: `${SITE}/fit/` }
@@ -1183,7 +1185,9 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
       }
       case 'food_ai': {
         const u = await auth(); approved(u)
-        return json(res, 200, await foodAi(u, b))
+        const out = await foodAi(u, b)
+        await logActivity(u, b.mode)
+        return json(res, 200, out)
       }
       // ---------- Working out together ----------
       // While someone is in a workout, the app sends a small status every so often. Active partners
@@ -1962,7 +1966,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         // Supabase returns at most 1000 rows per request, so read big lists a page at a time.
         const all = async (mk) => { const out = []; for (let i = 0; i < 50; i++) { const rows = await run(mk().range(i * 1000, i * 1000 + 999)); out.push(...rows); if (rows.length < 1000) break } return out }
         const head = (t) => db.from(t).select('*', { count: 'exact', head: true })
-        const users = await all(() => db.from('fit_users').select('id, display, username, email, status, is_admin, suspended, created_at, last_seen, plan:app_data->plan, sessions:app_data->sessions, activities:app_data->activities, weights:app_data->weights').order('id'))
+        const users = await all(() => db.from('fit_users').select('id, display, username, email, status, is_admin, suspended, created_at, last_seen, plan:app_data->plan, sessions:app_data->sessions, activities:app_data->activities, weights:app_data->weights, meals:app_data->meals').order('id'))
         const approved = users.filter((x) => x.status === 'approved')
         // Workouts, walks, and weigh ins come from each person's synced log.
         const perDay = Object.fromEntries(list.map((d) => [d, { workouts: 0, moves: 0, active: 0 }]))
@@ -1979,6 +1983,14 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         try { acts = await all(() => db.from('fit_activity').select('user_id, day, kind').gte('day', start).order('day').order('user_id').order('kind')) } catch (e) { acts = [] }
         const uniq = (kind) => new Set(acts.filter((r) => r.kind === kind).map((r) => r.user_id)).size
         acts.filter((r) => r.kind === 'open').forEach((r) => { if (perDay[r.day]) perDay[r.day].active++ })
+        // Food and form check. Members only, so the admins trying things out don't throw the numbers off.
+        const admins = new Set(users.filter((x) => x.is_admin).map((x) => x.id)), helped = (...kinds) => new Set(acts.filter((r) => kinds.includes(r.kind) && !admins.has(r.user_id)).map((r) => r.user_id)).size
+        const food = { people: 0, entries: 0, menu: helped('menu'), photo: helped('plate', 'label'), describe: helped('describe'), form: helped('form'), from: COUNTED_FROM }
+        for (const x of users) {
+          if (x.is_admin) continue
+          const n = (Array.isArray(x.meals) ? x.meals : []).filter((m) => m && m.date >= start && m.date <= today).length
+          if (n) { food.people++; food.entries += n }
+        }
         let tracking = null
         try { const first = await run(db.from('fit_activity').select('day').order('day').limit(1)); tracking = first[0]?.day || null } catch (e) { tracking = null }
         const quiet = approved.filter((x) => Date.now() - new Date(x.last_seen).getTime() > 14 * 864e5)
@@ -2015,7 +2027,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           exercise: { workouts, moves, minutes, weighins, people: loggers.size },
           faith: { readers: uniq('devo'), sharers: uniq('share'), walkers: uniq('prayerwalk'), posts: devoPosts },
           community: { topics, replies, posts, comments, msgs, joined, stories },
-          install: uniq('install'),
+          install: uniq('install'), food,
           series: list.map((d) => ({ day: d, active: perDay[d].active, workouts: perDay[d].workouts + perDay[d].moves })),
           quiet
         })
