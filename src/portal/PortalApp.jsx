@@ -47,6 +47,7 @@ const NAV = [
   { to: '/portal/home', label: 'Member home', icon: Home, show: (m) => m.isMember },
   { to: '/portal/messages', label: 'Messages', icon: Mail, show: (m) => m.isMember },
   { to: '/portal/read', label: 'Read together', icon: BookMarked, show: (m) => m.isMember },
+  { to: '/portal/worship-songs', label: 'Worship songs', icon: Music, show: (m) => m.isMember },
   { to: '/portal/fitness', label: 'Fitness app', icon: Dumbbell, show: (m) => m.isMember },
   // Everything else sits under short headings that open and close, so the menu starts out short.
   { to: '/portal/pray', label: 'Prayer wall', icon: HeartHandshake, show: (m) => m.isMember, under: 'Pray' },
@@ -62,7 +63,6 @@ const NAV = [
   { to: '/portal/words', label: 'Bible words', icon: Languages, show: (m) => m.isMember, under: 'Study' },
   { to: '/portal/bible-check', label: 'Bible check', icon: ListChecks, show: (m) => m.isMember, under: 'Study' },
   { to: '/portal/verses', label: 'Verse of the week', icon: Quote, show: (m) => m.isMember, under: 'Devotionals' },
-  { to: '/portal/worship-songs', label: 'Worship songs', icon: Music, show: (m) => m.isMember, under: 'Devotionals' },
   { to: '/portal/couples', label: 'For couples', icon: Heart, show: (m) => m.isMember, under: 'Devotionals' },
   { to: '/portal/men', label: 'For men', icon: Mountain, show: (m) => m.isMember, under: 'Devotionals' },
   { to: '/portal/ladies', label: 'For ladies', icon: Flower2, show: (m) => m.isMember, under: 'Devotionals' },
