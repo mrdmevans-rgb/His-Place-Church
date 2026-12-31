@@ -1453,8 +1453,8 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             const today = localNow(t.tz).iso
             const ch = (await run(db.from('fit_challenges').select('title, start_date').gte('end_date', today).order('start_date', { ascending: true }).limit(1)))[0]
             const when = ch && new Date(ch.start_date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
-            const more = !ch ? '' : ch.start_date === HOLD ? ` We're also getting people together for a church challenge called ${ch.title}. You can say you're in from your Today screen.` : ch.start_date > today ? ` We've also got a church challenge coming up called ${ch.title}. It starts ${when}, and you can join from your Today screen.` : ` We're in the middle of a church challenge called ${ch.title}, and there's still time to join from your Today screen.`
-            mailedTo = (await sendMail("you're approved", [coachEmail(t, "You're in", `Hi ${t.display}. Your Renewed Strength account has been approved, so partners, the forum, groups, and church challenges are open to you now.${more} We're glad you're here.`, 'approved', { label: 'Open the app', href: `${SITE}/fit/` })])).sent || 0
+            const more = !ch ? '' : ch.start_date === HOLD ? ` We're also getting people together for a challenge called ${ch.title}. You can say you're in from your Today screen.` : ch.start_date > today ? ` We've also got a challenge coming up called ${ch.title}. It starts ${when}, and you can join from your Today screen.` : ` We're in the middle of a challenge called ${ch.title}, and there's still time to join from your Today screen.`
+            mailedTo = (await sendMail("you're approved", [coachEmail(t, "You're in", `Hi ${t.display}. Your Renewed Strength account has been approved, so partners, the forum, groups, and challenges are open to you now.${more} We're glad you're here.`, 'approved', { label: 'Open the app', href: `${SITE}/fit/` })])).sent || 0
           } catch (e) { console.error('approval email:', e?.message || e) }
         }
         const inv = await run(db.from('fit_config').select('value').eq('key', 'invite:' + id).maybeSingle())
@@ -1652,7 +1652,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         await run(db.from('fit_challenge_members').insert({ challenge_id: c.id, user_id: u.id }))
         await saveWant(c.id)
         const everyone = (await run(db.from('fit_users').select('id').eq('status', 'approved').eq('suspended', false).neq('id', u.id).limit(5000))).map((r) => r.id)
-        await pushTo(everyone, { title: wait ? 'Are you in?' : 'New church challenge', body: wait ? `${title}. We'll start this church challenge once enough of us are in. Tap to say you're in.` : `${title}. Join in and add your part to the church total.`, url: '/fit/#/challenges', tag: 'challenge' + c.id }, 'church').catch(() => {})
+        await pushTo(everyone, { title: wait ? 'Are you in?' : 'New challenge', body: wait ? `${title}. We'll start this challenge once enough of us are in. Tap to say you're in.` : `${title}. Join in and add your part to the church total.`, url: '/fit/#/challenges', tag: 'challenge' + c.id }, 'church').catch(() => {})
         return json(res, 200, { ok: true, id: c.id })
       }
       // Enough people are in, so set the date and let everybody know.

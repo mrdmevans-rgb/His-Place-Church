@@ -16,11 +16,11 @@ const EXERCISES = [
     watch: ["Make sure the chair can't slide. Back it up against a wall.", "If your knees ache, use a higher seat or add a firm cushion. That's a smart adjustment, not a cop out."],
     easier: null, harder: "box_squat" },
 
-  { id: "box_squat", name: "Box Squat to Bench", pattern: "squat", lvl: 1, eq: [["bench"], ["chair"]], stress: [],
+  { id: "box_squat", name: "Squat to a Chair or Bench", pattern: "squat", lvl: 1, eq: [["bench"], ["chair"]], stress: [],
     dose: { reps: "10" },
     start: "Bodyweight. Squat back until you lightly touch a bench or chair, then stand.",
     videos: [V("7LpLZOdz68A", "Bodyweight Box Squat, Step by Step Tutorial", "Physio Plus Fitness"), V("sWKlUCGfX9s", "How To Perform The Box Squat, Beginner Squat Variation", "Dr. Carl Baird")],
-    cues: ["Stand a few inches in front of the bench, feet a bit wider than your hips, toes turned out slightly.", "Reach your arms forward for balance and sit your hips back.", "Tap the bench without fully relaxing, then drive up through your heels and mid foot.", "Keep your chest proud the whole way."],
+    cues: ["Stand a few inches in front of the chair or bench, feet a bit wider than your hips, toes turned out slightly.", "Reach your arms forward for balance and sit your hips back.", "Tap the seat without fully relaxing, then drive up through your heels and mid foot.", "Keep your chest proud the whole way."],
     mistakes: ["Sitting all the way down and losing tension.", "Heels lifting off the floor.", "Knees drifting inward on the way up."],
     watch: ["Lower the seat height over time only when the current height feels easy.", "Pain in the front of the knee is a signal to raise the target, not push through."],
     easier: "sit_to_stand", harder: "goblet_squat" },
