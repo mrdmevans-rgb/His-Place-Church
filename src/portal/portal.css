@@ -205,7 +205,7 @@
 .m-series-card h3 { margin: 0; font-size: 18px; }
 .m-series-card p { margin: 4px 0 0; color: var(--ink-soft); font-size: 14px; }
 .m-series-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.m-book { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); }
+.m-book { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8a6220; }
 .m-progress { height: 6px; border-radius: 3px; background: var(--paper-dark); overflow: hidden; margin-top: auto; }
 .m-progress span { display: block; height: 100%; background: var(--sage); }
 
@@ -672,3 +672,10 @@
 .m-fold { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .m-fold-toggle { display: inline-block; margin: -2px 0 6px; font-weight: 600; }
 .m-short-ok { margin: 0 0 8px; opacity: .8; font-style: italic; }
+
+/* iPhones zoom in on any box with text under 16px. Keep typing boxes at 16px on phones so the page doesn't jump. */
+@media (max-width: 700px) {
+  .p-field input, .p-field textarea, .p-field select, .p-inline-form input, .p-inline-form select,
+  .p-comment-form input, .p-comment-form textarea, .p-note-input, .m-dm-compose textarea, .m-dm-search, .p-search,
+  .m-move select { font-size: 16px; }
+}

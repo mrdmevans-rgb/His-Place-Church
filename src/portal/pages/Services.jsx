@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Printer, ArrowUp, ArrowDown, Trash2 } from 'lucide-react'
 import { supabase, friendlyError, teamLabel } from '../supabase'
-import { Badge, Empty, Form, Notice, PageHead, daysUntil, fmtDate, today, useMe, usePeople, useRows } from '../ui'
+import { Badge, Empty, Form, Notice, PageHead, daysUntil, fmtDate, localISO, today, useMe, usePeople, useRows } from '../ui'
 
 const KINDS = [['welcome', 'Welcome'], ['song', 'Song'], ['prayer', 'Prayer'], ['scripture', 'Scripture reading'], ['announcements', 'Announcements'], ['sermon', 'Sermon'], ['response', 'Response'], ['offering', 'Offering'], ['video', 'Video'], ['other', 'Other']]
 const kindLabel = (k) => KINDS.find(([v]) => v === k)?.[1] || k
@@ -9,7 +9,7 @@ const kindLabel = (k) => KINDS.find(([v]) => v === k)?.[1] || k
 const nextSunday = () => {
   const d = new Date()
   d.setDate(d.getDate() + ((7 - d.getDay()) % 7))
-  return d.toISOString().slice(0, 10)
+  return localISO(d)
 }
 
 function Items({ service }) {

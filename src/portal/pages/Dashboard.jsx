@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase, teamLabel, pendingJoinCount, isLoginId } from '../supabase'
-import { Badge, PageHead, daysUntil, fmtDate, fmtDateTime, today, useMe, usePeople } from '../ui'
+import { Badge, PageHead, daysUntil, fmtDate, fmtDateTime, localISO, today, useMe, usePeople } from '../ui'
 
 // Members we haven't seen in two weeks, so a leader can reach out personally.
 function CheckOn() {
@@ -47,8 +47,8 @@ function CheckOn() {
 function useDashboard(me) {
   const [d, setD] = useState(null)
   useEffect(() => {
-    const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
-    const in60 = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10)
+    const in30 = localISO(new Date(Date.now() + 30 * 86400000))
+    const in60 = localISO(new Date(Date.now() + 60 * 86400000))
     const count = (q) => q.then((r) => r.count || 0)
     const rows = (q) => q.then((r) => r.data || [])
     Promise.all([

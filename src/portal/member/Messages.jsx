@@ -152,13 +152,19 @@ export default function Messages() {
   const note = params.get('note')
 
   const load = useCallback(async () => {
-    const { data, error: err } = await supabase.from('direct_messages').select('id, sender, recipient, body, read_at, created_at').order('created_at', { ascending: true }).limit(3000)
+    const { data, error: err } = await supabase.from('direct_messages').select('id, sender, recipient, body, read_at, created_at').order('created_at', { ascending: false }).limit(3000)
     const { data: box } = await supabase.from('dm_inbox').select('other, archived_at')
     setInbox(Object.fromEntries((box || []).map((b) => [b.other, b])))
-    setRows(data || [])
+    setRows((data || []).reverse()) // newest 3000, shown oldest first
     setError(err ? friendlyError(err) : '')
   }, [])
   useEffect(() => { load() }, [load])
+  // While a conversation is open, check for new replies every 20 seconds (only when the page is on screen).
+  useEffect(() => {
+    if (!other) return undefined
+    const t = setInterval(() => { if (!document.hidden) load() }, 20000)
+    return () => clearInterval(t)
+  }, [other, load])
   useEffect(() => { setPicking(false) }, [other])
   useEffect(() => { if (note) setShowArchived(false) }, [note]) // after archive, restore, or delete, show the inbox
 
@@ -189,7 +195,7 @@ export default function Messages() {
   if (other) {
     const msgs = rows.filter((m) => m.sender === other || m.recipient === other)
     const archived = convos.some((c) => c.other === other && c.archived)
-    return <><PageHead title="Messages" intro={intro} /><Notice tone="error">{error}</Notice><Thread other={other} msgs={msgs} archived={archived} reload={load} /></>
+    return <><PageHead title="Messages" intro={intro} /><Notice tone="error">{error}</Notice><Thread key={other} other={other} msgs={msgs} archived={archived} reload={load} /></>
   }
   return (
     <>
