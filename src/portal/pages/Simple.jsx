@@ -133,7 +133,7 @@ export function Songs() {
       ascending
       deps={[q]}
       filter={(query) => (q ? query.or(`title.ilike.%${q.replace(/[%,()]/g, '')}%,artist.ilike.%${q.replace(/[%,()]/g, '')}%`) : query)}
-      toolbar={<div className="p-toolbar"><input className="p-search" type="search" placeholder="Search songs or artists" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
+      toolbar={<div className="p-toolbar"><input className="p-search" type="search" placeholder="Search songs or artists" aria-label="Search songs or artists" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
       fields={[
         { name: 'title', label: 'Song title', required: true },
         { name: 'artist', label: 'Artist', half: true },

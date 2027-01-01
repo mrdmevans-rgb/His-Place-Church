@@ -217,7 +217,8 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
   }
   const remove = async (c) => {
     if (!window.confirm(rows.some((r) => r.parent_id === c.id) ? 'Delete this comment and its replies?' : 'Delete this comment?')) return
-    await supabase.from(table).delete().eq('id', c.id)
+    const { error } = await supabase.from(table).delete().eq('id', c.id)
+    setErr(error ? friendlyError(error) : '')
     reload()
   }
   const top = rows.filter((c) => !c.parent_id || !rows.some((r) => r.id === c.parent_id))
@@ -226,8 +227,10 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
   const shut = (c) => isCondensed(c.id, latest(c))
   const openOnes = top.filter((c) => !shut(c)), shutOnes = top.filter(shut)
   const countFor = (d) => top.filter((c) => dayOf(c) === d).reduce((n, c) => n + 1 + repliesTo(c.id).length, 0)
-  const Comment = ({ c, isReply, threadId }) => (
-    <div className={`p-comment${isReply ? ' m-reply' : ''}${c.hidden ? ' m-hidden' : ''}`} id={`c-${c.id}`}>
+  // A plain function, not a component made inside Thread. A component made here would be rebuilt on every keystroke
+  // and every refresh, which closed "Read more" and reset reactions while someone typed.
+  const comment = ({ c, isReply, threadId }) => (
+    <div key={c.id} className={`p-comment${isReply ? ' m-reply' : ''}${c.hidden ? ' m-hidden' : ''}`} id={`c-${c.id}`}>
       <strong>{c.author === me.profile.id ? 'You' : name(c.author) || 'A member'}</strong> <span className="p-meta">{fmtDateTime(c.created_at)}</span>
       {c.hidden && <span className="p-small"> (hidden from members)</span>}
       <LongText text={c.body} />
@@ -259,8 +262,8 @@ export function Thread({ table, fk, parentId, placeholder = 'Add a comment', max
         </button>
       ) : (
         <div key={c.id} className="m-thread">
-          <Comment c={c} threadId={c.id} />
-          {repliesTo(c.id).map((r) => <Comment key={r.id} c={r} isReply threadId={c.id} />)}
+          {comment({ c, threadId: c.id })}
+          {repliesTo(c.id).map((r) => comment({ c: r, isReply: true, threadId: c.id }))}
           {replyTo === c.id && (
             <form className="p-comment-form m-reply-form" onSubmit={(e) => postReply(e, c.id)}>
               <label className="sr-only" htmlFor={`r-${c.id}`}>Reply to {name(c.author) || 'this comment'}</label>

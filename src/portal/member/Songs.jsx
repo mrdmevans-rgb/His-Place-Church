@@ -53,7 +53,7 @@ export default function Songs() {
       <PageHead title="Worship songs" intro="The songs we sing together on Sunday. Learn them, sing them in the car, and keep worshiping all week long." />
       <Notice tone="error">{err}</Notice>
       {songs && songs.length > 6 && (
-        <div className="p-toolbar"><input className="p-search" type="search" placeholder="Search songs or artists" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="p-toolbar"><input className="p-search" type="search" placeholder="Search songs or artists" aria-label="Search songs or artists" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       )}
       {songs === null ? <p className="p-meta">Loading songs...</p>
         : shown.length === 0 ? <Empty>{term ? 'No songs match that search.' : 'No songs yet. Check back soon.'}</Empty>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Heart, CalendarHeart, BookMarked, X } from 'lucide-react'
 import { supabase, friendlyError, isLoginId } from '../supabase'
-import { Badge, Empty, Notice, PageHead, fmtDate, fmtDateTime, today, useMe, usePeople, usePortal } from '../ui'
+import { Badge, Empty, Notice, PageHead, fmtDate, fmtDateTime, localISO, today, useMe, usePeople, usePortal } from '../ui'
 import { Celebrations } from './Community'
 import { PassageLinks, gatewayUrl } from './shared'
 import DailyQuestion from './Trivia'
@@ -54,7 +54,7 @@ const TILES = [
 // Remembers a small "not now" on this device only. Never blocks the page if storage is off.
 const seen = (key) => { try { return localStorage.getItem(key) === '1' } catch { return false } }
 const remember = (key) => { try { localStorage.setItem(key, '1') } catch { /* storage is off */ } }
-const mondayKey = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10) }
+const mondayKey = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return localISO(d) }
 
 // Once a week, for anyone who hasn't shared a prayer need in the last seven days.
 function WeeklyPrayAsk() {

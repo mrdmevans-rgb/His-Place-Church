@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   Dumbbell, LayoutDashboard, Megaphone, ClipboardList, Heart, FolderOpen, CalendarDays, ListOrdered, Users, Music,
@@ -155,6 +155,8 @@ export default function PortalApp() {
     setPeople(map)
   }, [userId])
   useEffect(() => { loadProfile() }, [loadProfile])
+  // The same value object between renders, so pages only redraw when something in it really changed.
+  const ctx = useMemo(() => ({ session, profile, people, reloadProfile: loadProfile }), [session, profile, people, loadProfile])
 
   if (!portalConfigured) {
     return (
@@ -179,7 +181,7 @@ export default function PortalApp() {
     )
   }
   return (
-    <PortalContext.Provider value={{ session, profile, people, reloadProfile: loadProfile }}>
+    <PortalContext.Provider value={ctx}>
       <Layout />
     </PortalContext.Provider>
   )
@@ -313,7 +315,11 @@ function Layout() {
   useEffect(() => {
     if (!me.isMember) return undefined
     const check = () => supabase.from('direct_messages').select('sender').eq('recipient', me.profile.id).is('read_at', null).limit(200)
-      .then(({ data }) => setUnread(data || []))
+      .then(({ data }) => {
+        // Only redraw when the unread list really changed, not every minute.
+        const next = data || []
+        setUnread((cur) => (cur.length === next.length && cur.every((u, i) => u.sender === next[i].sender) ? cur : next))
+      })
     check()
     const t = setInterval(check, 60000)
     window.addEventListener(MESSAGES_READ, check)

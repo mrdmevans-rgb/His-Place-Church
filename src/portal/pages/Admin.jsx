@@ -185,7 +185,7 @@ function People() {
     <>
       <div className="p-toolbar">
         {!inviting && <button className="button button-primary" onClick={() => { setInviting(true); setMsg(''); setShare(null) }}>Invite someone</button>}
-        <input className="p-search" type="search" placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="p-search" type="search" placeholder="Search people" aria-label="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <Notice tone="success">{msg}</Notice>
       {inviting && <Invite onDone={(r) => { setInviting(false); if (r) { reloadProfile(); if (r.link) setShare(r); else setMsg(`Invitation emailed to ${r.person.email}.`) } }} />}

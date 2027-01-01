@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { supabase, friendlyError, TEAMS } from './supabase'
 
 /* ---------------- who is signed in ---------------- */
@@ -31,12 +31,19 @@ export function useRows(table, { select = '*', order = 'created_at', ascending =
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // "Loading..." only shows the first time. A refresh keeps the list on screen, so open comment boxes and
+  // anything half typed in them stay put. Only the newest request counts, so a slow older search can't win.
+  const loaded = useRef(false)
+  const latest = useRef(0)
   const load = useCallback(async () => {
-    setLoading(true)
+    const mine = ++latest.current
+    if (!loaded.current) setLoading(true)
     let q = supabase.from(table).select(select)
     if (filter) q = filter(q)
     if (order) q = q.order(order, { ascending })
     const { data, error: err } = await q
+    if (mine !== latest.current) return
+    loaded.current = true
     setRows(data || [])
     setError(err ? friendlyError(err) : '')
     setLoading(false)
