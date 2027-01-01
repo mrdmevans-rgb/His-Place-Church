@@ -4603,6 +4603,53 @@
   }
   const restCheer = () => S.settings.faith !== false && Math.random() < 0.6 ? pickCheer("verse") : pickCheer("rest");
   if (canSpeak) { loadVoices(); try { speechSynthesis.addEventListener("voiceschanged", loadVoices); } catch (e) { } }
+  // Pausing somebody's music or book while the coach talks, then letting it come back. Only iPhones let a web app ask for that,
+  // and which way works depends on the phone, so the person tries them in Settings and this phone remembers the one that did.
+  // 1 asks for the speaker. 2 and 3 also play a silent sound so the phone takes the request seriously. 4 uses the sound engine instead.
+  const canHush = canSpeak && "audioSession" in navigator;
+  const hushWay = () => { try { return canHush ? Number(localStorage["renewed.hush"]) || 0 : 0; } catch (e) { return 0; } };
+  const setHush = n => { try { if (n) localStorage["renewed.hush"] = n; else localStorage.removeItem("renewed.hush"); } catch (e) { } hushReady = false; };
+  let hushEl = null, hushCtx = null, hushSrc = null, hushOn = false, hushReady = false, hushT = null;
+  const sessionType = t => { try { navigator.audioSession.type = t; } catch (e) { } };
+  function quietSound() {
+    if (hushEl) return hushEl;
+    const n = 8000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, s) => [...s].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+    w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true); b.fill(128, 44);
+    hushEl = new Audio(URL.createObjectURL(new Blob([b], { type: "audio/wav" }))); hushEl.loop = true; return hushEl;
+  }
+  // Phones only allow sound that began with a tap, so the first tap of the visit gets the silent sound ready without stopping the music.
+  function hushPrime(way) {
+    if (hushReady || hushOn || !way) return;
+    hushReady = true;
+    try {
+      if (way === 1) return;
+      sessionType("ambient");
+      if (way === 4) { const C = window.AudioContext || window.webkitAudioContext; if (C) { hushCtx = hushCtx || new C(); hushCtx.resume().then(() => { if (!hushOn) { hushCtx.suspend(); sessionType("auto"); } }).catch(() => { }); } return; }
+      const a = quietSound(); a.play().then(() => { if (!hushOn) { a.pause(); sessionType("auto"); } }).catch(() => { hushReady = false; if (!hushOn) sessionType("auto"); });
+    } catch (e) { }
+  }
+  document.addEventListener("click", () => hushPrime(hushWay()), true);
+  function hush(way) {
+    if (!way) return;
+    if (!hushOn) {
+      hushOn = true;
+      try {
+        sessionType(way === 1 || way === 2 ? "transient-solo" : "playback");
+        if (way === 2 || way === 3) quietSound().play().catch(() => { });
+        if (way === 4) { const C = window.AudioContext || window.webkitAudioContext; if (C) { hushCtx = hushCtx || new C(); hushCtx.resume().catch(() => { }); if (!hushSrc) { hushSrc = hushCtx.createBufferSource(); hushSrc.buffer = hushCtx.createBuffer(1, hushCtx.sampleRate, hushCtx.sampleRate); hushSrc.loop = true; hushSrc.connect(hushCtx.destination); hushSrc.start(); } } }
+      } catch (e) { }
+    }
+    // Some iPhones never say when a line ends, so keep checking. The short wait keeps a countdown from starting and stopping the music.
+    clearInterval(hushT); let still = 0, ticks = 0;
+    hushT = setInterval(() => { ticks++; still = speechSynthesis.speaking || speechSynthesis.pending ? 0 : still + 1; if (still >= 5 && ticks >= 6 || ticks >= 180) unhush(); }, 250);
+  }
+  function unhush() {
+    clearInterval(hushT); if (!hushOn) return; hushOn = false;
+    try { if (hushEl) hushEl.pause(); if (hushCtx) hushCtx.suspend().catch(() => { }); } catch (e) { }
+    sessionType("auto");
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") unhush(); });
+  addEventListener("pagehide", unhush);
   // Phones (iPhones most of all) can drop a line that starts right after cancel(), so only cancel when something is playing and give it a beat.
   function speakNow(text, hooks) {
     const u = new SpeechSynthesisUtterance(text);
@@ -4615,11 +4662,12 @@
   }
   // A short buzz on phones that support it (most Android phones). iPhones ignore it, which is fine.
   const buzz = pattern => { try { if (navigator.vibrate && S.settings.buzz !== false) navigator.vibrate(pattern); } catch (e) { } };
-  function say(text, force, hooks) {
+  function say(text, force, hooks, way) {
     if ((!S.settings.voice && !force) || !canSpeak) return;
     try {
       // iPhone home screen apps play this fine when it's sent right away. A delay can lose the tap that allowed sound.
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+      hush(way === undefined ? hushWay() : way);
       speakNow(text, hooks);
     } catch (e) { if (hooks) hooks.fail("blocked"); }
   }
@@ -5393,6 +5441,7 @@
     more: "settings account install docreport printplan story prayerwalk holiday guide voicetest legal feedback logweight pray more writeback" };
   const partGot = {}, partIn = new Set(); let partAsk = 0;
   const KIT = {
+    get canHush() { return canHush; }, get hushWay() { return hushWay; }, get setHush() { return setHush; }, get say() { return say; }, get unhush() { return unhush; },
     get APP_V() { return APP_V; }, get stallNow() { return stallNow; }, get bindStall() { return bindStall; },
     get APP() { return APP; }, get KEY() { return KEY; }, get DAYS() { return DAYS; }, get app() { return app; }, get blank() { return blank; },
     get S() { return S; }, set S(v) { S = v; }, get save() { return save; }, get esc() { return esc; }, get $() { return $; }, get $$() { return $$; },

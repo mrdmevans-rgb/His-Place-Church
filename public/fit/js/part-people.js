@@ -1,6 +1,6 @@
 /* Renewed Strength: partners, the forum, groups, challenges, walks, devotionals, and stories. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("people", 119, K => {
+RS_PART("people", 120, K => {
   "use strict";
   const {
     APP, app, save, esc, $, $$, todayISO, fmtDate, ago, colorFor, I, toast, modal, dailyDevo, verseCard, strengthCount, isoOf, confetti, inviteModal,

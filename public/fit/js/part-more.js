@@ -1,9 +1,9 @@
 /* Renewed Strength: settings, the account page, prayer walk, printouts, and other pages people open now and then. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("more", 119, K => {
+RS_PART("more", 120, K => {
   "use strict";
   const {
-    APP_V,
+    APP_V, canHush, hushWay, setHush, say, unhush,
     APP, KEY, DAYS, app, blank, save, esc, $, $$, todayISO, weekStart, ago, colorFor, I, toast, modal, verseCard, P, currentWeight, week, labelsList,
     isoOf, partName, calendarModal, GUIDE, plusDays, routes, go, render, simple, drawTabs, setSimple, bigTile, header, disclaimerHTML, draftDrop,
     isStandalone, restPick, restWord, restModal, myWeightsModal, liftLog, gentleRows, seasonYear, inHolidaySeason, holidayOn, holidayOnNow, api,
@@ -578,6 +578,7 @@ RS_PART("more", 119, K => {
       <label class="field"><span>Speed</span><select id="vrate">${[["0.85", "Slower"], ["0.95", "Normal"], ["1.08", "A little faster"]].map(([v, t]) => `<option value="${v}" ${v === r ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="check"><input type="checkbox" id="vcheer" ${cheerOn() ? "checked" : ""}><span><b>Encouragement along the way</b><span class="small muted" style="display:block">Cheers you on during sets, at halfway, and on your last exercise. Rest stays calm, with breathing cues${K.S.settings.faith !== false ? " and a Bible verse" : ""}.</span></span></label>
       <label class="check"><input type="checkbox" id="vtips" ${K.S.settings.vtips !== false ? "checked" : ""}><span><b>Form tips</b><span class="small muted" style="display:block">Reads one tip when each exercise comes up.</span></span></label>
+      ${canHush ? `<label class="check"><input type="checkbox" id="vhush" ${hushWay() ? "checked" : ""}><span><b>Pause my music or audiobook</b><span class="small muted" style="display:block">Stops it while the coach talks, then starts it again. We'll test it on your phone first.</span></span></label>` : ""}
       <label class="check"><input type="checkbox" id="vnm" ${K.S.settings.vname !== false ? "checked" : ""}><span><b>Use my first name now and then</b></span></label>
       <div class="row" style="align-items:center"><button class="btn small ghost" id="vprev">Hear it</button><a class="small" href="#/voicetest">Not working? Run a voice check</a></div>
       <details style="margin-top:10px"><summary class="small">Why don't I see more voices?</summary><p class="small muted">On iPhone, apps that run through Safari can only use Apple's standard voices. The Premium and Enhanced voices you can download in your phone's Settings only work for the phone's own features, so they won't show up here. Try a few names in the list and keep the one you like best.</p><p class="small muted">On Android, the voices come from your phone's Text to speech settings. Open Settings, search for Text to speech, and choose Speech Services by Google to hear other options.</p></details></div>`;
@@ -589,9 +590,35 @@ RS_PART("more", 119, K => {
     $("#vname").onchange = e => { K.S.settings.voiceName = e.target.value; save(); testVoice("Hi there. This is how I'll sound during your workouts."); };
     $("#vrate").onchange = e => { K.S.settings.voiceRate = Number(e.target.value); save(); testVoice("Set one done. Strong work. Rest 60 seconds."); };
     $("#vcheer").onchange = e => { K.S.settings.cheer = e.target.checked; save(); };
+    if ($("#vhush")) $("#vhush").onchange = e => { if (e.target.checked) { e.target.checked = false; hushModal(); } else { setHush(0); toast("Okay. The coach will talk over your music, like before."); } };
     $("#vtips").onchange = e => { K.S.settings.vtips = e.target.checked; save(); };
     $("#vnm").onchange = e => { K.S.settings.vname = e.target.checked; save(); };
     $("#vprev").onclick = () => testVoice(`First up, Glute Bridge. 3 sets of 10 reps. ${cheerOn() ? pickCheer("set") : ""}`);
+  }
+
+  // Try each way with their own music or book playing, and keep the one that pauses it and brings it back.
+  const HUSHLINE = "Okay, this is your voice coach talking. Your music or book should be paused right now. When I stop talking, it should come back.";
+  function hushModal() {
+    let way = 0;
+    modal(`<h2>Pause my music</h2><div id="hmbox"></div>`, (bg, close) => {
+      const box = $("#hmbox", bg);
+      const done = n => { setHush(n); close(); toast(n ? "All set. Your music or book will pause while the coach talks." : "Okay. The coach will talk over your music, like before."); render(); };
+      const draw = () => {
+        box.innerHTML = !way ? `<p class="small">Phones handle this differently, so let's find the way that works on yours. It takes about a minute.</p>
+          <ol class="small stallt"><li>Start your music or audiobook.</li><li>Come back here with it still playing.</li><li>Tap the button and listen.</li></ol>
+          <button class="btn primary block" id="hmtry" style="margin-top:14px">It's playing. Try it</button>`
+        : way > 4 ? `<p class="small">None of those worked on this phone, and that's the phone's call. The coach can still talk over your music. Keeping your music a little lower can help.</p><p class="small muted">If your music or book is still stopped, press play to start it again.</p><button class="btn primary block" id="hmno">Okay</button>`
+        : `<p class="lbl">Try ${way} of 4</p><p class="small">Did your music or book pause while the coach talked, then start again by itself?</p>
+          <button class="btn primary block" id="hmyes">Yes, it paused and came back</button>
+          <button class="btn block" id="hmnext" style="margin-top:8px">${way < 4 ? "No, try another way" : "No"}</button>
+          <button class="btn ghost block" id="hmagain" style="margin-top:8px">Play that again</button>
+          <p class="small muted" style="margin-top:12px">If it stopped and didn't come back, press play on your music before you try the next one.</p>`;
+        const on = (id, f) => { const b = $(id, bg); if (b) b.onclick = f; };
+        const go1 = n => { way = n; draw(); unhush(); if (n <= 4) { setHush(0); say(HUSHLINE, true, null, n); } };
+        on("#hmtry", () => go1(1)); on("#hmnext", () => go1(way + 1)); on("#hmagain", () => go1(way)); on("#hmyes", () => done(way)); on("#hmno", () => done(0));
+      };
+      draw();
+    });
   }
 
   // Voice check page. Each button plays speech a different way so we can learn which one a phone allows.
