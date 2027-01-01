@@ -41,6 +41,7 @@ import { BIBLE_LABEL, BIBLE_NOTICE } from './scripture'
 import { resources, resourceCategories, RESOURCES_CHECKED } from './resourcesContent'
 import ResourceCard from './ResourceCard'
 import HelperChat from './HelperChat'
+import ErrorBoundary from './ErrorBoundary'
 
 // Loaded only when someone opens these pages, so the public site stays fast.
 const PortalApp = lazy(() => import('./portal/PortalApp'))
@@ -497,9 +498,12 @@ function nextWomensStudy(from = new Date()) {
   return d
 }
 
+// The next service we can still make. Once Sunday's service is over (12:15 PM Eastern), that's next week's.
 function nextSunday() {
   const d = new Date()
-  d.setDate(d.getDate() + ((7 - d.getDay()) % 7))
+  const { day, minutes } = easternNow()
+  const over = day === 0 && minutes >= 12 * 60 + 15
+  d.setDate(d.getDate() + ((7 - d.getDay()) % 7) + (over && d.getDay() === 0 ? 7 : 0))
   d.setHours(11, 0, 0, 0)
   return d
 }
@@ -1151,7 +1155,7 @@ function HomePage() {
 
   return (
     <>
-      <section className="hero-photo hero-home" style={{ backgroundImage: `url(${photo('sunday-full-room').wide})` }}>
+      <section className="hero-photo hero-home" style={{ backgroundImage: 'url(/hero-home.webp)' }}>
         <div className="hero-photo-inner container">
           <div className="hero-eyebrow">A Bible based, Jesus following church</div>
           <h1>A place to belong, believe, and grow in Christ.</h1>
@@ -1585,6 +1589,7 @@ function PlanVisitForm() {
     const v = (k) => (f.get(k) || '').toString().trim()
     if (v('name').length < 2) return setState({ sending: false, done: false, error: 'Please tell us your name.' })
     if (!v('email') && !v('phone')) return setState({ sending: false, done: false, error: 'Please give us an email or a phone number so we can say hello.' })
+    if (v('email') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) return setState({ sending: false, done: false, error: 'Please check your email address. It should look like name@example.com.' })
     if (v('website')) return setState({ sending: false, done: true, error: '' }) // a hidden field only automated spam fills in
     const visit = {
       full_name: v('name'), email: v('email'), phone: v('phone'), visit_date: v('when') || null,
@@ -2085,24 +2090,36 @@ function ServePage() {
     title: 'Serve With Us',
     description: 'Find your place on the team at His Place Community Church. Greeting, His Kids, worship, tech, hospitality, prayer, and outreach.',
   })
-  const [submitted, setSubmitted] = useState(false)
+  const [state, setState] = useState({ sending: false, done: false, error: '' })
 
-  const handleSubmit = (event) => {
+  // Saved to the portal so leaders see it and get an email, like prayer requests. If that fails,
+  // fall back to opening an email with the answers filled in, so nothing is lost.
+  const handleSubmit = async (event) => {
     event.preventDefault()
     const f = new FormData(event.currentTarget)
     const v = (k) => (f.get(k) || '').toString().trim()
     const picked = f.getAll('areas').map(String)
-    openEmail(`I'd like to serve: ${v('name')}`, [
-      `Name: ${v('name')}`,
-      `Email: ${v('email')}`,
-      `Phone: ${v('phone') || 'Not given'}`,
-      '',
-      `Interested in: ${picked.length ? picked.join(', ') : 'Not sure yet, show me where I fit'}`,
-      '',
-      'A little about me:',
-      v('notes') || 'Nothing else',
-    ])
-    setSubmitted(true)
+    if (v('name').length < 2) return setState({ sending: false, done: false, error: 'Please tell us your name.' })
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) return setState({ sending: false, done: false, error: 'Please check your email address. It should look like name@example.com.' })
+    if (v('website')) return setState({ sending: false, done: true, error: '' }) // a hidden field only automated spam fills in
+    setState({ sending: true, done: false, error: '' })
+    try {
+      await insertRow('serve_interests', { full_name: v('name'), email: v('email'), phone: v('phone'), areas: picked, notes: v('notes') })
+      notifyApi('serve')
+      setState({ sending: false, done: true, error: '' })
+    } catch {
+      openEmail(`I'd like to serve: ${v('name')}`, [
+        `Name: ${v('name')}`,
+        `Email: ${v('email')}`,
+        `Phone: ${v('phone') || 'Not given'}`,
+        '',
+        `Interested in: ${picked.length ? picked.join(', ') : 'Not sure yet, show me where I fit'}`,
+        '',
+        'A little about me:',
+        v('notes') || 'Nothing else',
+      ])
+      setState({ sending: false, done: false, error: `We couldn't send that just now, so your email app should be opening with your answers filled in. If nothing happens, email ${CONTACT_EMAIL} directly.` })
+    }
   }
 
   return (
@@ -2126,7 +2143,10 @@ function ServePage() {
 
         <ShellCard className="prayer-form-card">
           <h2>I'd like to serve</h2>
-          <p>This opens an email to us with your answers filled in. Just hit send.</p>
+          <p>Pick anything that sounds like you. A leader will reach out to help you get started.</p>
+          {state.done ? (
+            <div role="status"><h3>Thank you!</h3><p>We got it. Someone from the team will reach out soon to help you get started.</p></div>
+          ) : (
           <form className="prayer-form" onSubmit={handleSubmit}>
             <fieldset className="serve-options">
               <legend>Where would you like to help?</legend>
@@ -2155,15 +2175,16 @@ function ServePage() {
               <label htmlFor="serve-notes">Tell us a little about yourself (optional)</label>
               <textarea id="serve-notes" name="notes" rows="3" />
             </div>
-            <button type="submit" className="button button-primary full-width">
-              <Send size={15} /> Send
+            <div className="join-hp" aria-hidden="true">
+              <label htmlFor="serve-website">Leave this empty</label>
+              <input id="serve-website" name="website" tabIndex={-1} autoComplete="off" />
+            </div>
+            <button type="submit" className="button button-primary full-width" disabled={state.sending}>
+              <Send size={15} /> {state.sending ? 'Sending...' : 'Send'}
             </button>
-            {submitted && (
-              <p className="events-helper-text" role="status">
-                Your email app should be opening now. If nothing happens, email {CONTACT_EMAIL} directly.
-              </p>
-            )}
+            {state.error && <p className="join-error" role="alert">{state.error}</p>}
           </form>
+          )}
         </ShellCard>
       </div>
     </section>
@@ -2847,6 +2868,14 @@ function PrayerPage() {
 
 function NotFoundPage() {
   useDocumentHead({ title: 'Page Not Found' })
+  // The server answers every address with the site, so tell search engines this one isn't a real page.
+  useEffect(() => {
+    const m = document.createElement('meta')
+    m.name = 'robots'
+    m.content = 'noindex'
+    document.head.appendChild(m)
+    return () => m.remove()
+  }, [])
   return (
     <section className="section page-section">
       <div className="container section-intro">
@@ -2948,9 +2977,11 @@ export default function App() {
 
   if (location.pathname === '/portal' || location.pathname.startsWith('/portal/')) {
     return (
-      <Suspense fallback={<div className="p-loading">Loading...</div>}>
-        <Routes><Route path="/portal/*" element={<PortalApp />} /></Routes>
-      </Suspense>
+      <ErrorBoundary className="p-plain">
+        <Suspense fallback={<div className="p-loading">Loading...</div>}>
+          <Routes><Route path="/portal/*" element={<PortalApp />} /></Routes>
+        </Suspense>
+      </ErrorBoundary>
     )
   }
 
@@ -2961,6 +2992,7 @@ export default function App() {
       <SpecialBanner />
       <NavBar />
       <main id="main">
+        <ErrorBoundary key={location.pathname}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/visit" element={<VisitPage />} />
@@ -2985,6 +3017,7 @@ export default function App() {
           <Route path="/join" element={<Suspense fallback={<div className="section container">Loading...</div>}><JoinPage /></Suspense>} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </ErrorBoundary>
       </main>
       <Footer />
       <NewHereButton />

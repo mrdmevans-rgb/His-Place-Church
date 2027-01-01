@@ -106,15 +106,20 @@ function EmailCard() {
   const { reloadProfile } = usePortal()
   const noEmail = isLoginId(me.profile.email)
   const [email, setEmail] = useState(noEmail ? '' : me.profile.email)
+  const [again, setAgain] = useState('')
+  const changing = email.trim().toLowerCase() !== (noEmail ? '' : me.profile.email)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState({ tone: '', text: '' })
   const save = async (e) => {
     e.preventDefault()
     if (email.trim().toLowerCase() === me.profile.email) return
+    // A typo here would change how they sign in, so ask for it twice.
+    if (again.trim().toLowerCase() !== email.trim().toLowerCase()) return setMsg({ tone: 'error', text: "The two emails don't match. Please type it the same way both times." })
     setBusy(true)
     try {
       await callAdmin({ action: 'set-email', email })
       setMsg({ tone: 'success', text: `Saved. From now on, sign in with ${email.trim().toLowerCase()}. Your password stays the same.` })
+      setAgain('')
       reloadProfile()
     } catch (err) { setMsg({ tone: 'error', text: err.message }) }
     setBusy(false)
@@ -127,6 +132,7 @@ function EmailCard() {
         : <p className="p-muted">You sign in with this email. Your password stays the same if you change it.</p>}
       <div className="p-inline-form">
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Email" autoComplete="email" />
+        {changing && <input type="email" required value={again} onChange={(e) => setAgain(e.target.value)} placeholder="Type it again" aria-label="Type the email again" autoComplete="off" onPaste={(e) => e.preventDefault()} />}
         <button className="button button-secondary" disabled={busy}>{busy ? 'Saving...' : noEmail ? 'Add email' : 'Change email'}</button>
       </div>
       <Notice tone={msg.tone || 'info'}>{msg.text}</Notice>
@@ -185,6 +191,7 @@ export const PASTOR_CHOICES = [
   ['new_visitors', 'New visitors', 'Sent right away when someone fills out Plan Your Visit on the website.'],
   ['new_decisions', 'Someone said yes to Jesus', 'Sent right away when someone shares on the Know Jesus page that they trusted Jesus, are coming back, or have questions.'],
   ['web_prayers', 'Prayer requests from the website', 'Sent right away when someone asks for prayer on the website. Leaders get these too.'],
+  ['serve_interest', 'Someone wants to serve', 'Sent right away when someone fills out the Serve form on the website. Leaders get these too.'],
 ]
 
 function EmailUpdates() {
@@ -196,13 +203,13 @@ function EmailUpdates() {
   useEffect(() => {
     supabase.from('email_prefs').select('*').eq('profile_id', me.profile.id).maybeSingle().then(({ data }) => {
       setSaved(!!data)
-      setPrefs(data || { pastor_answers: true, care_reminders: true, prayer_updates: true, post_replies: true, weekly_highlights: true, checkin_notes: true, direct_messages: true, weekly_reading: false, memory_verse: true, discussions: false, help_board: false, announcements: true, prayer_wall: true, gatherings: false, care: false, new_questions: true, private_prayers: true, reported_posts: true, new_visitors: true, new_decisions: true, web_prayers: true })
+      setPrefs(data || { pastor_answers: true, care_reminders: true, prayer_updates: true, post_replies: true, weekly_highlights: true, checkin_notes: true, direct_messages: true, weekly_reading: false, memory_verse: true, discussions: false, help_board: false, announcements: true, prayer_wall: true, gatherings: false, care: false, new_questions: true, private_prayers: true, reported_posts: true, new_visitors: true, new_decisions: true, web_prayers: true, serve_interest: true })
     })
     if (window.location.hash === '#email-updates') setTimeout(() => document.getElementById('email-updates')?.scrollIntoView({ behavior: 'smooth' }), 300)
   }, [me.profile.id])
   if (!me.isMember || !prefs) return null
   // Pastors see every staff alert; leaders only get website prayer requests.
-  const myStaffChoices = PASTOR_CHOICES.filter(([k]) => me.isPastoral || (me.isStaff && k === 'web_prayers'))
+  const myStaffChoices = PASTOR_CHOICES.filter(([k]) => me.isPastoral || (me.isStaff && ['web_prayers', 'serve_interest'].includes(k)))
   const toggle = (k) => setPrefs({ ...prefs, [k]: !prefs[k] })
   const save = async (e) => {
     e.preventDefault()

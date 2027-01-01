@@ -78,6 +78,10 @@
         ]
       }
     </script>
+    <script>
+      // Start downloading the home page's big photo right away, before the rest of the site loads.
+      if (location.pathname === '/') { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = '/hero-home.webp'; l.setAttribute('fetchpriority', 'high'); document.head.appendChild(l) }
+    </script>
   </head>
   <body>
     <div id="root"></div>

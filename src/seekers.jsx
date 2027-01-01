@@ -105,6 +105,7 @@ export function PrayerRequestForm({ openEmail }) {
     const v = (k) => String(f.get(k) || '').trim()
     if (!v('name')) return setState({ ...state, error: 'Please tell us your name, even just a first name.' })
     if (v('request').length < 2) return setState({ ...state, error: 'Please tell us how we can pray for you.' })
+    if (v('email') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) return setState({ ...state, error: 'Please check your email address. It should look like name@example.com.' })
     if (v('website')) return setState({ sending: false, done: true, error: '' })
     setState({ sending: true, done: false, error: '' })
     try {

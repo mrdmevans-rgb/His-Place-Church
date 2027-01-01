@@ -1038,3 +1038,8 @@ h2 { font-size: clamp(1.75rem, 3.6vw, 2.6rem); line-height: 1.12; letter-spacing
 .letter-sign { font-family: 'Caveat', cursive; font-size: 2.4rem; color: var(--oxblood); line-height: 1; margin: 6px 0 0 !important; transform: rotate(-3deg); transform-origin: left; }
 .story-photos.n4 img { aspect-ratio: 4 / 3; max-height: 280px; }
 @media (max-width: 800px) { .story-photos.n4 img { max-height: 200px; } }
+
+/* iPhones zoom in on any box with text under 16px. Keep form boxes at 16px on phones so the page doesn't jump. */
+@media (max-width: 700px) {
+  .form-field input, .form-field select, .form-field textarea, input[type='email'], input[type='tel'], input[type='text'], textarea, select { font-size: 16px; }
+}

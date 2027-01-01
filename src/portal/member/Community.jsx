@@ -119,6 +119,7 @@ function MyListing({ onSaved }) {
     setD(data || { listed: false, household: '', about: '', show_phone: false, show_email: false, photo_path: null, birthday_month: null, birthday_day: null, anniversary_month: null, anniversary_day: null, share_celebrations: false })
   }
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const ownUrls = useMemberPhotos([d?.photo_path])
   if (d === undefined) return null
   const set = (k, v) => setD((x) => ({ ...x, [k]: v }))
   const save = async (e) => {
@@ -135,10 +136,10 @@ function MyListing({ onSaved }) {
     setBusy(true)
     try {
       const blob = await squareJpeg(file, 500)
-      const path = `members/${me.profile.id}/${Date.now()}.jpg`
-      const { error } = await supabase.storage.from('team-photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
+      const path = `${me.profile.id}/${Date.now()}.jpg`
+      const { error } = await supabase.storage.from(MEMBER_PHOTOS).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '3600' })
       if (error) throw error
-      if (d.photo_path) await supabase.storage.from('team-photos').remove([d.photo_path])
+      if (d.photo_path) await supabase.storage.from(d.photo_path.startsWith('members/') ? 'team-photos' : MEMBER_PHOTOS).remove([d.photo_path])
       setD((x) => ({ ...x, photo_path: path }))
       const { profile_id: _p, updated_at: _u, ...rest } = d
       await supabase.from('member_directory').upsert({ ...rest, photo_path: path, profile_id: me.profile.id })
@@ -146,7 +147,7 @@ function MyListing({ onSaved }) {
     } catch (err) { setMsg({ tone: 'error', text: friendlyError(err) }) }
     setBusy(false)
   }
-  const photo = d.photo_path ? supabase.storage.from('team-photos').getPublicUrl(d.photo_path).data.publicUrl : null
+  const photo = ownUrls[d.photo_path] || null
   const days = Array.from({ length: 31 }, (_, i) => i + 1)
   return (
     <form className="p-card p-form" onSubmit={save}>
@@ -196,13 +197,31 @@ export function Celebrations({ compact = false }) {
   )
 }
 
+// Directory photos are private: only signed-in members can see them, through short-lived links.
+const MEMBER_PHOTOS = 'member-photos'
+function useMemberPhotos(paths) {
+  const [urls, setUrls] = useState({})
+  const key = paths.filter(Boolean).sort().join('|')
+  useEffect(() => {
+    const list = key ? key.split('|') : []
+    if (!list.length) { setUrls({}); return undefined }
+    let live = true
+    supabase.storage.from(MEMBER_PHOTOS).createSignedUrls(list, 3600).then(({ data }) => {
+      if (live) setUrls(Object.fromEntries((data || []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl])))
+    })
+    return () => { live = false }
+  }, [key])
+  return urls
+}
+
 export function Directory() {
   const [people, setPeople] = useState(null)
   const [q, setQ] = useState('')
   const load = () => supabase.rpc('directory_list').then(({ data }) => setPeople(data || []))
   useEffect(() => { load() }, [])
   const shown = (people || []).filter((p) => !q || `${p.full_name} ${p.household}`.toLowerCase().includes(q.toLowerCase()))
-  const photo = (p) => (p ? supabase.storage.from('team-photos').getPublicUrl(p).data.publicUrl : null)
+  const urls = useMemberPhotos((people || []).map((p) => p.photo_path))
+  const photo = (p) => (p ? urls[p] || null : null)
   return (
     <>
       <PageHead title="Member directory" intro="Get to know your church family. Members choose what they share." />

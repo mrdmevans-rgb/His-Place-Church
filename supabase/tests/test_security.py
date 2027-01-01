@@ -305,7 +305,7 @@ check('unlisted members not in directory', lambda: sql("select count(*) from pub
 check('directory hidden from visitors and applicants', lambda: sql("select (select count(*) from public.directory_list())", as_user=APPL), lambda r: r[0][0] == 0)
 check('birthday shared without year', lambda: sql("select kind, month, day from public.celebrations()", as_user=MEM2), lambda r: r == [('birthday', 4, 12)])
 check('member cannot edit another directory entry', lambda: sql("update public.member_directory set listed=false where profile_id=%s", (MEM,), as_user=MEM2), 'denied')
-check('member uploads directory photo to own folder', lambda: sql("insert into storage.objects (bucket_id, name) values ('team-photos', %s)", (f'members/{MEM}/me.jpg',), as_user=MEM), 'ok')
+check('member uploads directory photo to own folder', lambda: sql("insert into storage.objects (bucket_id, name) values ('member-photos', %s)", (f'{MEM}/me.jpg',), as_user=MEM), 'ok')
 check('member cannot upload to team bio photos', lambda: sql("insert into storage.objects (bucket_id, name) values ('team-photos', %s)", (f'{MEM}/x.jpg',), as_user=MEM), 'denied')
 
 # care calendar
@@ -874,6 +874,40 @@ check('members cannot change songs', lambda: sql("update public.songs set youtub
 check('an applicant gets no songs', lambda: sql("select count(*) from public.member_songs()", as_user=APPL), lambda r: r[0][0] == 0)
 check('an inactive account gets no songs', lambda: sql("select count(*) from public.member_songs()", as_user=OFF), lambda r: r[0][0] == 0)
 check('anon cannot ask for the song list', lambda: sql("select count(*) from public.member_songs()", anon=True), 'denied')
+
+
+# ---------------- review fixes (0051): private member photos, serve form, email shape ----------------
+mp = lambda who: f"{who}/{uuid.uuid4().hex}.jpg"
+MP_MEM = mp(MEM)
+check('a member can upload their own directory photo', lambda: sql("insert into storage.objects (bucket_id, name) values ('member-photos', %s)", (MP_MEM,), as_user=MEM), 'ok')
+check("a member cannot upload into someone else's photo folder", lambda: sql("insert into storage.objects (bucket_id, name) values ('member-photos', %s)", (mp(MEM2),), as_user=MEM), 'denied')
+check('an applicant cannot upload a directory photo', lambda: sql("insert into storage.objects (bucket_id, name) values ('member-photos', %s)", (mp(APPL),), as_user=APPL), 'denied')
+check('directory photos can no longer go in the public bucket', lambda: sql("insert into storage.objects (bucket_id, name) values ('team-photos', %s)", (f"members/{MEM}/x.jpg",), as_user=MEM), 'denied')
+check('anon cannot see member photos', lambda: sql("select count(*) from storage.objects where bucket_id = 'member-photos'", anon=True), lambda r: r[0][0] == 0)
+check('the owner can always see their own photo', lambda: sql("select count(*) from storage.objects where name = %s", (MP_MEM,), as_user=MEM), lambda r: r[0][0] == 1)
+check('anon cannot call the photo helper', lambda: sql("select public.member_photo_listed(%s)", (str(MEM),), anon=True), 'denied')
+sql("insert into public.member_directory (profile_id, listed) values (%s, false) on conflict (profile_id) do update set listed = false", (MEM,))
+check("other members can't see the photo of someone not listed", lambda: sql("select count(*) from storage.objects where name = %s", (MP_MEM,), as_user=MEM2), lambda r: r[0][0] == 0)
+sql("update public.member_directory set listed = true where profile_id = %s", (MEM,))
+check('other members can see the photo once they are listed', lambda: sql("select count(*) from storage.objects where name = %s", (MP_MEM,), as_user=MEM2), lambda r: r[0][0] == 1)
+check('an applicant cannot see listed member photos', lambda: sql("select count(*) from storage.objects where name = %s", (MP_MEM,), as_user=APPL), lambda r: r[0][0] == 0)
+check('the bucket is private', lambda: sql("select public from storage.buckets where id = 'member-photos'"), lambda r: r == [(False,)])
+
+check('anyone can offer to serve', lambda: sql("insert into public.serve_interests (full_name, email, areas) values ('Sam Serve', 'sam@example.com', '{Greeting}')", anon=True), 'ok')
+check('the serve form needs a way to reach them', lambda: sql("insert into public.serve_interests (full_name) values ('No Contact')", anon=True), 'denied')
+check('the serve form refuses a bad email', lambda: sql("insert into public.serve_interests (full_name, email) values ('Bad Email', 'not-an-email')", anon=True), 'denied')
+check('the serve form cannot pre-mark follow up', lambda: sql("insert into public.serve_interests (full_name, phone, followed_up_at) values ('Sneaky', '555', now())", anon=True), 'denied')
+check('anon cannot read serve offers', lambda: sql("select count(*) from public.serve_interests", anon=True), lambda r: r == 'denied' or r[0][0] == 0)
+check('members cannot read serve offers', lambda: sql("select count(*) from public.serve_interests", as_user=MEM), lambda r: r[0][0] == 0)
+check('leaders can read serve offers', lambda: sql("select count(*) from public.serve_interests", as_user=WORSHIP), lambda r: r[0][0] >= 1)
+check('leaders can mark a follow up', lambda: sql("update public.serve_interests set followed_up_at = now() where full_name = 'Sam Serve'", as_user=WORSHIP), lambda n: n == 1)
+check('members cannot change serve offers', lambda: sql("update public.serve_interests set notes = 'x'", as_user=MEM), 'denied')
+check('a leader cannot delete serve offers', lambda: sql("delete from public.serve_interests", as_user=WORSHIP), 'denied')
+
+check('the visit form refuses a bad email', lambda: sql("insert into public.visitors (full_name, email) values ('Bad Visit', 'not-an-email')", anon=True), 'denied')
+check('the join form refuses a bad email', lambda: sql("insert into public.membership_requests (full_name, email) values ('Bad Join', 'nope')", anon=True), 'denied')
+check('the prayer form refuses a bad email', lambda: sql("insert into public.web_prayers (full_name, email, request) values ('Bad Pray', 'nope', 'please pray')", anon=True), 'denied')
+check('the prayer form still works without an email', lambda: sql("insert into public.web_prayers (full_name, request) values ('No Email', 'please pray')", anon=True), 'ok')
 
 failed = [r for r in results if not r[0]]
 for ok, name, detail in results:
