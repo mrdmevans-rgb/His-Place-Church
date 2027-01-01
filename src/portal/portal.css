@@ -667,3 +667,8 @@
 .m-song-text .p-meta { margin: 0 0 6px; }
 .m-song-text .p-link { display: inline-flex; align-items: center; gap: 4px; }
 .p-song-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+
+/* Long comments fold to their first lines; "Read more" shows every word */
+.m-fold { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.m-fold-toggle { display: inline-block; margin: -2px 0 6px; font-weight: 600; }
+.m-short-ok { margin: 0 0 8px; opacity: .8; font-style: italic; }
