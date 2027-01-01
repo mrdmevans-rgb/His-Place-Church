@@ -168,13 +168,13 @@ function Questions({ title, intro, list }) {
 export function LessonPage() {
   const { seriesId, lessonId } = useParams()
   const me = useMe()
-  const { rows: lessons } = useRows('study_lessons', { order: 'position', ascending: true, filter: (q) => q.eq('series_id', seriesId), deps: [seriesId] })
+  const { rows: lessons, loading } = useRows('study_lessons', { order: 'position', ascending: true, filter: (q) => q.eq('series_id', seriesId), deps: [seriesId] })
   const { rows: [s] } = useRows('study_series', { order: null, filter: (q) => q.eq('id', seriesId), deps: [seriesId] })
   const { rows: done, reload } = useRows('lesson_progress', { select: 'lesson_id', order: null, filter: (q) => q.eq('lesson_id', lessonId), deps: [lessonId] })
   const [err, setErr] = useState('')
   const i = lessons.findIndex((l) => l.id === lessonId)
   const l = lessons[i]
-  if (!lessons.length) return <p className="p-muted">Loading...</p>
+  if (loading) return <p className="p-muted">Loading...</p>
   if (!l) return <Empty>That lesson isn't available. <Link to={`/portal/study/${seriesId}`}>Back to the series</Link></Empty>
   const isDone = done.length > 0
   const embed = l.embed_ok && youtubeEmbed(l.video_url)

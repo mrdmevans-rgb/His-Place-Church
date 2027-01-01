@@ -30,6 +30,7 @@ export default function JoinPage() {
     const phone = form.phone.trim()
     if (name.length < 2) return setState({ ...state, error: 'Please enter your full name.' })
     if (!email && !phone) return setState({ ...state, error: 'Please give us an email address or a phone number so we can reach you.' })
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setState({ ...state, error: 'Please check your email address. It should look like name@example.com.' })
     // A hidden field people never see. Automated spam fills it in.
     if (form.website) return setState({ sending: false, done: true, error: '' })
     setState({ sending: true, done: false, error: '' })

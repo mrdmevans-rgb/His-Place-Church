@@ -21,6 +21,7 @@ import Services from './pages/Services'
 import Schedule from './pages/Schedule'
 import Account from './pages/Account'
 import { Announcements, Calendar, Songs, Equipment, KidsClearances, Incidents } from './pages/Simple'
+import ErrorBoundary from '../ErrorBoundary'
 import MemberHome, { ConductGate, Moderation } from './member/MemberHome'
 import Library, { SeriesPage, LessonPage } from './member/Library'
 import LibraryManage from './member/LibraryManage'
@@ -395,6 +396,7 @@ function Layout() {
               <Link className="button button-primary" to={unreadFrom.length === 1 ? `/portal/messages?with=${unreadFrom[0]}` : '/portal/messages'}>{unread.length === 1 ? 'Read it' : 'Read them'}</Link>
             </div>
           )}
+          <ErrorBoundary key={location.pathname} className="p-card">
           <Routes>
             <Route index element={me.isStaff ? <Dashboard /> : <Navigate to={home} replace />} />
             {me.isMember && (
@@ -465,6 +467,7 @@ function Layout() {
             <Route path="account" element={<Account />} />
             <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>
+          </ErrorBoundary>
           </ConductGate>
         </main>
       </div>

@@ -5,6 +5,7 @@
 //                                            -> tell pastors about a new question, private prayer request, or reported post
 //   POST { kind: 'visitor' }                 -> tell pastors about new Plan Your Visit sign-ups (called by the visit form)
 //   POST { kind: 'hope' }                    -> send day 1 of Seven Days of Hope to new sign-ups
+//   POST { kind: 'serve' }                   -> tell leaders someone filled out the Serve form
 //   POST { kind: 'webprayer' }               -> tell leaders about new prayer requests from the website
 //   POST { kind: 'decision' }                -> tell pastors someone said yes to Jesus
 //   POST { kind: 'prayed', id } + sign-in    -> tell a website prayer requester we prayed for them
@@ -170,6 +171,19 @@ async function webPrayers(db, res) {
     out[priv ? 'pastors' : 'leaders'] = await sendToMany(people, subject, 'Someone asked for prayer', html, text, () => db.from('web_prayers').update({ notified_at: null }).in('id', group.map((g) => g.id)))
   }
   return json(res, 200, out)
+}
+
+async function serveInterests(db, res) {
+  let rows
+  try { rows = await claimNew(db, 'serve_interests', 'id, full_name, email, phone, areas, notes') } catch (e) { return json(res, 500, { error: e.message }) }
+  if (!rows.length) return json(res, 200, { sent: false, reason: 'Nothing new.' })
+  const people = await pastorsWanting(db, 'serve_interest', true)
+  const link = `${site()}/portal/visitors#serve`
+  const areas = (r) => (r.areas?.length ? r.areas.join(', ') : 'Not sure yet')
+  const subject = rows.length === 1 ? `${rows[0].full_name} would like to serve` : `${rows.length} people would like to serve`
+  const html = `<p>Someone filled out the Serve form on the website.</p>${rows.map((r) => `<p><strong>${esc(r.full_name)}</strong><br>${esc([r.email, r.phone].filter(Boolean).join(', '))}<br>Interested in: ${esc(areas(r))}</p>${r.notes ? quoteBox(r.notes) : ''}`).join('')}${button(link, 'Follow up')}<p style="color:#8C8171;font-size:13px">A quick, warm reply in the first few days makes a big difference.</p>`
+  const text = `Someone would like to serve:\n\n${rows.map((r) => `${r.full_name} ${[r.email, r.phone].filter(Boolean).join(', ')}\nInterested in: ${areas(r)}${r.notes ? `\n"${r.notes}"` : ''}`).join('\n\n')}\n\nFollow up: ${link}`
+  return json(res, 200, await sendToMany(people, subject, 'Someone would like to serve', html, text, () => db.from('serve_interests').update({ notified_at: null }).in('id', rows.map((r) => r.id))))
 }
 
 async function decisions(db, res) {
@@ -357,6 +371,7 @@ export default async function handler(req, res) {
   if (body.kind === 'visitor') return newVisitors(db, res)
   if (body.kind === 'webprayer') return webPrayers(db, res)
   if (body.kind === 'decision') return decisions(db, res)
+  if (body.kind === 'serve') return serveInterests(db, res)
   if (body.kind === 'prayed') return prayedFor(db, req, res, String(body.id || ''))
   if (body.kind === 'paired') return paired(db, req, res, String(body.id || ''))
   if (body.kind === 'message') return directMessage(db, req, res, String(body.id || ''))

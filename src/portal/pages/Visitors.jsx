@@ -177,6 +177,58 @@ function Decisions({ leaders }) {
   )
 }
 
+// People who filled out the Serve form on the website. Reach out, then check them off.
+function ServeList({ leaders }) {
+  const me = useMe()
+  const [rows, setRows] = useState(null)
+  const [err, setErr] = useState('')
+  const load = () => supabase.from('serve_interests').select('*').order('created_at', { ascending: false }).limit(200).then(({ data }) => setRows(data || []))
+  useEffect(() => { load() }, [])
+  if (!rows) return null
+  const myName = first(me.profile.full_name) || 'a friend'
+  const save = async (r, patch) => { const { error } = await supabase.from('serve_interests').update(patch).eq('id', r.id); setErr(error ? friendlyError(error) : ''); load() }
+  const hello = (r) => ({ subject: 'Thanks for wanting to serve!', text: `Hi ${first(r.full_name)}! This is ${myName} from His Place Community Church. Thank you so much for wanting to serve${r.areas?.length ? ` with ${r.areas.join(', ').toLowerCase()}` : ''}. I'd love to help you get started. When would be a good time to talk?` })
+  const open = rows.filter((r) => !r.followed_up_at)
+  const done = rows.filter((r) => r.followed_up_at)
+  return (
+    <>
+      <h2 className="p-sub" id="serve">Want to serve ({open.length})</h2>
+      <Notice tone="error">{err}</Notice>
+      {open.length === 0 ? <Empty>When someone fills out the Serve form on the website, they'll show up here.</Empty> : (
+        <div className="p-list">
+          {open.map((r) => {
+            const m = hello(r)
+            return (
+              <div className="p-card v-card" key={r.id}>
+                <div className="p-item-head"><h3>{r.full_name}</h3><span className="p-badges">{(r.areas?.length ? r.areas : ['Not sure yet']).map((a) => <Badge key={a} tone="info">{a}</Badge>)}</span></div>
+                <div className="v-contact">
+                  {r.phone && <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`}><Phone size={13} aria-hidden="true" /> {r.phone}</a>}
+                  {r.email && <a href={`mailto:${r.email}`}><Mail size={13} aria-hidden="true" /> {r.email}</a>}
+                </div>
+                {r.notes && <p className="p-pre v-notes">"{r.notes}"</p>}
+                <div className="p-meta">Sent {fmtDateTime(r.created_at)}</div>
+                <div className="v-reach">
+                  {r.phone && <a className="button button-secondary v-btn" href={smsLink(r.phone, m.text)}><MessageSquare size={14} aria-hidden="true" /> Text</a>}
+                  {r.email && <a className="button button-secondary v-btn" href={mailLink(r.email, m.subject, m.text)}><Mail size={14} aria-hidden="true" /> Email</a>}
+                  <button className="button button-primary v-btn" onClick={() => save(r, { followed_up_at: new Date().toISOString(), followed_up_by: me.profile.id })}>We talked</button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {done.length > 0 && (
+        <details className="m-older">
+          <summary>Already followed up ({done.length})</summary>
+          <ul className="p-team-list">
+            {done.map((r) => <li key={r.id}><strong>{r.full_name}</strong> <span className="p-meta">{(r.areas || []).join(', ') || 'Not sure yet'} · followed up {fmtDate(r.followed_up_at)}{r.followed_up_by && leaders.find((l) => l.id === r.followed_up_by) ? ` by ${leaders.find((l) => l.id === r.followed_up_by).full_name}` : ''}</span> <button className="p-link subtle" onClick={() => save(r, { followed_up_at: null, followed_up_by: null })}>Undo</button></li>)}
+          </ul>
+        </details>
+      )}
+    </>
+  )
+}
+
 // Who is on the Seven Days of Hope journey, so leaders can pray for them by name.
 function HopeList() {
   const [rows, setRows] = useState(null)
@@ -218,7 +270,7 @@ export default function Visitors() {
   const list = (items) => <div className="p-list">{items.map((v) => <VisitorCard key={v.id} v={v} leaders={leaders} onSaved={load} />)}</div>
   return (
     <>
-      <PageHead title="Visitors" intro="People who told us they're coming, first-time guests, people who said yes to Jesus, and those on the Seven Days of Hope journey. Follow up so nobody falls through the cracks.">
+      <PageHead title="Visitors" intro="People who told us they're coming, first-time guests, people who said yes to Jesus, people who want to serve, and those on the Seven Days of Hope journey. Follow up so nobody falls through the cracks.">
         {!adding && <button className="button button-primary" onClick={() => { setAdding(true); setMsg('') }}>Add a visitor</button>}
       </PageHead>
       <Notice tone="success">{msg}</Notice>
@@ -242,6 +294,7 @@ export default function Visitors() {
       {followUp.length ? list(followUp) : <Empty>Everyone who visited has been followed up with.</Empty>}
       {done.length > 0 && <details className="m-older"><summary>Connected and closed ({done.length})</summary>{list(done)}</details>}
       <Decisions leaders={leaders} />
+      <ServeList leaders={leaders} />
       <HopeList />
     </>
   )
