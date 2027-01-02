@@ -1,6 +1,6 @@
 /* Renewed Strength: food: the log, the week, recipes, and ideas. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("food", 122, K => {
+RS_PART("food", 123, K => {
   "use strict";
   const {
     app, save, esc, $, $$, todayISO, uid, I, toast, modal, isoOf, urgeHelp, roughDay, routes, go, render, header, inHolidaySeason, restingPerDay,
@@ -136,6 +136,50 @@ RS_PART("food", 122, K => {
     };
     $$("#mlv [data-lv]").forEach(b => b.onclick = () => { lv = Number(b.dataset.lv); sessionStorage.setItem("menulv", lv); draw(); });
     draw();
+  };
+
+  // ---------- Food from another app ----------
+  // Adds the foods in a prepared file to the log and touches nothing else. Every row has its own fixed id, so using the
+  // same file twice never doubles anything, and something deleted on purpose stays deleted.
+  function readFoodFile(text) {
+    const d = JSON.parse(text); if (!d || d.kind !== "renewed-food" || !Array.isArray(d.items)) throw new Error("kind");
+    const today = todayISO(), first = dayAdd(today, -549), ok = new Set(MEALS.map(m => m[0])), seen = new Set(), txt = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
+    const items = d.items.filter(x => x && /^[\w-]{6,40}$/.test(x.id || "") && /^\d{4}-\d\d-\d\d$/.test(x.date || "") && x.date >= first && x.date <= today && ok.has(x.meal) && txt(x.name, 90) && !seen.has(x.id) && seen.add(x.id))
+      .map(x => ({ id: x.id, date: x.date, meal: x.meal, name: txt(x.name, 90), unit: txt(x.unit, 60) || "1 serving", srv: 1, n: cleanN(x.n), src: "file" }));
+    return { from: txt(d.from, 40) || "another app", items, left: d.items.length - items.length };
+  }
+  routes.foodin = () => {
+    app.innerHTML = `${header("Bring in food", "From another app", { back: "#/settings/data" })}
+      <div class="card"><p class="small" style="margin-top:0">This adds foods from a file to your food log. It won't change your workouts, weight, or anything you've already logged.</p>
+        <label class="btn primary block" for="finf">Choose the file</label><input type="file" id="finf" accept="application/json,.json" class="sr"></div>
+      <div id="finb"></div>`;
+    $("#finf").onchange = async e => {
+      const box = $("#finb"), file = e.target.files[0]; if (!file) return; e.target.value = "";
+      let r; try { if (file.size > 3e6) throw 0; r = readFoodFile(await file.text()); if (!r.items.length) throw 0; } catch (x) { box.innerHTML = `<div class="banner warn small">That file doesn't have any food we can read. Make sure you picked the right one.</div>`; return; }
+      const had = new Set(mealsList().map(x => x.id)), gone = new Set(K.S.deleted || []), fresh = r.items.filter(x => !had.has(x.id) && !gone.has(x.id));
+      if (!fresh.length) { box.innerHTML = `<div class="banner info small">You already brought this file in. There's nothing new to add.</div>`; return; }
+      const mine = new Set(mealsList().filter(x => x.src !== "file").map(x => x.date)), days = [...new Set(fresh.map(x => x.date))].sort(), both = days.filter(d => mine.has(d));
+      const day = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+      const avg = Math.round(fresh.reduce((t, x) => t + x.n.cal, 0) / days.length);
+      box.innerHTML = `<div class="card"><h3>Ready to add</h3><p class="small">${fresh.length.toLocaleString()} foods from ${esc(r.from)} over ${days.length} ${days.length === 1 ? "day" : "days"}, ${day(days[0])} to ${day(days[days.length - 1])}. That's about ${avg.toLocaleString()} calories a day.</p>
+        ${both.length ? `<label class="check"><input type="checkbox" id="finskip" checked><span>Skip ${both.length === 1 ? "the day" : `the ${both.length} days`} I already logged food here, so nothing counts twice</span></label>` : ""}
+        <button class="btn primary block" id="fingo">Add to my food log</button></div>`;
+      $("#fingo").onclick = () => {
+        const skip = $("#finskip") && $("#finskip").checked, now = new Set(mealsList().map(x => x.id)), add = fresh.filter(x => !now.has(x.id) && !(skip && mine.has(x.date)));
+        if (!add.length) { toast("Nothing left to add."); return; }
+        // The log holds 3,000 foods. What's already here always stays, and the oldest from the file go first.
+        const room = Math.max(0, 3000 - mealsList().length), put = add.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).slice(-room || add.length);
+        if (!room) { toast("Your food log is full."); return; }
+        K.S.meals = put.concat(mealsList());
+        // Foods from the file show up when searching, behind anything used here more recently.
+        const foods = Object.assign({}, K.S.foods || {});
+        put.forEach(x => { const k = foodKey(x), h = foods[k], at = new Date(x.date + "T12:00:00").getTime(); foods[k] = h && h.at > at ? { ...h, uses: (h.uses || 0) + 1 } : { ...(h || { fav: 0 }), name: x.name, unit: x.unit, n: x.n, uses: ((h && h.uses) || 0) + 1, at }; });
+        const keys = Object.keys(foods); if (keys.length > 400) keys.sort((a, b) => (foods[a].fav - foods[b].fav) || (foods[a].at - foods[b].at)).slice(0, keys.length - 400).forEach(x => delete foods[x]);
+        K.S.foods = foods; save();
+        const end = put[put.length - 1].date;
+        box.innerHTML = `<div class="card"><h3>${I.check} Added ${put.length.toLocaleString()} foods</h3><p class="small">They're in your food log on the days you ate them${K.S.community.token ? ", and they'll sync to your other devices" : ""}.</p><a class="btn primary block" href="#/foodlog/${end}">See ${day(end)}</a></div>`;
+      };
+    };
   };
 
   routes.food = () => {

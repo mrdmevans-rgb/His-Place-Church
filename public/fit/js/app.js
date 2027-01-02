@@ -963,7 +963,7 @@
     const showTabs = !["welcome", "disclaimer", "setup", "ready", "workout", "story", "install"].includes(name) && !!S.profile;
     tabs.classList.toggle("hidden", !showTabs); document.body.classList.toggle("nav", showTabs);
     if (simple()) { const on = name === "account" ? "settings" : name === "prayerwalk" ? "pray" : name, hit = $$("a", tabs).some(a => a.dataset.r === on && a.offsetParent); $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === (hit ? on : "more"))); }
-    else $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions", "walks"].includes(name) && a.dataset.r === "partners") || (["food", "holiday", "foodweek", "recipes", "menus"].includes(name) && a.dataset.r === "foodlog")));
+    else $$("a", tabs).forEach(a => a.classList.toggle("on", a.dataset.r === name || (name === "account" && a.dataset.r === "settings") || (name === "docreport" && a.dataset.r === "log") || (["forum", "community", "challenges", "devotions", "walks"].includes(name) && a.dataset.r === "partners") || (["food", "holiday", "foodweek", "recipes", "menus", "foodin"].includes(name) && a.dataset.r === "foodlog")));
     window.scrollTo(0, 0);
     // A short rise-in when you move to a different page, but not when the same page redraws itself.
     const fresh = h !== lastRoute;
@@ -5435,7 +5435,7 @@
   // They come in quietly once the first screen is up. Opening one early asks for it right then.
   const PIECES = {
     admin: "admin activity",
-    food: "food foodlog foodweek recipes menus",
+    food: "food foodlog foodweek recipes menus foodin",
     people: "community partners forum challenges walks devotions stories",
     plan: "plan library log",
     more: "settings account install docreport printplan story prayerwalk holiday guide voicetest legal feedback logweight pray more writeback" };
