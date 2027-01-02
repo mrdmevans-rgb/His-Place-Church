@@ -1697,3 +1697,17 @@ html.simple .next .mini { display: none; }
 .stallw li { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: .92rem; background: var(--card2); border-radius: 12px; padding: 10px 12px; }
 .stallw svg { width: 20px; height: 20px; flex: none; color: var(--green); }
 .stallt { padding-left: 20px; margin: 6px 0 0; display: grid; gap: 8px; }
+/* v121: menu ideas */
+.mtot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+.mtot b { display: block; font-size: 1.05rem; }
+.mtot small { color: var(--muted); font-size: .72rem; }
+.mmeal { display: grid; gap: 0; }
+.mhead { flex-wrap: wrap; gap: 2px 10px; }
+.mhead h3 { flex: none; }
+.mrec { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--card2); color: inherit; text-decoration: none; }
+.mrec .grow > * { display: block; }
+.mstar { display: flex !important; align-items: center; gap: 4px; margin-top: 2px; }
+.mstar svg { width: 14px; height: 14px; color: var(--gold); flex: none; }
+.mside { margin: 8px 0 0; padding-left: 20px; }
+.mmeal .linkbtn { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.mmeal .linkbtn svg { width: 16px; height: 16px; }

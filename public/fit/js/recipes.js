@@ -73,3 +73,81 @@ const RECIPES = [
     steps: ["Spoon the cottage cheese into 4 bowls.", "Slice the peaches and add them with the blueberries.", "Finish with the almonds and cinnamon."],
     tip: "Out of season, use canned peaches packed in juice." }
 ];
+
+// Menu ideas at three calorie levels. Recipes are links to The Real Food Dietitians (run by registered dietitian nutritionists); only the facts are here.
+// Ratings, review counts and nutrition were read off each recipe page on January 2, 2027. Numbers are [calories, protein, carbs, fat, fiber, sugar, sodium].
+// Sides are plain foods at their usual USDA values. Every day was checked: calories within 50 of the level, sodium under 2,300 mg, saturated fat under 10% of calories.
+const MENU_FROM = "https://therealfooddietitians.com/";
+const MENU_REC = {
+  "a-basic-egg-bites-recipe": { name: "Egg Bites", stars: 5, votes: 257, time: "35 minutes", unit: "2 egg bites", n: [146, 12, 3, 9, 0, 1, 361] },
+  "baked-vanilla-protein-oatmeal": { name: "Baked Vanilla Protein Oatmeal Bars", stars: 5, votes: 19, time: "45 minutes", unit: "1 bar", n: [271, 16, 36, 6, 5, 13, 364] },
+  "blt-chicken-salad": { name: "BLT Chicken Salad", stars: 4.9, votes: 13, time: "10 minutes", unit: "1/4 of the recipe", n: [258, 26, 4, 16, 1, 1, 671] },
+  "chipotle-quinoa-casserole-with-chicken": { name: "Chipotle Quinoa Casserole with Chicken", stars: 4.9, votes: 67, time: "1 hour 15 minutes", unit: "1/8 of the recipe", n: [288, 24, 32, 9, 5, 5, 753] },
+  "creamy-bbq-chicken-salad": { name: "Creamy BBQ Chicken Salad", stars: 4.9, votes: 11, time: "20 minutes", unit: "1/4 of the recipe", n: [310, 27, 10, 20, 2, 3, 300] },
+  "dill-pickle-chicken-salad": { name: "Dill Pickle Chicken Salad", stars: 4.9, votes: 20, time: "15 minutes", unit: "1/4 of the recipe", n: [268, 26, 3, 18, 0, 2, 600] },
+  "easy-egg-roll-in-a-bowl": { name: "Egg Roll in a Bowl", stars: 4.9, votes: 153, time: "30 minutes", unit: "2 cups", n: [263, 32, 18, 7, 6, 11, 665] },
+  "greek-orzo-skillet": { name: "Greek Orzo Skillet with Chicken", stars: 5, votes: 30, time: "45 minutes", unit: "1/8 of the recipe", n: [343, 28, 36, 12, 8, 5, 660] },
+  "ground-beef-stir-fry": { name: "Ground Beef Stir Fry", stars: 4.9, votes: 67, time: "28 minutes", unit: "1/4 of the recipe", n: [230, 27, 14, 6, 2, 10, 467] },
+  "indian-butter-chicken": { name: "Slow Cooker Indian Butter Chicken", stars: 4.8, votes: 52, time: "4 hours 50 minutes, mostly hands off", unit: "1 1/3 cups", n: [298, 38, 21, 6, 4, 13, 415] },
+  "instant-pot-taco-soup": { name: "Easy Taco Soup", stars: 4.9, votes: 35, time: "28 minutes", unit: "1 1/2 cups", n: [285, 26, 32, 7, 10, 11, 802] },
+  "one-pan-balsamic-chicken-veggie-bake": { name: "Sheet Pan Balsamic Chicken and Veggies", stars: 4.8, votes: 90, time: "45 minutes", unit: "1/4 of the recipe", n: [353, 29, 13, 15, 4, 7, 325] },
+  "protein-overnight-oats": { name: "Protein Overnight Oats", stars: 4.9, votes: 14, time: "5 minutes, then overnight", unit: "1 serving", n: [336, 30, 30, 10, 9, 6, 165] },
+  "sausage-hash-brown-egg-bake": { name: "Sausage Egg Bake", stars: 4.9, votes: 23, time: "1 hour 35 minutes", unit: "1/12 of the recipe", n: [231, 18, 8, 14, 2, 2, 530] },
+  "sesame-chicken": { name: "Sesame Chicken", stars: 5, votes: 25, time: "30 minutes", unit: "1 1/2 cups", n: [318, 36, 21, 11, 0, 12, 564] },
+  "sheet-pan-chipotle-chicken-thighs": { name: "Sheet Pan Chicken Thighs with Broccoli", stars: 5, votes: 180, time: "30 minutes", unit: "1/4 of the recipe", n: [343, 27, 14, 19, 2, 8, 655] },
+  "skillet-chicken-piccata": { name: "Lemon Chicken Piccata", stars: 4.9, votes: 17, time: "30 minutes", unit: "1/4 of the recipe", n: [232, 28, 3, 13, 0, 0, 542] },
+  "slow-cooker-beef-and-bean-chili": { name: "Slow Cooker Beef and Bean Chili", stars: 4.9, votes: 31, time: "Slow cooker", unit: "1 1/3 cups", n: [425, 38, 40, 13, 13, 9, 600] },
+  "slow-cooker-pot-roast": { name: "Slow Cooker Pot Roast", stars: 4.9, votes: 61, time: "6 hours 15 minutes, mostly hands off", unit: "1/8 of the recipe", n: [344, 37, 22, 12, 4, 5, 478] },
+  "southern-smothered-pork-chops": { name: "Smothered Pork Chops", stars: 4.9, votes: 166, time: "40 minutes", unit: "1/4 of the recipe", n: [293, 36, 13, 11, 1, 5, 710] },
+  "teriyaki-salmon-bowls": { name: "Teriyaki Salmon Bowls", stars: 4.9, votes: 33, time: "30 minutes", unit: "1/4 of the recipe", n: [560, 40, 65, 18, 6, 19, 450] },
+  "tex-mex-sweet-potato-hash": { name: "Tex-Mex Sweet Potato Hash", stars: 4.9, votes: 54, time: "40 minutes", unit: "1/6 of the recipe", n: [228, 18, 17, 10, 3, 5, 220] },
+  "veggie-loaded-turkey-chili": { name: "Veggie Loaded Turkey Chili", stars: 5, votes: 46, time: "40 minutes", unit: "2 cups", n: [435, 33, 48, 13, 12, 10, 862] }
+};
+const MENU_SIDE = {
+  alm: ["1 oz almonds (about 23)", [164, 6, 6, 14, 3.5, 1.2, 0]],
+  apple: ["1 medium apple", [95, 0.5, 25, 0.3, 4.4, 19, 2]],
+  ban: ["1 medium banana", [105, 1.3, 27, 0.4, 3.1, 14, 1]],
+  bb: ["1/2 cup black beans, no salt added", [114, 7.6, 20, 0.5, 7.5, 0.3, 1]],
+  broc: ["1 cup steamed broccoli", [55, 3.7, 11, 0.6, 5, 2, 64]],
+  cott: ["1/2 cup 2% cottage cheese", [92, 12, 5, 2.6, 0, 4.5, 348]],
+  eda: ["1/2 cup shelled edamame", [94, 9, 7, 4, 4, 1.7, 5]],
+  gb: ["1 cup green beans", [44, 2.4, 10, 0.4, 4, 4.5, 1]],
+  hegg: ["1 hard boiled egg", [78, 6, 0.6, 5, 0, 0.6, 62]],
+  heggs: ["2 hard boiled eggs", [155, 13, 1, 11, 0, 1, 124]],
+  milk: ["1 cup 1% milk", [102, 8, 12, 2.4, 0, 13, 107]],
+  orange: ["1 medium orange", [62, 1.2, 15, 0.2, 3.1, 12, 0]],
+  pb: ["1 tbsp peanut butter", [95, 3.5, 3.5, 8, 0.8, 1.5, 70]],
+  pot: ["1 medium baked potato", [161, 4.3, 37, 0.2, 3.8, 2, 17]],
+  rasp: ["1 cup raspberries", [64, 1.5, 15, 0.8, 8, 5, 1]],
+  rice: ["1/2 cup cooked brown rice", [109, 2.3, 23, 0.8, 1.8, 0.3, 1]],
+  rice1: ["1 cup cooked brown rice", [218, 4.5, 46, 1.6, 3.5, 0.5, 2]],
+  sal: ["Big green salad with 2 tsp olive oil and vinegar", [110, 1.5, 6, 9, 2, 3, 20]],
+  straw: ["1 cup strawberries", [49, 1, 12, 0.5, 3, 7, 2]],
+  toast: ["1 slice whole wheat toast", [81, 4, 14, 1.1, 1.9, 1.4, 146]],
+  toast2: ["2 slices whole wheat toast", [162, 8, 28, 2.2, 3.8, 2.8, 292]],
+  yog: ["3/4 cup plain nonfat Greek yogurt", [100, 17, 6, 1, 0, 6, 61]]
+};
+// Each day is breakfast, lunch, dinner, snack: [recipe, servings, sides]. Most lunches are the night before's dinner, so you cook once.
+const MENUS = {
+  1200: [
+    [["protein-overnight-oats", 1, ["straw"]], ["dill-pickle-chicken-salad", 1, ["apple"]], ["easy-egg-roll-in-a-bowl", 1, []], [0, 1, ["yog", "ban"]]],
+    [["protein-overnight-oats", 1, []], ["easy-egg-roll-in-a-bowl", 1, ["rice"]], ["instant-pot-taco-soup", 1, ["sal"]], [0, 1, ["eda"]]],
+    [["protein-overnight-oats", 1, []], ["instant-pot-taco-soup", 1, []], ["skillet-chicken-piccata", 1, ["broc", "pot"]], [0, 1, ["hegg", "orange"]]],
+    [["a-basic-egg-bites-recipe", 1, ["yog", "toast", "rasp"]], ["skillet-chicken-piccata", 1, ["gb", "rice"]], ["greek-orzo-skillet", 1, []], [0, 1, ["eda"]]],
+    [["a-basic-egg-bites-recipe", 1, ["yog", "rasp"]], ["greek-orzo-skillet", 1, []], ["ground-beef-stir-fry", 1, ["rice1"]], [0, 1, ["apple"]]]
+  ],
+  1500: [
+    [["baked-vanilla-protein-oatmeal", 1, ["yog", "rasp"]], ["blt-chicken-salad", 1, ["toast2", "apple"]], ["sesame-chicken", 1, ["broc"]], [0, 1, ["yog", "rasp"]]],
+    [["baked-vanilla-protein-oatmeal", 1, ["heggs", "straw"]], ["sesame-chicken", 1, ["broc"]], ["veggie-loaded-turkey-chili", 1, ["pot"]], [0, 1, ["eda"]]],
+    [["baked-vanilla-protein-oatmeal", 1, ["yog"]], ["veggie-loaded-turkey-chili", 1, ["sal"]], ["one-pan-balsamic-chicken-veggie-bake", 1, ["rice"]], [0, 1, ["cott", "straw"]]],
+    [["tex-mex-sweet-potato-hash", 1, ["hegg", "orange"]], ["one-pan-balsamic-chicken-veggie-bake", 1, ["rice1"]], ["southern-smothered-pork-chops", 1, ["gb", "pot"]], [0, 1, ["eda"]]],
+    [["tex-mex-sweet-potato-hash", 1, ["heggs"]], ["southern-smothered-pork-chops", 1, ["gb", "rice"]], ["chipotle-quinoa-casserole-with-chicken", 1, ["bb", "sal"]], [0, 1, ["apple", "pb"]]]
+  ],
+  2000: [
+    [["protein-overnight-oats", 1, ["heggs", "straw"]], ["creamy-bbq-chicken-salad", 1, ["toast2", "orange"]], ["teriyaki-salmon-bowls", 1, ["broc"]], [0, 1, ["yog", "rasp", "alm"]]],
+    [["protein-overnight-oats", 1, ["hegg"]], ["teriyaki-salmon-bowls", 1, []], ["slow-cooker-beef-and-bean-chili", 1.5, ["sal"]], [0, 1, ["apple", "pb", "milk"]]],
+    [["protein-overnight-oats", 1, ["heggs", "ban"]], ["slow-cooker-beef-and-bean-chili", 1, []], ["sheet-pan-chipotle-chicken-thighs", 1.5, ["rice1", "bb"]], [0, 1, ["eda"]]],
+    [["sausage-hash-brown-egg-bake", 1, ["yog", "ban"]], ["sheet-pan-chipotle-chicken-thighs", 1, ["rice", "bb"]], ["indian-butter-chicken", 1.5, ["rice1", "broc"]], [0, 1, ["apple", "alm"]]],
+    [["sausage-hash-brown-egg-bake", 1, ["toast", "orange"]], ["indian-butter-chicken", 1, ["rice1"]], ["slow-cooker-pot-roast", 1.5, ["broc", "pot"]], [0, 1, ["yog", "rasp", "alm"]]]
+  ]
+};
