@@ -1,6 +1,6 @@
 /* Renewed Strength: settings, the account page, prayer walk, printouts, and other pages people open now and then. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("more", 122, K => {
+RS_PART("more", 123, K => {
   "use strict";
   const {
     APP_V, canHush, hushWay, setHush, say, unhush,
@@ -168,6 +168,7 @@ RS_PART("more", 122, K => {
 </section>
       <section class="sset" data-sec="data"><div class="card"><h3>Your data</h3><p class="small muted">${c.token ? "Your workouts are saved on this device and synced to your account. A backup file is a nice extra copy." : "Your workouts live on this device only. Back them up before you switch phones or clear your browser, or set up an account to sync them."}</p>
         <div class="row"><button class="btn grow" id="exp">Back up</button><button class="btn grow" id="imp">Restore</button></div>
+        <a class="btn ghost block" href="#/foodin" style="margin-top:8px">Bring in food from another app</a>
         <button class="btn danger block" id="wipe" style="margin-top:8px">Erase everything on this device</button></div>
       <div class="card"><a href="#/legal">Disclaimer, terms, and privacy</a><p class="tiny muted" style="margin:8px 0 0">${APP} is free. We are not medical providers. Always check with your doctor.</p></div></section></div>`;
     $("#whySave2").onclick = () => { P().why = $("#whyEdit").value.trim(); save(); toast("Saved."); };
