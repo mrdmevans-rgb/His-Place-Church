@@ -57,6 +57,18 @@
     () => [`We saved your spot`, `Your plan is right where you left it. Open it up and do whatever you've got time for.`]
   ], seed);
 
+  // For someone who hasn't opened the app in a week, then two weeks, then a month. One note each, then no more until they come back.
+  // plan says whether they ever built one. The month note comes by email when it can, with a private link to delete the account.
+  const away = (f, n, byMail) => ({
+    1: [`We've missed you${hi(f)}`, f.plan
+      ? `It's been a little while, and that's okay. There's nothing to catch up on. Your plan's right where you left it, so pick one small thing today. Even a ten minute walk gets you moving again.`
+      : `It's been a little while, and that's okay. Your account's ready whenever you are. Answer a few quick questions and you'll have a plan that fits your body, your schedule, and the equipment you've got.`],
+    2: [`Still in your corner${hi(f)}`, `${why(f) ? `You told us why you started: "${why(f)}." That still matters. ` : ""}If something got in the way, like pain, a busy stretch, or a plan that didn't fit, you can change it. Fewer days, shorter workouts, and easier moves all count. Start with whatever you can do today.`],
+    3: byMail
+      ? [`Do you want to keep your account${hi(f)}?`, `You haven't opened Renewed Strength in a month or more, so we wanted to check in.\n\nIf you'd like to keep going, we'd love to have you back. ${f.plan ? "Your plan and progress are" : "Your account is"} still here, and you can start small.\n\nIf you're finished with it, no hard feelings. We don't want to hold on to information you don't need us to have, so there's a link below to delete your account. If you don't do anything, it stays just as it is.`]
+      : [`Your account's still here${hi(f)}`, `Come back anytime and start small. If you're finished with the app, you can delete your account under Settings, My account.`]
+  })[n] || null;
+
   const weekly = (f, seed) => {
     if (f.done >= f.goal) return pick([
       () => [`You hit your goal this week${hi(f)}`, `${f.done} workouts. That's how change happens, one ordinary week at a time. Rest up for Monday.`],
@@ -152,5 +164,5 @@
     faith ? `${n}, praying for you this week. Whatever's going on, you don't have to have it all together to come back. We're glad you're part of this.` : null
   ].filter(Boolean);
 
-  globalThis.Coach = { remind, evening, missed, first, FIRST_DAYS, weekly, plateau, ready, tough, daysIn, after, badge, checkins, why, DAYS_IN: [30, 60, 90, 180, 365, 730, 1095] };
+  globalThis.Coach = { remind, evening, missed, away, first, FIRST_DAYS, weekly, plateau, ready, tough, daysIn, after, badge, checkins, why, DAYS_IN: [30, 60, 90, 180, 365, 730, 1095] };
 })();

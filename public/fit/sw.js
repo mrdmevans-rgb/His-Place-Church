@@ -1,5 +1,5 @@
-const CACHE = "renewed-v121";
-const SHELL = ["./", "index.html", "css/app.css?v=121", "js/config.js?v=121", "js/exercises.js?v=121", "js/faith.js?v=121", "js/devotions.js?v=121", "js/planner.js?v=121", "js/coach.js?v=121", "js/recipes.js?v=121", "js/app.js?v=121", "js/part-plan.js?v=121", "js/part-food.js?v=121", "js/part-more.js?v=121", "js/part-people.js?v=121", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "fonts/outfit.woff2?v=121"];
+const CACHE = "renewed-v122";
+const SHELL = ["./", "index.html", "css/app.css?v=122", "js/config.js?v=122", "js/exercises.js?v=122", "js/faith.js?v=122", "js/devotions.js?v=122", "js/planner.js?v=122", "js/coach.js?v=122", "js/recipes.js?v=122", "js/app.js?v=122", "js/part-plan.js?v=122", "js/part-food.js?v=122", "js/part-more.js?v=122", "js/part-people.js?v=122", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "fonts/outfit.woff2?v=122"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "renewed-notice").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {

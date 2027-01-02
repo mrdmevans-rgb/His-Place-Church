@@ -1338,6 +1338,8 @@
 "Your portion: {n} {n}/{n} servings, each {n} {n}/{n} cups": "Tu porción: {n} {n}/{n} porciones, cada una de {n} {n}/{n} tazas",
 "mg sodium": "mg de sodio",
 "{n} slices whole wheat toast": "{n} rebanadas de pan integral tostado",
+"Full days at {n}, {n}, and {n} calories": "Días completos de {n}, {n} y {n} calorías",
+"Email me a note of encouragement now and then when reminders aren't on, or when I've been away a week or more. Usually about once a week, never more than once a day. A challenge you join can add up to three.": "Envíame un mensaje de ánimo de vez en cuando si los recordatorios están apagados, o si llevo una semana o más sin entrar. Por lo general una vez por semana, nunca más de una vez al día. Un reto al que te unas puede sumar hasta tres.",
 "Sit to Stand": "Sentarse y pararse",
 "Box Squat to Bench": "Sentadilla al banco",
 "Wall Squat": "Sentadilla en la pared",

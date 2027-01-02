@@ -144,6 +144,32 @@ export default async function handler(req, res) {
     return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Renewed Strength</title><body style="font-family:Arial,Helvetica,sans-serif;background:#111;color:#eee;padding:40px 20px;text-align:center"><h2>${ok ? "You won't get encouragement emails anymore" : 'That link did not work'}</h2><p style="color:#aaa">${ok ? 'Sign-in links still come by email when you ask for one. You can turn encouragement emails back on in the app under Settings, then My account.' : 'Open the app, go to Settings, then My account, to change your email settings.'}</p><p><a href="/fit/" style="color:#9be15d">Open Renewed Strength</a></p></body>`)
   }
 
+  // The private link in the "do you want to keep your account" email. Opening it only shows a page, because mail programs
+  // open links on their own to check them. Nothing is deleted until the person ticks the box and presses the button.
+  if (query.get('a') === 'bye') {
+    const page = (code, title, html) => {
+      res.statusCode = code
+      res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('Referrer-Policy', 'no-referrer')
+      return res.end(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Renewed Strength</title><body style="font-family:Arial,Helvetica,sans-serif;background:#111;color:#eee;margin:0;padding:40px 20px;line-height:1.5"><div style="max-width:440px;margin:0 auto"><h1 style="font-size:24px">${title}</h1>${html}</div></body></html>`)
+    }
+    const open = (label) => `<p><a href="/fit/" style="display:block;background:#9be15d;color:#111;padding:15px;border-radius:12px;text-align:center;text-decoration:none;font-weight:bold">${label}</a></p>`
+    try {
+      const id = parseInt(query.get('u'), 10), t = String(query.get('t') || '')
+      const row = id && /^[a-f0-9]{48}$/.test(t) ? await run(db.from('fit_config').select('value').eq('key', 'away:' + id).maybeSingle()) : null
+      const rec = row ? JSON.parse(row.value) : null
+      const who = rec && rec.t === sha(t) && rec.exp > Date.now() ? await run(db.from('fit_users').select('id, display, username, is_admin').eq('id', id).maybeSingle()) : null
+      if (!who || who.is_admin) return page(410, 'That link has run out', `<p>It may be too old, or the account may already be gone. You can still delete your account in the app under Settings, My account.</p>${open('Open Renewed Strength')}`)
+      if (req.method === 'POST') {
+        await removeUser(id)
+        return page(200, 'Your account is deleted', `<p>Your plan, workouts, weight, food log, posts, and email address are gone from Renewed Strength. The app won't write to you again.</p><p>If the app's still on your phone, go ahead and remove it. That clears anything saved on the phone itself.</p><p>Thanks for giving it a try. You're always welcome to start fresh.</p>`)
+      }
+      const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+      return page(200, `Keep your account, ${e(who.display)}?`, `<p>This is for the account <b>@${e(who.username)}</b>. If you'd like to keep it, you're all set. Nothing changes.</p>${open('Keep my account')}
+        <div style="border:1px solid #444;border-radius:12px;padding:16px;margin-top:28px"><h2 style="font-size:18px;margin:0 0 8px">Delete my account</h2><p style="margin:0 0 12px;color:#bbb">This removes your plan, workouts, weight, food log, posts, messages, and email address from Renewed Strength. It can't be undone. If you also have a church portal account, that one stays. Your name and email can stay in the church's private backups for about two months, and then they're cleared out too.</p>
+        <form method="post" action="/api/fit?a=bye&amp;u=${id}&amp;t=${t}"><label style="display:block;margin-bottom:14px"><input type="checkbox" required style="width:20px;height:20px;vertical-align:-4px;margin-right:8px">I understand this can't be undone</label><button style="width:100%;background:#c62839;color:#fff;border:0;padding:15px;border-radius:12px;font-size:16px;font-weight:bold">Delete my account</button></form></div>`)
+    } catch (e) { console.error('bye:', e?.message || e); return page(500, 'Something went wrong', `<p>Nothing has been deleted. Please try the link again in a few minutes.</p>${open('Open Renewed Strength')}`) }
+  }
+
   // A calendar file with a weekly workout event on each planned day and an alert 10 minutes before.
   // It holds no personal information, only the days and time passed in the link, so it needs no account.
   if (query.get('a') === 'calendar') {
@@ -301,7 +327,7 @@ export default async function handler(req, res) {
       else await run(db.from('fit_groups').delete().eq('id', g.id))
     }
     const notes = (await run(db.from('fit_feedback').select('id').eq('user_id', id))).map((r) => 're:' + r.id)
-    await run(db.from('fit_config').delete().in('key', ['note:' + id, 'first:' + id, 'wait:' + id, 'match:' + id, 'invite:' + id, ...notes]))
+    await run(db.from('fit_config').delete().in('key', ['note:' + id, 'first:' + id, 'wait:' + id, 'match:' + id, 'invite:' + id, 'away:' + id, ...notes]))
     await run(db.from('fit_config').delete().like('key', 'invite:%').eq('value', String(id)))
     await run(db.from('fit_reports').delete().eq('user_id', id))
     // Nudges other people sent them keep their place in the group, without the name.
@@ -759,17 +785,17 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
   // The day prayer walks, photo help, and form checks could first be counted (migration 0048).
   const COUNTED_FROM = '2026-12-31'
   // An encouragement email in the app's colors, with a one tap way to stop them.
-  function coachEmail(t, title, body, personal, act) {
+  function coachEmail(t, title, body, personal, act, more) {
     const go = act || { label: 'Open Renewed Strength', href: `${SITE}/fit/` }
     const addr = (fromAddress().match(/<([^>]+)>/) || [])[1] || fromAddress()
     const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
     const off = `${SITE}/api/fit?a=mail_off&u=${t.id}&k=${mailKey(t.id)}`
-    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'account' ? "You got this because this address was used for a Renewed Strength account. If that wasn't you, you can ignore it." : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'challenge' ? "You got this because you joined a church challenge and reminders aren't turned on in the app." : personal === 'admin' ? 'You got this because you help run Renewed Strength.' : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal ? 'You got this because someone who helps run Renewed Strength wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
+    const why = personal === 'all' ? 'This message went to everyone using Renewed Strength.' : personal === 'account' ? "You got this because this address was used for a Renewed Strength account. If that wasn't you, you can ignore it." : personal === 'approved' ? 'You got this because you signed up for Renewed Strength.' : personal === 'challenge' ? "You got this because you joined a church challenge and reminders aren't turned on in the app." : personal === 'admin' ? 'You got this because you help run Renewed Strength.' : personal === 'reply' ? 'You got this because you sent a note from the app.' : personal === 'away' ? "You got this because you haven't opened Renewed Strength in a while." : personal ? 'You got this because someone who helps run Renewed Strength wanted to check on you.' : "You're getting this because reminders aren't turned on in the app."
     return {
       from: `Renewed Strength <${addr}>`, to: [t.email], subject: title,
       headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-      html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:20px;color:#222"><h2 style="margin:0 0 12px">${e(title)}</h2><p style="font-size:16px;line-height:1.5">${e(body).replace(/\n/g, '<br>')}</p><p style="margin:22px 0"><a href="${go.href}" style="background:#9be15d;color:#111;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">${e(go.label)}</a></p><p style="color:#777;font-size:12px;line-height:1.5">${why} <a href="${off}" style="color:#777">Stop encouragement emails</a>.</p></div>`,
-      text: `${title}\n\n${body}\n\n${go.label}: ${go.href}\n\n${why}\nStop encouragement emails: ${off}`
+      html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:20px;color:#222"><h2 style="margin:0 0 12px">${e(title)}</h2><p style="font-size:16px;line-height:1.5">${e(body).replace(/\n/g, '<br>')}</p><p style="margin:22px 0"><a href="${go.href}" style="background:#9be15d;color:#111;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">${e(go.label)}</a></p>${more ? `<p style="font-size:15px;line-height:1.5"><a href="${e(more.href)}" style="color:#555">${e(more.label)}</a></p>` : ''}<p style="color:#777;font-size:12px;line-height:1.5">${why} <a href="${off}" style="color:#777">Stop encouragement emails</a>.</p></div>`,
+      text: `${title}\n\n${body}\n\n${go.label}: ${go.href}\n\n${more ? `${more.label}: ${more.href}\n\n` : ''}${why}\nStop encouragement emails: ${off}`
     }
   }
 
@@ -2090,6 +2116,10 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           const sent = await run(db.from('fit_push_log').select('user_id, day').eq('kind', 'checkin').in('user_id', quiet.map((q) => q.id)).gt('day', addDays(today, -NOTE_WAIT)).order('day'))
           for (const s of sent) { const q = quiet.find((x) => x.id === s.user_id); if (q) { q.noted = s.day; q.again = addDays(s.day, NOTE_WAIT) } }
         }
+        // And what the app already sent on its own while they've been away.
+        for (const c of quiet.length ? await run(db.from('fit_config').select('key, value').in('key', quiet.map((q) => 'away:' + q.id))) : []) {
+          try { const v = JSON.parse(c.value), q = quiet.find((x) => 'away:' + x.id === c.key); if (q && v.day >= localNow(u.tz, new Date(q.last_seen * 1000)).iso) { q.auto = v.day; q.autoN = v.n } } catch (e) { /* skip it */ }
+        }
         return json(res, 200, {
           days, start, today, tracking, path,
           people: {
@@ -2214,7 +2244,10 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         const ids = [...new Set([...pushIds, ...mailers.map((m) => m.id)])]
         if (!ids.length) return json(res, 200, { ok: true, users: 0 })
         const users = []
-        for (let i = 0; i < ids.length; i += 200) users.push(...await run(db.from('fit_users').select('id, display, email, tz, stats, push_prefs').in('id', ids.slice(i, i + 200))))
+        for (let i = 0; i < ids.length; i += 200) users.push(...await run(db.from('fit_users').select('id, display, email, tz, stats, push_prefs, status, suspended, is_admin, last_seen, created_at').in('id', ids.slice(i, i + 200))))
+        // Which notes somebody already got during the stretch they've been away.
+        const awayRecs = new Map()
+        for (let i = 0; i < ids.length; i += 200) for (const r of await run(db.from('fit_config').select('key, value').in('key', ids.slice(i, i + 200).map((x) => 'away:' + x)))) { try { awayRecs.set(Number(r.key.slice(5)), JSON.parse(r.value)) } catch (e) { /* starts over */ } }
         // What the coach already said in the last few weeks, so occasional notes don't repeat and nobody gets more than two a day.
         const log = new Map(), since = addDays(new Date().toISOString().slice(0, 10), -21)
         for (let i = 0; i < 50; i++) {
@@ -2226,8 +2259,38 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
         // One person's trouble never keeps the rest from hearing from us.
         for (const u of users) { try {
           const s = u.stats, pr = prefsOf(u), ln = localNow(u.tz)
-          if (!s || !s.last && !s.week) continue
           const viaPush = pushIds.has(u.id), viaMail = !viaPush && !!u.email && pr.mail !== false
+          // Somebody who hasn't opened the app in a week hears from us then, at two weeks, and at a month, on their phone and by email,
+          // and nothing else until they come back. A break they planned doesn't count, and a personal note from an admin gets a week to itself.
+          const seenDay = localNow(u.tz, new Date(u.last_seen || u.created_at)).iso, from = s && s.pause && s.pause > seenDay ? s.pause : seenDay
+          const away = u.status === 'approved' && !u.suspended && !u.is_admin ? daysBetween(from, ln.iso) : 0
+          if (away >= 7) {
+            if (ln.hour < 12 || ln.hour > 14) continue
+            const logged = log.get(u.id) || [], lately = (re, d) => logged.some((r) => re.test(r.kind) && daysBetween(r.day, ln.iso) < d)
+            if (lately(/^checkin$/, NOTE_WAIT) || lately(/./, 2)) continue
+            const old = awayRecs.get(u.id), rec = old && old.from === from ? old : null, n0 = rec ? rec.n : 0
+            if (n0 >= 3 || rec && daysBetween(rec.day, ln.iso) < 7) continue
+            // The month note never comes first. Everybody gets at least one friendly word before we ask about keeping the account,
+            // unless they turned nudges off. They still get asked once.
+            const n = (n0 || !pr.missed) && away >= 30 ? 3 : n0 === 0 ? 1 : n0 === 1 && away >= 14 ? 2 : 0
+            if (!n) continue
+            const canMail = !!process.env.RESEND_API_KEY && !!u.email && pr.mail !== false && (n === 3 || pr.missed), canPush = viaPush && pr.missed && !(n === 3 && canMail)
+            if (!canMail && !canPush) continue
+            const f = { name: ((s && s.name) || u.display || '').split(' ')[0], why: s && s.why, plan: !!(s && (s.week || s.last)) }
+            const key = 'away:' + u.id, token = n === 3 && canMail ? randomBytes(24).toString('hex') : null
+            const { error } = await db.from('fit_push_log').insert({ user_id: u.id, kind: 'away' + n, day: ln.iso })
+            if (error) continue
+            await run(db.from('fit_config').upsert({ key, value: JSON.stringify({ from, n, day: ln.iso, ...(token ? { t: sha(token), exp: Date.now() + 30 * 864e5 } : {}) }) }, { onConflict: 'key' }))
+            let got = 0
+            if (canPush) { const [title, body] = Coach.away(f, n, false); got = await pushTo([u.id], { title, body, url: n === 3 ? '/fit/#/settings/account' : '/fit/#/today', tag: 'away' }, 'missed'); sent += got }
+            if (canMail) {
+              const [title, body] = Coach.away(f, n, true)
+              mails.push({ mail: coachEmail(u, title, body, 'away', null, token ? { label: 'Delete my account', href: `${SITE}/api/fit?a=bye&u=${u.id}&t=${token}` } : null), id: u.id, kind: 'away' + n, day: ln.iso,
+                undo: got ? null : async () => { if (rec) await db.from('fit_config').update({ value: JSON.stringify(rec) }).eq('key', key); else await db.from('fit_config').delete().eq('key', key) } })
+            }
+            continue
+          }
+          if (!s || !s.last && !s.week) continue
           if (!viaPush && !viaMail) continue
           const goal = s.goal || 3
           // A workout moved for one week counts on the new day and not on the old one.
@@ -2259,7 +2322,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
             // Built a plan but never logged a thing. A late check can still catch up for three days, and a personal note from an admin gets some room first.
             const mark = !s.last && !s.total ? Coach.FIRST_DAYS.filter((n) => n <= daysIn && daysIn - n <= 3).pop() : 0
             if (mark && !said('first' + mark, 21) && !said('checkin', 2)) jobs.push(['first' + mark, Coach.first(f, mark), 'missed', true])
-            else if (gap >= 3 && gap <= 30 && (viaPush ? gap % 3 === 0 : [5, 12, 25].includes(gap))) jobs.push(['missed', Coach.missed(f, seed), 'missed', true])
+            else if (gap >= 3 && gap <= 30 && away < 5 && (viaPush ? gap % 3 === 0 : [5, 12, 25].includes(gap))) jobs.push(['missed', Coach.missed(f, seed), 'missed', true])
             else if (s.plateau && ln.dow === 3 && gap < 10 && !said('plateau', 14)) jobs.push(['plateau', Coach.plateau(f, seed), 'coach', true])
             else if (s.ready && gap < 4 && !loggedToday && !said('ready', 14)) jobs.push(['ready', Coach.ready(f, seed), 'coach', false])
           }
@@ -2281,7 +2344,7 @@ Respect anything the person asks to avoid, such as allergies or foods they don't
           let out; try { out = await sendMail('encouragement', mails.map((x) => x.mail)) } catch (e) { out = e; console.error('coach email:', e?.message || e) }
           mailed = out.sent || 0
           // If it never went, it doesn't count as today's note, so the next hour can try again.
-          for (const l of out.lost || []) { const x = l.again && mails.find((y) => y.mail === l.m); if (x) await db.from('fit_push_log').delete().eq('user_id', x.id).eq('kind', x.kind).eq('day', x.day) }
+          for (const l of out.lost || []) { const x = l.again && mails.find((y) => y.mail === l.m); if (x) await db.from('fit_push_log').delete().eq('user_id', x.id).eq('kind', x.kind).eq('day', x.day); if (x && x.undo) await x.undo() }
         }
         if (Math.random() < 0.05) await db.from('fit_push_log').delete().lt('day', addDays(localNow().iso, -40))
         return json(res, 200, { ok: true, users: users.length, sent, mailed })

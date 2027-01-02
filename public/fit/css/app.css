@@ -1711,3 +1711,6 @@ html.simple .next .mini { display: none; }
 .mside { margin: 8px 0 0; padding-left: 20px; }
 .mmeal .linkbtn { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
 .mmeal .linkbtn svg { width: 16px; height: 16px; }
+/* v122: the way into the menus from the food log */
+.fmenus { text-decoration: none; margin: 0 0 14px; }
+.fmenus .tiny { white-space: normal; }

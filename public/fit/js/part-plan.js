@@ -1,6 +1,6 @@
 /* Renewed Strength: the plan, the exercise library, and progress. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("plan", 121, K => {
+RS_PART("plan", 122, K => {
   "use strict";
   const {
     stallNow, bindStall,
