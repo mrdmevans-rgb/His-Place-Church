@@ -1,6 +1,6 @@
 /* Renewed Strength: food: the log, the week, recipes, and ideas. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("food", 121, K => {
+RS_PART("food", 122, K => {
   "use strict";
   const {
     app, save, esc, $, $$, todayISO, uid, I, toast, modal, isoOf, urgeHelp, roughDay, routes, go, render, header, inHolidaySeason, restingPerDay,
@@ -95,7 +95,7 @@ RS_PART("food", 121, K => {
     let lv = Number(sessionStorage.getItem("menulv")); if (!levels.includes(lv)) lv = near;
     let day = Math.min(4, Number(sessionStorage.getItem("menuday")) || 0);
     const n0 = v => Math.round(v).toLocaleString();
-    app.innerHTML = `${header("Menu ideas", "High protein and filling", { back: "#/food" })}
+    app.innerHTML = `${header("Menu ideas", "High protein and filling", { back: "#/foodlog" })}
       ${hold ? `<div class="banner warn small">${esc(hold)}</div>` : `<div class="seg" id="mlv" role="group" aria-label="Calories a day" style="margin-bottom:12px">${levels.map(l => `<button data-lv="${l}">${n0(l)}</button>`).join("")}</div>`}
       <div id="mbody"></div>`;
     const draw = () => {
@@ -238,6 +238,7 @@ RS_PART("food", 121, K => {
         <button class="fq" id="fa-menu" style="--hue:var(--h-orange)">${I.book}<span>Menu help</span></button>
         <button class="fq" id="fa-copy" style="--hue:var(--h-teal)">${I.copy}<span>Copy a day</span></button>
       </div>
+      <a class="fsame fmenus" href="#/menus">${I.fork}<span class="grow"><b class="small">Menu ideas</b><span class="tiny muted">Full days at 1,200, 1,500, and 2,000 calories</span></span></a>
       <div class="card fherocard"><div class="row between fhtop"><button class="fdiet" id="fset" aria-label="Numbers and goals: ${esc(DIETS[dietKey()][0])}">${esc(DIETS[dietKey()][0])} ${I.gear}</button>${isToday ? "" : `<a class="linkbtn small" href="#/foodlog">Back to today</a>`}</div>${foodSummary(date, true)}${(() => { const b = dayBurn(date); return restingPerDay() && b.total >= 1 ? `<div class="fburn small"><span>${I.flame}</span><span>You burned about <b>${calTxt(b.total)}</b> active calories ${isToday ? "today" : "that day"} from ${andList([b.work ? "workouts" : "", b.act ? "activity" : "", b.steps ? "steps" : ""].filter(Boolean))}.</span></div>` : ""; })()}</div>
       ${MEALS.map(card).join("")}
       <a class="card tight row between" href="#/food" style="text-decoration:none;color:inherit;gap:10px"><div><b class="small">Food habits and tips</b><div class="tiny muted">Menu ideas, recipes, one small change a week, eating out, a rough day reset, and health notes</div></div><span class="btn small ghost">Open</span></a>
