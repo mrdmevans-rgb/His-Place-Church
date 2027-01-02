@@ -1,10 +1,10 @@
 /* Renewed Strength: food: the log, the week, recipes, and ideas. app.js asks for this file after the first screen is up, or right away if somebody opens one of these pages.
    K is what app.js shares. Things that change while the app runs, like K.S, are read from K each time. */
-RS_PART("food", 120, K => {
+RS_PART("food", 121, K => {
   "use strict";
   const {
     app, save, esc, $, $$, todayISO, uid, I, toast, modal, isoOf, urgeHelp, roughDay, routes, go, render, header, inHolidaySeason, restingPerDay,
-    dayBurn, calTxt, andList, api, isApproved, fold, HABITS, HB, MACS, MAC, DIETS, dietKey, macShown, macVal, macTxt, mealsList, dayTotals, dayAdd,
+    dayBurn, calTxt, andList, api, isApproved, fold, HABITS, HB, MACS, MAC, DIETS, dietKey, macShown, macVal, macTxt, mealsList, dayTotals, dayAdd, P, goalIdea, SCREEN,
     foodDay, bindMeal, mealOf, LIMIT, foodSummary, calFloor, foodSettings, shareText, buzz
   } = K;
 
@@ -82,11 +82,68 @@ RS_PART("food", 120, K => {
     });
   }
 
+  // ---------- Menus at 1,200, 1,500 and 2,000 calories ----------
+  const MKEY = ["cal", "p", "c", "f", "fib", "sug", "na"], MEALN = ["Breakfast", "Lunch", "Dinner", "Snack"];
+  const mObj = a => Object.fromEntries(MKEY.map((k, i) => [k, a[i]]));
+  const mItems = ([id, sv, sides]) => (id ? [{ name: MENU_REC[id].name, unit: MENU_REC[id].unit === "1 serving" ? "serving" : `serving (${MENU_REC[id].unit})`, servings: sv, n: mObj(MENU_REC[id].n) }] : []).concat(sides.map(s => ({ name: MENU_SIDE[s][0], unit: "1 serving", servings: 1, n: mObj(MENU_SIDE[s][1]) })));
+  const mSum = items => items.reduce((t, x) => { MKEY.forEach(k => { t[k] += x.n[k] * x.servings; }); return t; }, mObj([0, 0, 0, 0, 0, 0, 0]));
+  routes.menus = () => {
+    const p = P() || {}, scr = p.screening || [], idea = goalIdea() || {}, hold = idea.ask, man = p.sex === "male", mine = (K.S.settings.macGoal || {}).cal || idea.cal || 0;
+    // Nobody who should be eating more gets shown a menu for eating less.
+    const levels = hold ? [2000] : [1200, 1500, 2000], low = man ? 1500 : 1200;
+    const near = mine ? levels.filter(l => l >= low).reduce((a, b) => Math.abs(b - mine) < Math.abs(a - mine) ? b : a) : levels.includes(1500) ? 1500 : 2000;
+    let lv = Number(sessionStorage.getItem("menulv")); if (!levels.includes(lv)) lv = near;
+    let day = Math.min(4, Number(sessionStorage.getItem("menuday")) || 0);
+    const n0 = v => Math.round(v).toLocaleString();
+    app.innerHTML = `${header("Menu ideas", "High protein and filling", { back: "#/food" })}
+      ${hold ? `<div class="banner warn small">${esc(hold)}</div>` : `<div class="seg" id="mlv" role="group" aria-label="Calories a day" style="margin-bottom:12px">${levels.map(l => `<button data-lv="${l}">${n0(l)}</button>`).join("")}</div>`}
+      <div id="mbody"></div>`;
+    const draw = () => {
+      const box = $("#mbody"), set = K.S.settings;
+      $$("#mlv [data-lv]").forEach(b => { const on = Number(b.dataset.lv) === lv; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+      if (lv === 1200 && !set.menu1200) {
+        box.innerHTML = `<div class="card"><h3>Before you pick 1,200</h3>
+          <p class="small">${man ? "1,200 calories is too low for most men. The usual floor is about 1,500 unless a doctor is keeping an eye on you." : "1,200 calories is about as low as anybody should go without a doctor's help, and it's too low for a lot of people. That's especially true if you're tall, active, or have a lot of weight to lose."}</p>
+          <p class="small">Talk with your doctor first, and don't wait on that if you take medicine for diabetes or blood pressure. Eating a lot less can change how much you need.</p>
+          ${mine > 1350 ? `<p class="small"><b>Your number is closer to ${n0(mine)} calories a day.</b> A little less food that you can stick with beats a lot less that you can't.</p>` : ""}
+          <button class="btn primary block" id="m15">Show me 1,500 instead</button>
+          <button class="btn ghost block" id="m12" style="margin-top:8px">My doctor or dietitian said 1,200 is okay</button></div>`;
+        $("#m15").onclick = () => { lv = 1500; sessionStorage.setItem("menulv", lv); draw(); };
+        $("#m12").onclick = () => { set.menu1200 = todayISO(); save(); draw(); };
+        return;
+      }
+      const meals = MENUS[lv][day], t = mSum(meals.flatMap(mItems));
+      const fit = hold || !mine ? "" : mine - lv >= 250 ? `Your number is closer to <b>${n0(mine)}</b> a day, so this may leave you hungry. ${lv === 2000 ? "Add a bigger portion or another snack." : "Try the next one up."}` : lv === near ? `This is the closest fit to your number, about <b>${n0(mine)}</b> a day.` : "";
+      const med = [3, 5].some(i => scr.includes(SCREEN[i]));
+      box.innerHTML = `${fit ? `<p class="small" style="margin:0 0 12px">${fit}</p>` : ""}
+        ${med ? `<div class="banner info small">Your health check mentions a condition or medicine that food can affect. These menus are high in protein, so show one to your doctor before you start, especially with kidney disease or diabetes medicine.</div>` : ""}
+        <div class="lfilt" id="mday">${MENUS[lv].map((_, i) => `<button data-d="${i}" class="${i === day ? "on" : ""}" aria-pressed="${i === day}">Day ${i + 1}</button>`).join("")}</div>
+        <div class="card tight mtot"><div><b>${n0(t.cal)}</b><small>calories</small></div><div><b>${n0(t.p)} g</b><small>protein</small></div><div><b>${n0(t.fib)} g</b><small>fiber</small></div><div><b>${n0(t.na)}</b><small>mg sodium</small></div></div>
+        ${meals.map((m, i) => { const r = m[0] && MENU_REC[m[0]], it = mItems(m), x = mSum(it), left = i === 1 && day > 0;
+          return `<section class="card mmeal"><div class="row between mhead"><h3 style="margin:0">${MEALN[i]}</h3><span class="small muted">${n0(x.cal)} cal, ${n0(x.p)} g protein</span></div>
+            ${r ? `<a class="mrec" href="${MENU_FROM}${m[0]}/" target="_blank" rel="noopener"><span class="grow"><b>${esc(r.name)}</b><span class="tiny muted">${left ? "Leftovers from last night" : esc(r.time)}</span><span class="tiny mstar">${I.star}${r.stars.toFixed(1)} from ${r.votes} reviews</span></span><span class="btn small ghost">Recipe</span></a>
+            <p class="tiny muted" style="margin:6px 0 0">Your portion: ${m[1] === 1 ? "" : "1 1/2 servings, each "}${esc(r.unit)}</p>` : ""}
+            ${m[2].length ? `<ul class="small mside">${m[2].map(s => `<li>${esc(MENU_SIDE[s][0])}</li>`).join("")}</ul>` : ""}
+            <button class="linkbtn small" data-mlog="${i}">${I.plus} Add to today's food log</button></section>`; }).join("")}
+        ${fold("menuabout", "About these menus", "Who made the recipes, and how we picked them", `
+          <p class="small" style="margin-top:0">The recipes come from <a href="${MENU_FROM}" target="_blank" rel="noopener">The Real Food Dietitians</a>, a site started by registered dietitian nutritionists. They aren't connected with this app. Each one had at least 4.8 stars when we checked on January 2, 2027.</p>
+          <p class="small">We put the days together ourselves from their numbers and plain sides. Every day stays under the national limits for sodium (2,300 mg) and saturated fat (10% of calories), and has plenty of protein and fiber to keep you full.</p>
+          <p class="small">Most lunches are the night before's dinner, so you only cook once. Freeze whatever you won't eat in three or four days.</p>
+          <p class="small" style="margin-bottom:0">Numbers are close, not exact. Brands and portions change them. If you have a food allergy, check every recipe and label. This isn't a plan from your own dietitian, so if you have one, follow theirs.</p>`, "card")}
+        <p class="tiny muted">Still hungry? Add more vegetables first, then protein. If you feel dizzy, weak, or worn out, eat more and call your doctor.</p>`;
+      $$("#mday [data-d]").forEach(b => b.onclick = () => { day = Number(b.dataset.d); sessionStorage.setItem("menuday", day); draw(); });
+      $$("[data-mlog]").forEach(b => b.onclick = () => { const i = Number(b.dataset.mlog); logFoods(mItems(meals[i]), todayISO(), ["breakfast", "lunch", "dinner", "snack"][i], "menu"); b.disabled = true; b.textContent = "Added to today"; toast("Added. You can change the amounts in your food log."); });
+    };
+    $$("#mlv [data-lv]").forEach(b => b.onclick = () => { lv = Number(b.dataset.lv); sessionStorage.setItem("menulv", lv); draw(); });
+    draw();
+  };
+
   routes.food = () => {
     const cur = K.S.habit && K.S.habit.id, done = new Set(K.S.habitsDone || []);
     app.innerHTML = `${header("Food and health", "One small change at a time", { back: "#/foodlog" })}
       <div class="card tight"><b class="small">Food on your mind?</b><div class="row wrap" style="gap:8px;margin-top:8px"><button class="btn small primary grow" id="urge2">I'm about to give in</button><button class="btn small ghost grow" id="rough2">I already did</button></div></div>
       <div class="card tight row between" style="gap:10px"><span class="small">${inHolidaySeason() ? "Parties, potlucks, and eating out" : "Eating out, travel, and the holidays"}</span><a class="btn small ghost" href="#/holiday">See the tips</a></div>
+      <a class="card tight row between" href="#/menus" style="text-decoration:none;color:inherit;gap:10px"><div><b class="small">Menu ideas</b><div class="tiny muted">High protein days at 1,200, 1,500, and 2,000 calories</div></div><span class="btn small ghost">Open</span></a>
       <a class="card tight row between" href="#/recipes" style="text-decoration:none;color:inherit;gap:10px"><span class="small">Simple recipes with a shopping list</span><span class="btn small ghost">Open</span></a>
       <div class="card foodlogcard"><div class="row between"><h3 style="margin:0">${I.fork} Food log</h3><span class="pill">Optional</span></div>
         ${mealsList().some(e => e.date === todayISO()) ? foodSummary(todayISO()) : `<p class="small muted" style="margin:6px 0 0">Track calories, protein, carbs, and more if it helps you. Type it in, scan a barcode, or snap a photo.</p>`}
@@ -183,7 +240,7 @@ RS_PART("food", 120, K => {
       </div>
       <div class="card fherocard"><div class="row between fhtop"><button class="fdiet" id="fset" aria-label="Numbers and goals: ${esc(DIETS[dietKey()][0])}">${esc(DIETS[dietKey()][0])} ${I.gear}</button>${isToday ? "" : `<a class="linkbtn small" href="#/foodlog">Back to today</a>`}</div>${foodSummary(date, true)}${(() => { const b = dayBurn(date); return restingPerDay() && b.total >= 1 ? `<div class="fburn small"><span>${I.flame}</span><span>You burned about <b>${calTxt(b.total)}</b> active calories ${isToday ? "today" : "that day"} from ${andList([b.work ? "workouts" : "", b.act ? "activity" : "", b.steps ? "steps" : ""].filter(Boolean))}.</span></div>` : ""; })()}</div>
       ${MEALS.map(card).join("")}
-      <a class="card tight row between" href="#/food" style="text-decoration:none;color:inherit;gap:10px"><div><b class="small">Food habits and tips</b><div class="tiny muted">One small change a week, eating out, a rough day reset, and health notes</div></div><span class="btn small ghost">Open</span></a>
+      <a class="card tight row between" href="#/food" style="text-decoration:none;color:inherit;gap:10px"><div><b class="small">Food habits and tips</b><div class="tiny muted">Menu ideas, recipes, one small change a week, eating out, a rough day reset, and health notes</div></div><span class="btn small ghost">Open</span></a>
       <p class="tiny muted">Nutrition comes from USDA FoodData Central and Open Food Facts. Photo estimates are rough. With allergies, always check with your server or the package.</p>`;
     const meal = isToday ? guessMeal() : "dinner";
     $("#fset").onclick = () => foodSettings();
